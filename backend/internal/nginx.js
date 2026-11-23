@@ -91,6 +91,9 @@ const REGENERATED_SUBJECT = "The regenerated configuration";
 const TOO_MANY_BROKEN_HOSTS = `Too many broken host configs to repair in one go (more than ${MAX_HEAL_ITERATIONS}). Regenerate all host configs (restart NPM or run /app/scripts/regenerate-config), then try again.`;
 // Extra configure iterations on top of one per location
 const EXTRA_CONFIGURE_ITERATIONS = 10;
+// Config name of a host that doesn't exist yet, see dryRun(). Not a number, so it can never be a real host's
+// file (see parseManagedFile/listManagedFiles) and is easy to clean up after an interrupted test.
+const DRY_RUN_ID = "npm-dry-run";
 // When hosts are tried again that are offline for a reason that is not their config, see scheduleRetry()
 const RECONCILE_RETRY_DELAYS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
 // How often the upstream names of unresolved custom locations are looked up again, see checkUnresolved()
@@ -525,6 +528,25 @@ const hideOtherConfigs = (text, own = null) =>
 		(match, file) => (file === own ? match : "<another host's config>"),
 	);
 
+/**
+ * @param   {Object} entry  an other host's file moved aside during a dry run
+ * @returns {Object}
+ */
+const describeAside = (entry) => {
+	const humanised = entry.parsed?.message ? humaniseNginxMessage(entry.parsed.message) : null;
+	return {
+		host_type: entry.host_type,
+		host_id: entry.host_id,
+		// the humanised nginx error on its own (not translated), for clients that word the rest themselves
+		detail: humanised ? humanised.text : null,
+		message: sentence(
+			`Nginx rejects the current configuration of ${hostLabel(entry.host_type, { id: entry.host_id })}${
+				humanised ? `: ${humanised.text}` : ""
+			}`,
+		),
+	};
+};
+
 const internalNginx = {
 	SERVER_META_KEYS,
 
@@ -627,23 +649,127 @@ const internalNginx = {
 	 * @param   {Object}         host
 	 * @param   {Object}         [opts]
 	 * @param   {Boolean}        [opts.reload]  default true
-	 * @param   {Boolean}        [opts.dryRun]  only check that nginx accepts the host: the previous config
-	 *                                          files are put back and the meta is not written, see configureHost()
+	 * @param   {Boolean}        [opts.dryRun]  only check that nginx accepts the host, nothing is changed:
+	 *                                          see dryRun(). Throws like a real configure would.
 	 * @param   {Number}         [opts.repairLimit]  see newRepair()
 	 * @param   {Function}       [opts.restoreRow]   see configureHost()
 	 * @returns {Promise<Object>} the new meta
 	 */
 	configure: (model, host_type, host, opts = {}) => {
+		if (opts.dryRun === true) {
+			return internalNginx.dryRun(model, host_type, host).then((result) => {
+				if (result.error) {
+					throw result.error;
+				}
+				return result.meta;
+			});
+		}
 		return withLock(() =>
 			internalNginx.configureHost(model, host_type, host, {
-				reload: opts.reload !== false && opts.dryRun !== true,
+				reload: opts.reload !== false,
 				applyRepairs: opts.reload !== false,
 				depth: 0,
-				dryRun: opts.dryRun === true,
 				repairLimit: opts.repairLimit,
 				restoreRow: opts.restoreRow,
 			}),
 		);
+	},
+
+	/**
+	 * Checks whether nginx would accept a host, without changing anything: the host's config is written for the
+	 * duration of `nginx -t` only, nothing is written to the database, nginx is not reloaded and other hosts'
+	 * files are not repaired (a broken one is moved aside for the test, put back afterwards and reported).
+	 *
+	 * A host that doesn't exist yet has no id: pass `id: internalNginx.DRY_RUN_ID`, its config is written to a
+	 * reserved file name that is removed afterwards (with the log files `nginx -t` creates for it).
+	 *
+	 * @param   {Object}  model
+	 * @param   {String}  host_type
+	 * @param   {Object}  host  the host as it would be saved, with its relations
+	 * @returns {Promise<{meta: Object|null, error: Error|null, locations: Array|null, aside: Array}>}
+	 *          error: the host-level NginxConfigError/ConfigurationError a save would fail with.
+	 *          aside: other hosts whose broken config would be repaired or disabled by a save
+	 *          ({host_type, host_id, message, details}).
+	 */
+	dryRun: (model, host_type, host) =>
+		withLock(async () => {
+			const hostType = internalNginx.getFileFriendlyHostType(host_type);
+			const isNew = host.id === DRY_RUN_ID;
+			const filename = internalNginx.getConfigName(hostType, host.id);
+			if (isNew) {
+				// a leftover of an interrupted test must not be put back
+				internalNginx.deleteFile(filename);
+				internalNginx.deleteFile(`${filename}.err`);
+			}
+			const previous = readFileOrNull(filename);
+			const previousErr = readFileOrNull(`${filename}.err`);
+			const aside = [];
+			const opts = { reload: false, depth: 0, dryRun: true, aside };
+
+			try {
+				const meta = await internalNginx.configureHost(model, hostType, host, opts);
+				return {
+					meta,
+					error: null,
+					locations: meta.nginx_locations || null,
+					aside: aside.map(describeAside),
+				};
+			} catch (err) {
+				if (!internalNginx.isHostLevelError(err)) {
+					throw err;
+				}
+				return {
+					meta: null,
+					error: err,
+					locations: err.locationStates || null,
+					aside: aside.map(describeAside),
+				};
+			} finally {
+				internalNginx.restoreConfig(filename, previous);
+				internalNginx.restoreConfig(`${filename}.err`, previousErr);
+				for (const entry of aside) {
+					try {
+						if (fs.existsSync(`${entry.file}.npm-aside`)) {
+							fs.renameSync(`${entry.file}.npm-aside`, entry.file);
+						}
+					} catch (err) {
+						logger.error(`Could not move ${entry.file} back: ${err.message}`);
+					}
+				}
+				if (isNew) {
+					internalNginx.removeDryRunFiles();
+				}
+			}
+		}),
+
+	DRY_RUN_ID,
+
+	/**
+	 * Removes what a dry run of a new host leaves behind: its config file (only after an interrupted test) and
+	 * the log files `nginx -t` opened for it. Only call this while holding the lock.
+	 */
+	removeDryRunFiles: () => {
+		for (const hostType of Object.keys(HOST_MODELS)) {
+			const filename = internalNginx.getConfigName(hostType, DRY_RUN_ID);
+			for (const file of [filename, `${filename}.err`, `${filename}.npm-aside`]) {
+				if (fs.existsSync(file)) {
+					internalNginx.deleteFile(file);
+				}
+			}
+		}
+		let logs = [];
+		try {
+			logs = fs.readdirSync("/data/logs").filter((f) => f.includes(`-${DRY_RUN_ID}_`));
+		} catch {
+			return;
+		}
+		for (const file of logs) {
+			try {
+				fs.rmSync(`/data/logs/${file}`, { force: true });
+			} catch (err) {
+				logger.warn(`Could not remove /data/logs/${file}: ${err.message}`);
+			}
+		}
 	},
 
 	/**
@@ -662,10 +788,13 @@ const internalNginx = {
 	 * @param   {Function} [opts.modeResolver]  shared DNS cache, see lib/upstream-dns.js
 	 * @param   {Boolean}  [opts.offlineOnError] mark the host offline instead of throwing on host level errors
 	 * @param   {Boolean}  [opts.dryRun]  check only: on success the host's previous config files are put back and
-	 *                                    nothing is written to the database. Other hosts may still be repaired.
-	 * @param   {Boolean}  [opts.applyRepairs] when this host's config is not applied (it is rejected, or this is a
-	 *                                    dry run) but other hosts were repaired: reload nginx, so it runs the
-	 *                                    repaired files their status already describes, see applyRepairs()
+	 *                                    nothing is written to the database. Broken files of other hosts are not
+	 *                                    repaired: they are moved aside for the test and listed in opts.aside,
+	 *                                    the caller puts them back, see dryRun()
+	 * @param   {Array}    [opts.aside]   required for a dry run: collects the other hosts' files moved aside
+	 * @param   {Boolean}  [opts.applyRepairs] when this host's config is not applied (it is rejected) but other
+	 *                                    hosts were repaired: reload nginx, so it runs the repaired files their
+	 *                                    status already describes, see applyRepairs()
 	 * @param   {Function} [opts.restoreRow]  async () => {}, undoes the change of the host's row. Called before that
 	 *                                    reload, which may regenerate this host from its row
 	 * @returns {Promise<Object>}
@@ -774,6 +903,31 @@ const internalNginx = {
 			quarantines += indexes.length;
 		};
 
+		// A dry run never changes another host: broken files are only moved aside for the test (so this host's config
+		// can still be checked) and reported, dryRun() puts them back.
+		const moveAside = (entries) => {
+			const present = entries.filter(({ file }) => fs.existsSync(file));
+			for (const { file, parsed } of present) {
+				fs.renameSync(file, `${file}.npm-aside`);
+				opts.aside.push({ ...parseManagedFile(file), file, parsed });
+			}
+			return present.length > 0;
+		};
+		// All hosts that use the name at once, like healUnresolved(): nginx waits for DNS in every test
+		const moveUnresolvedAside = (parsed, key) => {
+			if (!parseManagedFile(parsed.file) || repair.setAside.has(key)) {
+				return false;
+			}
+			repair.setAside.add(key);
+			return moveAside(
+				internalNginx
+					.listManagedFiles()
+					.filter((config) => config.file !== filename)
+					.map((config) => ({ file: config.file, parsed: unresolvedIn(config, key) }))
+					.filter((entry) => entry.parsed),
+			);
+		};
+
 		for (;;) {
 			if (quarantines > maxQuarantines) {
 				failure = { scope: "host", parsed: { file: filename, line: null, message: "", output: "" } };
@@ -844,7 +998,11 @@ const internalNginx = {
 				failure = { scope: "host", parsed, unresolved };
 				break;
 			}
-			if (unresolved) {
+			if (unresolved && opts.dryRun) {
+				if (moveUnresolvedAside(parsed, unresolved)) {
+					continue;
+				}
+			} else if (unresolved) {
 				const saved =
 					opts.protect?.includes(repair.saved) &&
 					unresolvedIn({ file: repair.saved, text: readFileOrNull(repair.saved) }, unresolved);
@@ -928,6 +1086,19 @@ const internalNginx = {
 				}
 				if (others.length && heals >= repair.limit) {
 					throw await abandon(await tooManyBrokenError(repair));
+				}
+				if (opts.dryRun && others.length) {
+					// Saving would repair or disable them
+					const entries = others.map((other) => {
+						const file = internalNginx.getConfigName(other.host_type, other.host_id);
+						return { file, parsed: others.length > 1 ? { ...blame.parsed, file } : blame.parsed };
+					});
+					if (moveAside(entries)) {
+						heals++;
+						continue;
+					}
+					failure = { scope: "global", parsed: blame.parsed };
+					break;
 				}
 				let healed = false;
 				// a group counts once, see MAX_HEAL_ITERATIONS
@@ -1062,22 +1233,24 @@ const internalNginx = {
 			}
 			restorePrevious();
 			await applyOtherRepairs();
+			if (opts.dryRun && states) {
+				error.locationStates = states.map(publicLocationState);
+			}
 			throw error;
 		}
 
 		const meta = internalNginx.buildOnlineMeta(host.meta, hostType === "proxy_host" ? states || [] : null);
+		if (opts.dryRun) {
+			restorePrevious();
+			return meta;
+		}
+
 		for (const key of unresolvedTried.keys()) {
 			const [type, id, name] = key.split(" ");
 			if (type === hostType && id === `${host.id}` && !unresolvedNames(meta).includes(name)) {
 				// the next time the name is gone counts as new
 				unresolvedTried.delete(key);
 			}
-		}
-
-		if (opts.dryRun) {
-			restorePrevious();
-			await applyOtherRepairs();
-			return meta;
 		}
 
 		internalNginx.deleteFile(`${filename}.err`);
@@ -2344,6 +2517,46 @@ const internalNginx = {
 	},
 
 	/**
+	 * Never throws, false when in doubt.
+	 *
+	 * @param   {Object}  access    the request's Access object
+	 * @param   {String}  hostType  proxy_host, redirection_host, dead_host or stream
+	 * @param   {Number}  hostId
+	 * @returns {Promise<boolean>} whether the user may see that host
+	 */
+	canSeeHost: async (access, hostType, hostId) => {
+		try {
+			const permission = hostType === "stream" ? "streams" : `${hostType}s`;
+			if (access.isAdmin?.()) {
+				return true;
+			}
+			const accessData = await access.can(`${permission}:list`);
+			if (
+				accessData === true ||
+				accessData?.permission_visibility === "all" ||
+				accessData?.roles?.includes("admin")
+			) {
+				return true;
+			}
+			if (HOST_MODELS[hostType]) {
+				const row = await HOST_MODELS[hostType].query().where("id", hostId).first();
+				// Proxy hosts can also be shared with a user explicitly, see permissions.meta.proxy_host_ids
+				// (as scopeToOwnerOrAllowed() in models/proxy_host.js reads it)
+				const permissions = access.getPermissions ? access.getPermissions() : {};
+				const allowedIds = hostType === "proxy_host" ? permissions?.meta?.proxy_host_ids || [] : [];
+				return (
+					!!row &&
+					(row.owner_user_id === access.token.getUserId(1) ||
+						(!row.is_deleted && allowedIds.map(Number).includes(Number(row.id))))
+				);
+			}
+		} catch {
+			// not visible
+		}
+		return false;
+	},
+
+	/**
 	 * An NginxConfigError of scope "global" can name another host and include its nginx output. A user who
 	 * can't see that host only gets a generic message. The same for a global error that names no host (a file
 	 * NPM doesn't manage, eg. /data/nginx/custom/http.conf, or none): only users who can see all hosts get its
@@ -2366,31 +2579,7 @@ const internalNginx = {
 		// too_many_broken_hosts is a fixed message without nginx output
 		let visible = err.details.scope !== "global" || isTooManyBroken(err);
 		if (!visible && hostId) {
-			try {
-				const permission = hostType === "stream" ? "streams" : `${hostType}s`;
-				const accessData = await access.can(`${permission}:list`);
-				if (
-					accessData === true ||
-					accessData?.permission_visibility === "all" ||
-					accessData?.roles?.includes("admin")
-				) {
-					visible = true;
-				} else if (HOST_MODELS[hostType]) {
-					const row = await HOST_MODELS[hostType].query().where("id", hostId).first();
-					// Proxy hosts can also be shared with a user explicitly, see permissions.meta.proxy_host_ids
-					const permissions = access.getPermissions ? access.getPermissions() : {};
-					const allowedIds =
-						hostType === "proxy_host"
-							? permissions?.meta?.proxy_host_ids || permissions?.meta?.proxyHostIds || []
-							: [];
-					visible =
-						!!row &&
-						(row.owner_user_id === access.token.getUserId(1) ||
-							(!row.is_deleted && allowedIds.map(Number).includes(Number(row.id))));
-				}
-			} catch {
-				visible = false;
-			}
+			visible = await internalNginx.canSeeHost(access, hostType, hostId);
 		}
 		if (!visible) {
 			err.message = "Nginx rejected the configuration of another host. Please ask an administrator to check it.";
@@ -3563,6 +3752,8 @@ const internalNginx = {
 	 */
 	restoreStaleAside: () => {
 		let restored = 0;
+		// files of a dry run of a new host, see dryRun()
+		internalNginx.removeDryRunFiles();
 		for (const hostType of [...Object.keys(HOST_MODELS), "default_host"]) {
 			const dir = `/data/nginx/${hostType}`;
 			let files = [];

@@ -40,7 +40,7 @@ const mentionsPath = (configText, path) =>
  * @param   {String} name  lower case
  * @returns {String} eg. "http app"
  */
-const upstreamKey = (file, name) => `${parseManagedFile(file)?.host_type === "stream" ? "stream" : "http"} ${name}`;
+const upstreamKey = (file, name) => `${file?.startsWith("/data/nginx/stream/") ? "stream" : "http"} ${name}`;
 
 /**
  * @param   {Object} parsed  parsed nginx -t output

@@ -53,8 +53,8 @@ const fakeNginxTest = async () => {
 	]) {
 		const files = real
 			.readdirSync(path)
-			.filter((f) => /^\d+\.conf$/.test(f))
-			.sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10));
+			.filter((f) => f.endsWith(".conf"))
+			.sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 		for (const file of files) {
 			const lines = real.readFileSync(join(path, file), "utf8").split("\n");
 			for (const [i, line] of lines.entries()) {
@@ -187,6 +187,26 @@ const hosts = async (count, ...args) => {
 		ids.push(await host(...args));
 	}
 	return ids;
+};
+const streamRow = (id) => streamModel.query().where("id", id).first();
+const stream = async (forwarding_host) => {
+	const id = nextId++;
+	await db("stream").insert({
+		id,
+		owner_user_id: 1,
+		certificate_id: 0,
+		enabled: 1,
+		meta: "{}",
+		incoming_port: 3000 + id,
+		forwarding_host,
+		forwarding_port: 9000,
+		tcp_forwarding: 1,
+		udp_forwarding: 0,
+		...ts,
+	});
+	await internalNginx.configure(streamModel, "stream", await streamRow(id));
+	tests = 0;
+	return id;
 };
 const text = (id) => (fs.existsSync(conf(id)) ? fs.readFileSync(conf(id), "utf8") : null);
 const block = (id, index) =>
@@ -349,27 +369,12 @@ describe("a location next to an upstream name that nginx knows in another place"
 		upstreams.add("app");
 		const saved = await host();
 		const named = await host([location("/app/", "app")], "location /o/ { proxy_pass http://app; }");
-		const id = nextId++;
-		await db("stream").insert({
-			id,
-			owner_user_id: 1,
-			certificate_id: 0,
-			enabled: 1,
-			meta: "{}",
-			incoming_port: 3000 + id,
-			forwarding_host: "app",
-			forwarding_port: 9000,
-			tcp_forwarding: 1,
-			udp_forwarding: 0,
-			...ts,
-		});
-		const stream = () => streamModel.query().where("id", id).first();
-		await internalNginx.configure(streamModel, "stream", await stream());
+		const id = await stream("app");
 		down.add("app");
 
 		for (const run of [() => save(saved), () => internalNginx.bulkGenerateConfigs("proxy_host", [{ id: named }])]) {
 			await run();
-			assert.equal((await stream()).meta.nginx_details.unresolved_host, "app");
+			assert.equal((await streamRow(id)).meta.nginx_details.unresolved_host, "app");
 			assert.deepEqual(await states(named), ["ok"]);
 		}
 	});
@@ -521,5 +526,122 @@ describe("a config that is written while another file is broken", () => {
 			.update({ locations: JSON.stringify([location("/ok/", "app"), location("/new/", "app")]) });
 		await assert.rejects(internalNginx.bulkGenerateConfigs("proxy_host", [{ id }]), /http\.conf/);
 		assert.match(block(id, 0), /proxy_pass /);
+	});
+});
+
+describe("the test of a host's config while other hosts use a name that doesn't resolve", () => {
+	const snapshot = async () => ({
+		files: [dir, streamDir].map((path) =>
+			real.readdirSync(path).map((name) => [name, real.readFileSync(join(path, name), "utf8")]),
+		),
+		rows: await Promise.all(["proxy_host", "stream"].map((table) => db(table).select().orderBy("id"))),
+	});
+	const dryRun = async (id, changes) =>
+		internalNginx.dryRun(proxyHostModel, "proxy_host", Object.assign(await row(id), changes));
+	const asideIds = (dry) => dry.aside.map((other) => other.host_id).sort((a, b) => a - b);
+
+	it("leaves them all out at once and changes nothing", async () => {
+		const edited = await host();
+		const named = await hosts(12, [location("/auth/", "authentik")]);
+		const whole = await host([], "location /o/ { proxy_pass http://Authentik:9000; }");
+		down.add("authentik");
+		const before = await snapshot();
+		for (const id of [internalNginx.DRY_RUN_ID, edited]) {
+			tests = 0;
+			const dry = await dryRun(edited, { id });
+			assert.equal(dry.error, null);
+			assert.equal(dry.meta.nginx_online, true);
+			assert.equal(tests, 2);
+			assert.deepEqual(asideIds(dry), [...named, whole]);
+			for (const { message } of dry.aside) {
+				assert.match(message, /"authentik"/);
+			}
+			assert.deepEqual(await snapshot(), before);
+		}
+	});
+
+	it("still finds what nginx rejects in the host itself", async () => {
+		const edited = await host();
+		await hosts(12, [location("/auth/", "authentik")]);
+		down.add("authentik");
+		const before = await snapshot();
+		// written after the others, nginx reports it last
+		const dry = await dryRun(edited, { id: internalNginx.DRY_RUN_ID, advanced_config: "nonsense on;" });
+		assert.match(dry.error.message, /nonsense/);
+		assert.equal(dry.error.details.scope, "host");
+		assert.deepEqual(await snapshot(), before);
+	});
+
+	it("puts a placeholder in for the host's own location on that name", async () => {
+		const edited = await host();
+		const named = await hosts(12, [location("/auth/", "authentik")]);
+		down.add("authentik");
+		const before = await snapshot();
+		const dry = await dryRun(edited, { locations: [location("/auth/", "authentik")] });
+		assert.equal(dry.error, null);
+		assert.deepEqual(
+			dry.locations.map(({ status }) => status),
+			["unresolved"],
+		);
+		assert.deepEqual(asideIds(dry), named);
+		assert.deepEqual(await snapshot(), before);
+	});
+
+	it("still finds a conflict with another host", async () => {
+		const edited = await host();
+		await host([], "listen 81 default_server;");
+		await hosts(12, [location("/auth/", "authentik")]);
+		down.add("authentik");
+		const before = await snapshot();
+		// the name is only reported without this host
+		const dry = await dryRun(edited, { advanced_config: "listen 81 default_server;" });
+		assert.equal(dry.error.details.reason, "conflict");
+		assert.equal(tests, 4);
+		assert.deepEqual(await snapshot(), before);
+	});
+
+	it("leaves the hosts alone that use an http upstream block with the name of a dead stream upstream", async () => {
+		upstreams.add("app");
+		const edited = await host();
+		await host([location("/app/", "app")], "location /o/ { proxy_pass http://app; }");
+		const dead = await stream("app");
+		down.add("app");
+		const before = await snapshot();
+		const dry = await dryRun(edited, { advanced_config: "location /o/ { proxy_pass http://app; }" });
+		assert.equal(dry.error, null);
+		assert.deepEqual(asideIds(dry), [dead]);
+		assert.deepEqual(await snapshot(), before);
+
+		// a new stream uses the same name as the dead one, nginx doesn't have to find that out
+		tests = 0;
+		const added = { ...(await streamRow(dead)), id: internalNginx.DRY_RUN_ID, incoming_port: 4000 };
+		const { error } = await internalNginx.dryRun(streamModel, "stream", added);
+		assert.match(error.message, /"app" could not be resolved/);
+		assert.equal(tests, 1);
+		assert.deepEqual(await snapshot(), before);
+	});
+
+	it("doesn't count the names as broken hosts", async () => {
+		const edited = await host();
+		const ids = [];
+		for (let i = 0; i < 11; i++) {
+			ids.push(await host([location("/auth/", `app${i}`)]));
+			down.add(`app${i}`);
+		}
+		const dry = await dryRun(edited);
+		assert.equal(dry.error, null);
+		assert.deepEqual(asideIds(dry), ids);
+	});
+
+	it("fails like a save when too many hosts are broken for another reason", async () => {
+		const edited = await host();
+		for (const id of await hosts(11)) {
+			fs.appendFileSync(join(root, conf(id)), "nonsense on;\n");
+		}
+		const before = await snapshot();
+		const dry = await dryRun(edited);
+		assert.equal(dry.error.details.reason, "too_many_broken_hosts");
+		assert.equal(dry.aside.length, 10);
+		assert.deepEqual(await snapshot(), before);
 	});
 });
