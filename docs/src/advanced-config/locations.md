@@ -86,8 +86,8 @@ the save fails with scope `host` as a conflict and the other host keeps its file
 
 At most 10 rounds of repairs run per save or reload (each one blocks other saves while it runs). After that the
 save fails with scope `global` and the message `Too many broken host configs to repair in one go`, and all other hosts
-keep the files and the status they had: regenerate all host configs (restart NPM, or run
-`/app/scripts/regenerate-config` in the container, which has no such limit), then try again.
+keep the files and the status they had: regenerate all host configs (Settings > Nginx Configuration, restart NPM, or
+run `/app/scripts/regenerate-config` in the container), then try again. Regenerating all hosts has no such limit.
 
 Save the affected host again once the cause is fixed.
 
