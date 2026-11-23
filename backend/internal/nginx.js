@@ -20,7 +20,6 @@ import {
 } from "../lib/nginx-blame.js";
 import {
 	capitalise,
-	describeConfigLine,
 	humaniseNginxMessage,
 	mayResolveLater,
 	offlineForUpstream,
@@ -29,9 +28,28 @@ import {
 	sentence,
 	unresolvedUpstream,
 } from "../lib/nginx-errors.js";
+import { createIncludeReader } from "../lib/nginx-includes.js";
 import { createLock } from "../lib/nginx-lock.js";
+import {
+	assertLocationsRenderable,
+	CONFIG_VERSION_MARKER,
+	chooseLocationMode,
+	describeConfigLine,
+	isolateFaultyLocations,
+	isVariableHost,
+	locationDnsMarker,
+	locationMessage,
+	parseLocationPath,
+	preflightLocation,
+	prepareLocation,
+	publicLocationState,
+	readLocationTemplate,
+	renderLocation,
+} from "../lib/nginx-locations.js";
 import { createReloadWaiter } from "../lib/nginx-reload.js";
+import { scanNginxConfig } from "../lib/nginx-tokenize.js";
 import { assertAccessListRenderable, assertHostRenderable, isTokenSafe, unsafeValueError } from "../lib/nginx-values.js";
+import { createModeResolver, toBool } from "../lib/upstream-dns.js";
 import utils from "../lib/utils.js";
 import { debug, nginx as logger } from "../logger.js";
 import accessListModel from "../models/access_list.js";
@@ -47,7 +65,7 @@ const __dirname = dirname(__filename);
 /**
  * Meta keys owned by the server. They are stripped from incoming data and only set by configure().
  */
-const SERVER_META_KEYS = ["nginx_online", "nginx_err", "nginx_checked_at", "nginx_details"];
+const SERVER_META_KEYS = ["nginx_online", "nginx_err", "nginx_locations", "nginx_checked_at", "nginx_details"];
 
 const HOST_MODELS = {
 	proxy_host: proxyHostModel,
@@ -70,6 +88,8 @@ const MAX_HEAL_ITERATIONS = 10;
 // Subject of the conflict error of a host whose regenerated config conflicts, see buildConflictError()
 const REGENERATED_SUBJECT = "The regenerated configuration";
 const TOO_MANY_BROKEN_HOSTS = `Too many broken host configs to repair in one go (more than ${MAX_HEAL_ITERATIONS}). Regenerate all host configs (restart NPM or run /app/scripts/regenerate-config), then try again.`;
+// Extra configure iterations on top of one per location
+const EXTRA_CONFIGURE_ITERATIONS = 10;
 // When the startup reconcile tries hosts again whose upstream names did not resolve yet
 const RECONCILE_RETRY_DELAYS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
 
@@ -280,13 +300,6 @@ const failedBinds = (outcome) => {
  */
 const rejectedFile = (outcome) => / in (\/\S+):\d+$/.exec(outcome?.emerg || "")?.[1] || null;
 
-const toBool = (v, fallback) => {
-	if (typeof v === "undefined" || v === null || `${v}`.trim() === "") {
-		return fallback;
-	}
-	return /^(1|true|yes|on)$/i.test(`${v}`.trim());
-};
-
 const hostLabel = (hostType, host) => {
 	const label = HOST_LABELS[hostType] || hostType;
 	const names =
@@ -393,6 +406,14 @@ const undoRepairs = async (repair) => {
 	}
 	repair.before.clear();
 };
+
+/**
+ * @param   {String} advancedConfig
+ * @returns {boolean} true when the advanced config has an `include` statement (not counting comments)
+ */
+const includesFiles = (advancedConfig) =>
+	/include/.test(advancedConfig || "") &&
+	scanNginxConfig(advancedConfig).statements.some((statement) => statement.tokens[0] === "include");
 
 /**
  * @param   {Object} repair    see newRepair()
@@ -568,8 +589,10 @@ const internalNginx = {
 	/**
 	 * Writes the config for a host, makes sure nginx accepts it and reloads nginx.
 	 *
+	 * - Custom locations that nginx rejects are quarantined (replaced by a 503 stub, or left out),
+	 *   the rest of the host stays online. See meta.nginx_locations.
 	 * - Broken config files of OTHER hosts are repaired or moved aside (.err) and that host is marked offline.
-	 * - When this host's config is rejected, the previous config is
+	 * - When this host's config is rejected outside of a custom location, the previous config is
 	 *   restored and an NginxConfigError (scope "host" or "global") is thrown.
 	 * - The same when `nginx -t` passes but nginx rejects the reload (eg. a listen port another process uses):
 	 *   nginx is reloaded with the previous config, see rollbackRejectedReload().
@@ -611,6 +634,7 @@ const internalNginx = {
 	 *                                          newRepair(); a new one is created when missing
 	 * @param   {Set<String>} [opts.unresolved]  upstream names known not to resolve, see newRepair()
 	 * @param   {Number}   [opts.repairLimit]   see newRepair()
+	 * @param   {Function} [opts.modeResolver]  shared DNS cache, see lib/upstream-dns.js
 	 * @param   {Boolean}  [opts.offlineOnError] mark the host offline instead of throwing on host level errors
 	 * @param   {Boolean}  [opts.dryRun]  check only: on success the host's previous config files are put back and
 	 *                                    nothing is written to the database. Other hosts may still be repaired.
@@ -627,12 +651,21 @@ const internalNginx = {
 		const previous = readFileOrNull(filename);
 		// A config kept aside for inspection survives a failed attempt
 		const previousErr = readFileOrNull(`${filename}.err`);
+		const modeResolver = opts.modeResolver || createModeResolver();
 
 		const restorePrevious = () => {
 			internalNginx.restoreConfig(filename, previous);
 			internalNginx.restoreConfig(`${filename}.err`, previousErr);
 		};
 
+		let states = null;
+		if (hostType === "proxy_host" && Array.isArray(host.locations) && host.locations.length) {
+			states = await internalNginx.computeLocationStates(host.locations, modeResolver);
+		}
+
+		// Each location can be quarantined twice (stub, then omitted)
+		const maxQuarantines = (host.locations?.length || 0) * 2 + EXTRA_CONFIGURE_ITERATIONS;
+		let quarantines = 0;
 		let heals = 0;
 		// other hosts were repaired or set aside
 		let repaired = false;
@@ -679,9 +712,55 @@ const internalNginx = {
 			return err;
 		};
 
-		for (;;) {
+		// An error without a line (eg. `unknown "x" variable`) can still come from a custom location. Before the
+		// whole host is rejected, the locations are stubbed one by one to find it, see isolateFaultyLocations().
+		const isolateLocations = async (parsed, only = () => true) => {
+			const candidates = (states || [])
+				.filter((s) => (s.status === "ok" || s.status === "unresolved") && only(s))
+				.map((s) => s.index);
+			if (!candidates.length) {
+				return null;
+			}
+			// In a nested configure the host being saved may cause it, causedByProtected() decides that below
+			if (opts.protect?.length && (await internalNginx.testAside(opts.protect)).ok) {
+				return null;
+			}
 			try {
-				configText = await internalNginx.generateConfig(hostType, host);
+				return await isolateFaultyLocations({
+					candidates,
+					parsed,
+					testWithStubs: async (indexes) => {
+						const stubbed = states.map((s) =>
+							indexes.includes(s.index)
+								? Object.assign({}, s, { status: "quarantined", mode: null, stub: true })
+								: s,
+						);
+						// writes the host's file, see below
+						const text = await internalNginx.generateConfig(hostType, host, { locationStates: stubbed, modeResolver });
+						return internalNginx.runTest({ file: filename, text });
+					},
+				});
+			} finally {
+				// Put the config that failed back: when no location is to blame, the host is rejected or (bulk
+				// mode) its file is kept as .err for inspection, which must not show the last stubbed variant
+				fs.writeFileSync(filename, configText, { encoding: "utf8" });
+			}
+		};
+		const quarantineFaulty = (indexes, parsed) => {
+			for (const index of indexes) {
+				internalNginx.quarantineLocation(states[index], host, parsed, modeResolver);
+			}
+			quarantines += indexes.length;
+		};
+
+		for (;;) {
+			if (quarantines > maxQuarantines) {
+				failure = { scope: "host", parsed: { file: filename, line: null, message: "", output: "" } };
+				break;
+			}
+
+			try {
+				configText = await internalNginx.generateConfig(hostType, host, { locationStates: states, modeResolver });
 			} catch (err) {
 				if (err.unsafeNginxValue && !opts.dryRun) {
 					// A stored value that could add nginx directives (saved before the API refused such values, see
@@ -719,6 +798,22 @@ const internalNginx = {
 				repair.unresolved.add(unresolved);
 			}
 			if (parsed.file === filename) {
+				const where = describeConfigLine(configText, parsed.line);
+				if (
+					states &&
+					where.location_index !== null &&
+					states[where.location_index] &&
+					internalNginx.quarantineLocation(states[where.location_index], host, parsed, modeResolver)
+				) {
+					quarantines++;
+					continue;
+				}
+				// the file but no line, eg. a log path of a location that can't be opened
+				const faulty = where.location_index === null && !parsed.line ? await isolateLocations(parsed) : null;
+				if (faulty) {
+					quarantineFaulty(faulty, parsed);
+					continue;
+				}
 				failure = { scope: "host", parsed, unresolved };
 				break;
 			}
@@ -776,9 +871,15 @@ const internalNginx = {
 					continue;
 				}
 				if (blame.action === "conflict") {
-					// When the error stays with every other host's config moved aside, this host's own config
-					// causes it (eg. its advanced config uses an unknown variable): a host level error, not a
-					// conflict with another host
+					// fails only with this host's config: maybe one of its locations
+					const faulty = !parsed.file ? await isolateLocations(parsed) : null;
+					if (faulty) {
+						quarantineFaulty(faulty, parsed);
+						continue;
+					}
+					// No location is to blame. When the error stays with every other host's config moved aside, this
+					// host's own config causes it (eg. its advanced config uses an unknown variable): a host level
+					// error, not a conflict with another host
 					if (!parsed.file && (await internalNginx.failsAlone(filename, parsed))) {
 						failure = { scope: "host", parsed };
 						break;
@@ -854,6 +955,20 @@ const internalNginx = {
 				break;
 			}
 
+			if (parsed.file && !parseManagedFile(parsed.file)) {
+				// nginx names a file that is no host's config, eg. a snippet that a custom location includes
+				// (`include /snippets/app.conf;` reports `/snippets/app.conf:<line>`): stub the locations that
+				// include files. When the error stays with all of them stubbed it is global, eg. a broken file
+				// that nginx.conf includes.
+				const faulty = await isolateLocations(parsed, (state) =>
+					includesFiles(host.locations[state.index]?.advanced_config),
+				);
+				if (faulty) {
+					quarantineFaulty(faulty, parsed);
+					continue;
+				}
+			}
+
 			failure = { scope: "global", parsed };
 			break;
 		}
@@ -903,7 +1018,7 @@ const internalNginx = {
 			if (opts.offlineOnError && failure.scope === "host") {
 				// Bulk mode: don't fail the whole operation because of one host, take it offline instead
 				internalNginx.renameConfigAsErrorSync(filename);
-				const meta = internalNginx.buildOfflineMeta(host.meta, error);
+				const meta = internalNginx.buildOfflineMeta(host.meta, error, states);
 				await model.query().where("id", host.id).patch({ meta });
 				logger.warn(`${hostLabel(hostType, host)} is offline: ${error.message}`);
 				return meta;
@@ -914,6 +1029,9 @@ const internalNginx = {
 		}
 
 		const meta = internalNginx.buildOnlineMeta(host.meta);
+		if (hostType === "proxy_host") {
+			meta.nginx_locations = states ? states.map(publicLocationState) : [];
+		}
 
 		if (opts.dryRun) {
 			restorePrevious();
@@ -1650,6 +1768,8 @@ const internalNginx = {
 				host_id: host.id,
 				file: internalNginx.getConfigName(hostType, host.id),
 				line: null,
+				location_index: null,
+				location_path: null,
 				nginx_output: output || null,
 				hint:
 					humanised.hint ||
@@ -1662,8 +1782,99 @@ const internalNginx = {
 	},
 
 	/**
+	 * @param   {Array}    locations
+	 * @param   {Function} modeResolver
+	 * @returns {Promise<Array>}
+	 */
+	computeLocationStates: (locations, modeResolver) => {
+		// the files included by the advanced configs are read once per call
+		const includes = createIncludeReader();
+		return Promise.all(
+			locations.map(async (raw, index) => {
+				const loc = prepareLocation(raw);
+				const state = {
+					index,
+					path: loc.path,
+					status: "ok",
+					mode: null,
+					code: null,
+					params: null,
+					message: null,
+					stub: true,
+				};
+				const problem = preflightLocation(loc);
+				if (problem) {
+					return Object.assign(state, problem);
+				}
+				// A variable upstream (`$backend`) is resolved by nginx itself, there is nothing to look up
+				const resolved = isVariableHost(loc.forward_host)
+					? { mode: "static", status: "ok" }
+					: await modeResolver(loc.forward_host);
+				const result = chooseLocationMode(loc, resolved, includes);
+				state.mode = result.mode;
+				state.status = result.status;
+				if (result.status === "unresolved") {
+					Object.assign(state, locationMessage("unresolved", { host: loc.forward_host }));
+				}
+				return state;
+			}),
+		);
+	},
+
+	/**
+	 * Takes a location out of service after nginx rejected it.
+	 *
+	 * @param   {Object}   state
+	 * @param   {Object}   host
+	 * @param   {Object}   parsed        parsed nginx -t output
+	 * @param   {Function} modeResolver
+	 * @returns {boolean}  false when nothing more can be done for this location
+	 */
+	quarantineLocation: (state, host, parsed, modeResolver) => {
+		const humanised = humaniseNginxMessage(parsed.message);
+
+		// A static location whose host vanished between the DNS check and nginx -t:
+		// switch to dynamic resolution instead of dropping it
+		if (
+			state.status === "ok" &&
+			state.mode === "static" &&
+			/host not found in upstream/.test(parsed.message) &&
+			modeResolver.hasResolver &&
+			modeResolver.dynamicEnabled
+		) {
+			const loc = prepareLocation(host.locations[state.index]);
+			state.mode = "dynamic";
+			state.status = "unresolved";
+			Object.assign(state, locationMessage("unresolved", { host: loc.forward_host }));
+			return true;
+		}
+
+		if (state.status === "ok" || state.status === "unresolved") {
+			state.status = "quarantined";
+			state.mode = null;
+			state.stub = true;
+			Object.assign(
+				state,
+				locationMessage("rejected", { detail: sentence(capitalise(humanised.text)) }, sentence(humanised.text)),
+			);
+			return true;
+		}
+
+		if (state.status === "quarantined" && state.stub) {
+			state.stub = false;
+			Object.assign(
+				state,
+				locationMessage("omitted", { detail: sentence(capitalise(humanised.text)) }, sentence(humanised.text)),
+			);
+			return true;
+		}
+
+		return false;
+	},
+
+	/**
 	 * Another host's config file breaks `nginx -t` by itself. An enabled host is first regenerated from its
-	 * database row (without reload): that repairs files written by older
+	 * database row (without reload, with its own location quarantine): that repairs files written by older
 	 * versions and files that were tampered with, eg. by a log directive of another host's advanced config
 	 * writing into them. Only when the regenerated config still fails at host level (or the host is
 	 * disabled / has no row) is the file moved to .err and the host marked offline.
@@ -1799,7 +2010,7 @@ const internalNginx = {
 				internalNginx.renameConfigAsErrorSync(filename);
 
 				if (row) {
-					const meta = internalNginx.buildOfflineMeta(row.meta, error, "Disabled automatically: ");
+					const meta = internalNginx.buildOfflineMeta(row.meta, error, null, "Disabled automatically: ");
 					await model.query().where("id", row.id).patch({ meta });
 					if (mayResolveLater(meta)) {
 						repair.retries.push(internalNginx.scheduleRetry(retryList([other])));
@@ -1906,7 +2117,7 @@ const internalNginx = {
 				logger.warn(`Regenerated the nginx config of ${hostLabel(type, host)} because nginx rejected it`);
 			}
 			const meta = error
-				? internalNginx.buildOfflineMeta(host.meta, error, "Disabled automatically: ")
+				? internalNginx.buildOfflineMeta(host.meta, error, null, "Disabled automatically: ")
 				: internalNginx.buildOnlineMeta(host.meta);
 			await HOST_MODELS[type].query().where("id", host.id).patch({ meta });
 		}
@@ -1928,10 +2139,11 @@ const internalNginx = {
 	/**
 	 * @param   {Object}  oldMeta
 	 * @param   {Error}   error   NginxConfigError
+	 * @param   {Array}   [states]
 	 * @param   {String}  [prefix]
 	 * @returns {Object}
 	 */
-	buildOfflineMeta: (oldMeta, error, prefix = "") => {
+	buildOfflineMeta: (oldMeta, error, states, prefix = "") => {
 		// The host's owner reads its meta and may not see other hosts: keep only the nginx output lines about
 		// this error (warnings printed before it can name other hosts' files and domains), and no other host's
 		// config file in the message
@@ -1957,6 +2169,9 @@ const internalNginx = {
 			nginx_details: prefix ? Object.assign({}, details, { auto_disabled: true }) : details,
 			nginx_checked_at: new Date().toISOString(),
 		});
+		if (states) {
+			meta.nginx_locations = states.map(publicLocationState);
+		}
 		return meta;
 	},
 
@@ -1974,7 +2189,9 @@ const internalNginx = {
 			? humaniseNginxMessage(parsed.message)
 			: { text: "nginx kept rejecting the configuration", hint: null };
 		const ownFile = parsed.file === filename;
-		const where = ownFile ? describeConfigLine(configText, parsed.line) : { area: null };
+		const where = ownFile ? describeConfigLine(configText, parsed.line) : { location_index: null, area: null };
+		const location = where.location_index !== null ? host.locations?.[where.location_index] : null;
+		const locationPath = location ? `${location.path || ""}`.trim() : null;
 
 		let message;
 		// where the UI says the error is, see the details below
@@ -1987,6 +2204,10 @@ const internalNginx = {
 				: `Nginx configuration error${fileInfo}: ${humanised.text}`;
 		} else if (where.area === "host_advanced") {
 			message = `Advanced configuration: ${humanised.text} (line ${where.relative_line})`;
+		} else if (where.area === "location_advanced") {
+			message = `Custom location "${locationPath}" advanced configuration: ${humanised.text} (line ${where.relative_line})`;
+		} else if (where.area === "location") {
+			message = `Custom location "${locationPath}": ${humanised.text}`;
 		} else if (!parsed.line && mentionedInAdvanced(host.advanced_config, parsed.message)) {
 			// An error without a line (eg. an unknown variable) that names something the advanced config uses
 			message = `Advanced configuration: ${humanised.text}`;
@@ -2003,6 +2224,8 @@ const internalNginx = {
 			host_id: managed ? managed.host_id : scope === "global" ? null : host.id,
 			file: parsed.file || null,
 			line: parsed.line || null,
+			location_index: location ? where.location_index : null,
+			location_path: locationPath,
 			nginx_output: parsed.output || null,
 			hint: humanised.hint || null,
 			area: area || null,
@@ -2067,6 +2290,8 @@ const internalNginx = {
 				host_id: null,
 				file: null,
 				line: null,
+				location_index: null,
+				location_path: null,
 				nginx_output: null,
 				hint: null,
 				reason: "redacted",
@@ -2506,88 +2731,73 @@ const internalNginx = {
 
 	/**
 	 * Generates custom locations
+	 *
 	 * @param   {Object}  host
-	 * @returns {Promise}
+	 * @param   {Array}   states  from computeLocationStates()
+	 * @returns {Promise<String>}
 	 */
-	renderLocations: (host) => {
-		return new Promise((resolve, reject) => {
-			let template;
+	renderLocations: async (host, states) => {
+		let template;
+		try {
+			template = readLocationTemplate();
+		} catch (err) {
+			throw new errs.ConfigurationError(err.message);
+		}
 
-			try {
-				template = fs.readFileSync(`${__dirname}/../templates/_location.conf`, { encoding: "utf8" });
-			} catch (err) {
-				reject(new errs.ConfigurationError(err.message));
-				return;
+		const renderEngine = utils.getRenderEngine();
+		// the files included by the advanced configs are read once per render
+		const includes = createIncludeReader();
+		let renderedLocations = "";
+
+		for (let i = 0; i < host.locations.length; i++) {
+			const state = states[i];
+			const locationCopy = Object.assign(
+				{},
+				{ access_list_id: host.access_list_id },
+				{ certificate_id: host.certificate_id },
+				{ ssl_forced: host.ssl_forced },
+				{ caching_enabled: host.caching_enabled },
+				{ block_exploits: host.block_exploits },
+				{ allow_websocket_upgrade: host.allow_websocket_upgrade },
+				{ http2_support: host.http2_support },
+				{ hsts_enabled: host.hsts_enabled },
+				{ hsts_subdomains: host.hsts_subdomains },
+				{ access_list: host.access_list },
+				{ certificate: host.certificate },
+				prepareLocation(host.locations[i]),
+			);
+
+			if (state.status === "ok" || state.status === "unresolved") {
+				// A location with its own access list overrides the host's,
+				// otherwise it inherits the host's access list
+				let locationAccessList = null;
+				if (locationCopy.access_list_id > 0 && locationCopy.access_list_id !== host.access_list?.id) {
+					locationAccessList = await accessListModel
+						.query()
+						.where("is_deleted", 0)
+						.andWhere("id", locationCopy.access_list_id)
+						.withGraphFetched("[clients,items]")
+						.first();
+				}
+				if (locationAccessList) {
+					assertAccessListRenderable(`Proxy Host #${host.id} location ${locationCopy.path}`, locationAccessList);
+					locationCopy.access_list = locationAccessList;
+				} else if (locationCopy.access_list_id > 0 && locationCopy.access_list_id !== host.access_list?.id) {
+					// The location names its own list but it's gone. Don't fall back to the
+					// host's (possibly less restrictive) list; _access.conf denies all instead.
+					logger.error(
+						`Proxy Host #${host.id} location "${locationCopy.path}" references Access List #${locationCopy.access_list_id} which does not exist, all access will be denied`,
+					);
+					locationCopy.access_list = null;
+				} else {
+					locationCopy.access_list_id = host.access_list_id;
+					locationCopy.access_list = host.access_list;
+				}
 			}
 
-			const renderEngine = utils.getRenderEngine();
-			let renderedLocations = "";
-
-			const locationRendering = async () => {
-				for (let i = 0; i < host.locations.length; i++) {
-					const locationCopy = Object.assign(
-						{},
-						{ access_list_id: host.access_list_id },
-						{ certificate_id: host.certificate_id },
-						{ ssl_forced: host.ssl_forced },
-						{ caching_enabled: host.caching_enabled },
-						{ block_exploits: host.block_exploits },
-						{ allow_websocket_upgrade: host.allow_websocket_upgrade },
-						{ http2_support: host.http2_support },
-						{ hsts_enabled: host.hsts_enabled },
-						{ hsts_subdomains: host.hsts_subdomains },
-						{ access_list: host.access_list },
-						{ certificate: host.certificate },
-						host.locations[i],
-					);
-
-					// A location with its own access list overrides the host's,
-					// otherwise it inherits the host's access list
-					let locationAccessList = null;
-					if (locationCopy.access_list_id > 0 && locationCopy.access_list_id !== host.access_list?.id) {
-						locationAccessList = await accessListModel
-							.query()
-							.where("is_deleted", 0)
-							.andWhere("id", locationCopy.access_list_id)
-							.withGraphFetched("[clients,items]")
-							.first();
-					}
-					if (locationAccessList) {
-						assertAccessListRenderable(
-							`Proxy Host #${host.id} location ${locationCopy.path}`,
-							locationAccessList,
-						);
-						locationCopy.access_list = locationAccessList;
-					} else if (
-						locationCopy.access_list_id > 0 &&
-						locationCopy.access_list_id !== host.access_list?.id
-					) {
-						// The location names its own list but it's gone. Don't fall back to the
-						// host's (possibly less restrictive) list; _access.conf denies all instead.
-						logger.error(
-							`Proxy Host #${host.id} location "${locationCopy.path}" references Access List #${locationCopy.access_list_id} which does not exist, all access will be denied`,
-						);
-						locationCopy.access_list = null;
-					} else {
-						locationCopy.access_list_id = host.access_list_id;
-						locationCopy.access_list = host.access_list;
-					}
-
-					if (locationCopy.forward_host.indexOf("/") > -1) {
-						const splitted = locationCopy.forward_host.split("/");
-
-						locationCopy.forward_host = splitted.shift();
-						locationCopy.forward_path = `/${splitted.join("/")}`;
-					}
-
-					renderedLocations += await renderEngine.parseAndRender(template, locationCopy);
-				}
-			};
-
-			locationRendering()
-				.then(() => resolve(renderedLocations))
-				.catch(reject);
-		});
+			renderedLocations += await renderLocation(renderEngine, template, locationCopy, { ...state, includes });
+		}
+		return renderedLocations;
 	},
 
 	/**
@@ -2595,17 +2805,24 @@ const internalNginx = {
 	 *
 	 * @param   {String}  host_type
 	 * @param   {Object}  host_row
+	 * @param   {Object}  [opts]
+	 * @param   {Array}   [opts.locationStates]  from computeLocationStates(), computed when missing
+	 * @param   {Function} [opts.modeResolver]   the DNS setting is recorded in the config, see locationDnsMarker()
 	 * @returns {Promise<String>} the written config
 	 */
-	generateConfig: async (host_type, host_row) => {
+	generateConfig: async (host_type, host_row, opts = {}) => {
 		// Prevent modifying the original object:
 		const host = JSON.parse(JSON.stringify(host_row));
 		const nice_host_type = internalNginx.getFileFriendlyHostType(host_type);
 
 		await internalNginx.loadRenderRelations(nice_host_type, host);
 
-		// Values are written into the config as-is; refuse any that could add directives
-		assertHostRenderable(nice_host_type, host);
+		// Values are written into the config as-is; refuse any that could add directives. Locations are
+		// checked as they are rendered (trimmed), see assertLocationsRenderable().
+		assertHostRenderable(nice_host_type, nice_host_type === "proxy_host" ? { ...host, locations: [] } : host);
+		if (nice_host_type === "proxy_host") {
+			assertLocationsRenderable(`proxy host #${host.id}`, host.locations);
+		}
 
 		debug(logger, `Generating ${nice_host_type} Config:`, JSON.stringify(host, null, 2));
 
@@ -2643,16 +2860,21 @@ const internalNginx = {
 			host.forwarding_host = `[${host.forwarding_host}]`;
 		}
 
-		if (host.locations) {
-			// Allow someone who is using / custom location path to use it, and skip the default / location
-			_.map(host.locations, (location) => {
-				if (location.path === "/") {
+		if (Array.isArray(host.locations) && host.locations.length) {
+			const modeResolver = opts.modeResolver || createModeResolver();
+			const states = opts.locationStates || (await internalNginx.computeLocationStates(host.locations, modeResolver));
+			host.npm_location_dns = locationDnsMarker(modeResolver);
+
+			// Allow someone who is using / custom location path to use it, and skip the default / location.
+			// A location the user disabled doesn't count, the default location takes over.
+			host.locations.forEach((location, index) => {
+				if (parseLocationPath(location.path).normalised === "/" && states[index].status !== "disabled") {
 					host.use_default_location = false;
 				}
 			});
 
 			try {
-				host.locations = await internalNginx.renderLocations(host);
+				host.locations = await internalNginx.renderLocations(host, states);
 			} catch (err) {
 				debug(logger, `Could not render locations for ${filename}:`, err.message);
 				if (err.unsafeNginxValue) {
@@ -2661,6 +2883,8 @@ const internalNginx = {
 				}
 				throw new errs.ConfigurationError(err.message);
 			}
+		} else if (Array.isArray(host.locations)) {
+			host.locations = "";
 		}
 
 		// Set the IPv6 setting for the host
@@ -2886,6 +3110,7 @@ const internalNginx = {
 		withLock(async () => {
 			const type = internalNginx.getFileFriendlyHostType(hostType);
 			const model = HOST_MODELS[type];
+			const modeResolver = createModeResolver();
 			let firstError = null;
 			const retry = [];
 			const unresolved = new Set();
@@ -2909,6 +3134,7 @@ const internalNginx = {
 					const meta = await internalNginx.configureHost(model, type, host, {
 						reload: false,
 						depth: 0,
+						modeResolver,
 						offlineOnError: true,
 						unresolved,
 					});
@@ -2918,7 +3144,7 @@ const internalNginx = {
 				} catch (err) {
 					firstError = firstError || err;
 					logger.error(`Could not regenerate ${hostLabel(type, host || staleHost)}: ${err.message}`);
-					if (!host || (await internalNginx.keepUnappliedConfig(type, host, err))) {
+					if (!host || (await internalNginx.keepUnappliedConfig(type, host, err, modeResolver))) {
 						retry.push({ host_type: type, host_id: staleHost.id });
 					}
 				}
@@ -2944,9 +3170,10 @@ const internalNginx = {
 	 * @param   {String}  type  file friendly host type
 	 * @param   {Object}  host  the current row
 	 * @param   {Error}   err   the error of configureHost()
+	 * @param   {Function}  modeResolver  see createModeResolver()
 	 * @returns {Promise<boolean>} true when the host is now offline and has to be tried again
 	 */
-	keepUnappliedConfig: async (type, host, err) => {
+	keepUnappliedConfig: async (type, host, err, modeResolver) => {
 		const filename = internalNginx.getConfigName(type, host.id);
 		const onDisk = fs.existsSync(filename);
 		const removed = removedHosts.get(suspendKey(type, host.id));
@@ -2962,7 +3189,7 @@ const internalNginx = {
 				const shared =
 					err.sharedFileBroken || (!without.ok && (served || !file || without.parsed?.file === file));
 				if (shared || !onDisk) {
-					await internalNginx.generateConfig(type, host);
+					await internalNginx.generateConfig(type, host, { modeResolver });
 				}
 				if (shared) {
 					return false;
@@ -3020,15 +3247,18 @@ const internalNginx = {
 	},
 
 	/**
-	 * Called once after the backend started: regenerates hosts whose config is missing or was moved aside
-	 * (by the prepare/55-nginx-validate.sh startup check or a failed test). Never throws. Hosts that a
-	 * running certificate request has removed (see suspendHosts()) are skipped, the request puts them back. It
-	 * leaves a host alone that was offline before, so a retry that skips a host is scheduled again for it.
+	 * Called once after the backend started: regenerates hosts whose config is missing, was moved aside
+	 * (by the prepare/55-nginx-validate.sh startup check or a failed test), or was written by an older
+	 * version (literal custom location upstreams). Never throws. Hosts that a running certificate request
+	 * has removed (see suspendHosts()) are skipped, the request puts them back. It leaves a host alone that was
+	 * offline before, so a retry that skips a host is scheduled again for it.
 	 *
 	 * Upstream names often don't resolve yet right after a host reboot (all containers start at once).
-	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, are tried again
-	 * a few times with backoff (RECONCILE_RETRY_DELAYS), so they come back on their own. checkUnresolved() goes on
-	 * with those whose upstream names still don't resolve.
+	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, and proxy hosts
+	 * with unresolved custom locations are tried again a few times with backoff (RECONCILE_RETRY_DELAYS), so they
+	 * come back on their own. checkUnresolved() goes on with the hosts whose upstream names still don't resolve.
+	 * Proxy hosts whose stored location status is still unresolved (eg. NPM restarted before a retry ran) are
+	 * configured again at startup too.
 	 *
 	 * The regenerated configs pass `nginx -t`, but nginx can still reject the reload (eg. a stream's port is used
 	 * by another process, -t doesn't bind ports). The hosts whose configs it rejects are then taken offline, see
@@ -3052,6 +3282,7 @@ const internalNginx = {
 			const unserved = [];
 			// the others' text before they were regenerated: the version nginx may run
 			const previous = new Map();
+			const modeResolver = createModeResolver();
 			// the hosts of a retry that were skipped for a certificate request
 			const skipped = {};
 			const unresolved = new Set();
@@ -3099,7 +3330,16 @@ const internalNginx = {
 						!!only ||
 						text === null ||
 						fs.existsSync(`${filename}.err`) ||
-						row.meta?.nginx_online === false;
+						row.meta?.nginx_online === false ||
+						(hostType === "proxy_host" &&
+							Array.isArray(row.locations) &&
+							row.locations.length > 0 &&
+							(text.indexOf(CONFIG_VERSION_MARKER) === -1 ||
+								// written for another NPM_LOCATION_DYNAMIC_DNS / resolver setting
+								text.indexOf(locationDnsMarker(modeResolver)) === -1 ||
+								// The DNS retry timer only lives in memory: after a restart within its window
+								// nobody would try these locations again and the status would stay unresolved
+								(row.meta?.nginx_locations || []).some((state) => state?.status === "unresolved")));
 					if (!needsWork) {
 						continue;
 					}
@@ -3107,6 +3347,7 @@ const internalNginx = {
 						const meta = await internalNginx.configureHost(model, hostType, row, {
 							reload: false,
 							depth: 0,
+							modeResolver,
 							offlineOnError: true,
 							unresolved,
 						});

@@ -67,7 +67,7 @@ const unresolvedIn = ({ file, text }, key) => {
 		return null;
 	}
 	const message = `host not found in upstream "${key.split(" ")[1]}"`;
-	const { line } = statement;
+	const line = text.slice(0, statement.stop).split("\n").length;
 	return { file, line, message, output: `nginx: [emerg] ${message} in ${file}:${line}` };
 };
 
