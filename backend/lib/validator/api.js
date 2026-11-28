@@ -40,6 +40,9 @@ const apiValidator = async (schema, payload /*, description*/) => {
 	for (const e of validate.errors || []) {
 		if (e.keyword === "pattern") {
 			e.message = "must match pattern";
+		} else if (e.keyword === "additionalProperties") {
+			// ajv leaves the unknown key out of its message, so say which one it was
+			e.message = `${e.message}: ${e.params.additionalProperty}`;
 		}
 	}
 	const message = ajv.errorsText(validate.errors);
