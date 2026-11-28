@@ -215,6 +215,9 @@
 	"credentials.subtitle": {
 		"defaultMessage": "Encrypted on the /data volume and reusable for DNS certificates."
 	},
+	"credentials.load-current": {
+		"defaultMessage": "Load current credentials"
+	},
 	"credentials.migrate": {
 		"defaultMessage": "Migrate legacy DNS credentials"
 	},

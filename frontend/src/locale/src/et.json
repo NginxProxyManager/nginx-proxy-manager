@@ -440,6 +440,9 @@
 	"credentials": {
 		"defaultMessage": "DNS mandaadid"
 	},
+	"credentials.load-current": {
+		"defaultMessage": "Laadi praegused mandaadid"
+	},
 	"credentials.migrate": {
 		"defaultMessage": "Migreeri pärand DNS mandaadid"
 	},

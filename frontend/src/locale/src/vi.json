@@ -980,6 +980,9 @@
 	"credentials.subtitle": {
 		"defaultMessage": "Mã hóa trên volume /data, tái sử dụng cho chứng chỉ DNS."
 	},
+	"credentials.load-current": {
+		"defaultMessage": "Tải thông tin xác thực hiện tại"
+	},
 	"credentials.migrate": {
 		"defaultMessage": "Di chuyển thông tin xác thực DNS cũ"
 	},

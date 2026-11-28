@@ -440,6 +440,9 @@
 	"credentials": {
 		"defaultMessage": "Credenciais de DNS"
 	},
+	"credentials.load-current": {
+		"defaultMessage": "Carregar credenciais atuais"
+	},
 	"credentials.migrate": {
 		"defaultMessage": "Migrar credenciais de DNS legadas"
 	},

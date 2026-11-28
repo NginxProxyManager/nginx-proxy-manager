@@ -421,6 +421,11 @@
 				"$ref": "./paths/credentials/credentialID/delete.json"
 			}
 		},
+		"/credentials/{credentialID}/secret": {
+			"get": {
+				"$ref": "./paths/credentials/credentialID/secret/get.json"
+			}
+		},
 		"/credentials/{credentialID}/test": {
 			"post": {
 				"$ref": "./paths/credentials/credentialID/test/post.json"

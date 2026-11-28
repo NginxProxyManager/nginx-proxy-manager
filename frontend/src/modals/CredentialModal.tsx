@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
 import CodeEditor from "@uiw/react-textarea-code-editor";
-import { createCredential, updateCredential } from "src/api/backend";
+import { createCredential, getCredentialSecret, updateCredential } from "src/api/backend";
 import type { StoredCredential } from "src/api/backend/getCredentials";
 import { Button } from "src/components";
 import { useDnsProviders } from "src/hooks";
@@ -25,6 +25,7 @@ const CredentialModal = EasyModal.create(({ item, visible, remove }: Props) => {
 	const { data: dnsProviders, isLoading } = useDnsProviders();
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [isLoadingSecret, setIsLoadingSecret] = useState(false);
 	const isNew = !item?.id;
 
 	const onSubmit = async (values: any, { setSubmitting }: any) => {
@@ -58,7 +59,7 @@ const CredentialModal = EasyModal.create(({ item, visible, remove }: Props) => {
 				}}
 				onSubmit={onSubmit}
 			>
-				{() => (
+				{({ setFieldValue }) => (
 					<Form>
 						<Modal.Header closeButton>
 							<Modal.Title>
@@ -89,10 +90,33 @@ const CredentialModal = EasyModal.create(({ item, visible, remove }: Props) => {
 								</Field>
 							</div>
 							<div className="mb-3">
-								<label htmlFor="credCredentials" className="form-label">
-									<T id="certificates.dns.credentials" />
-									{!isNew ? " (leave empty to keep existing)" : null}
-								</label>
+								<div className="d-flex align-items-center justify-content-between">
+									<label htmlFor="credCredentials" className="form-label">
+										<T id="certificates.dns.credentials" />
+										{!isNew ? " (leave empty to keep existing)" : null}
+									</label>
+									{!isNew ? (
+										<Button
+											size="sm"
+											variant="outline"
+											className="mb-2"
+											isLoading={isLoadingSecret}
+											onClick={async () => {
+												setIsLoadingSecret(true);
+												setErrorMsg(null);
+												try {
+													const { credentials } = await getCredentialSecret(item.id);
+													setFieldValue("credentials", credentials);
+												} catch (err: any) {
+													setErrorMsg(err.message || "Error");
+												}
+												setIsLoadingSecret(false);
+											}}
+										>
+											<T id="credentials.load-current" />
+										</Button>
+									) : null}
+								</div>
 								<Field name="credentials">
 									{({ field }: any) => (
 										<CodeEditor

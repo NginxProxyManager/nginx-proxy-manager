@@ -82,6 +82,31 @@ describe('Credentials endpoints', () => {
 		});
 	});
 
+	it('Returns the stored contents of a credential for editing', () => {
+		const contents = 'dns_cloudflare_api_token = 0123456789abcdef';
+		cy.task('backendApiPost', {
+			token: token,
+			path: '/api/credentials',
+			data: {
+				name: 'Cypress credential to edit',
+				dns_provider: 'cloudflare',
+				credentials: contents,
+			},
+		}).then((created) => {
+			cy.task('backendApiGet', {
+				token: token,
+				path: `/api/credentials/${created.id}/secret`,
+			}).then((data) => {
+				cy.validateSwaggerSchema('get', 200, '/credentials/{credentialID}/secret', data);
+				expect(data.credentials).to.equal(contents);
+			});
+			cy.task('backendApiDelete', {
+				token: token,
+				path: `/api/credentials/${created.id}`,
+			});
+		});
+	});
+
 	it('Migrate legacy credentials (dry run)', () => {
 		cy.task('backendApiPost', {
 			token: token,

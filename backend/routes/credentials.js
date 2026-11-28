@@ -102,6 +102,25 @@ router
 	});
 
 router
+	.route("/:credential_id/secret")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+	.all(jwtdecode())
+	.get(async (req, res, next) => {
+		try {
+			const result = await internalCredential.getSecret(res.locals.access, {
+				id: Number.parseInt(req.params.credential_id, 10),
+			});
+			res.set("Cache-Control", "no-store");
+			res.status(200).json(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	});
+
+router
 	.route("/:credential_id/test")
 	.options((_, res) => {
 		res.sendStatus(204);

@@ -113,6 +113,20 @@ const internalCredential = {
 		return row;
 	},
 
+	/**
+	 * The stored plaintext, so the edit form can start from it instead of from scratch. Needs manage
+	 * permission: a user who can overwrite the credential and use it on certificates gains nothing new.
+	 * @param {Access} access
+	 * @param {Object} data
+	 * @param {number} data.id
+	 * @returns {Promise<{credentials: string}>}
+	 */
+	getSecret: async (access, data) => {
+		await access.can("credentials:update", data.id);
+		const row = await internalCredential.get(access, { id: data.id });
+		return { credentials: readCredentialFile(row.id) };
+	},
+
 	getAll: async (access) => {
 		await access.can("credentials:list");
 		return credentialModel

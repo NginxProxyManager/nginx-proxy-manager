@@ -26,6 +26,7 @@ export * from "./expansions";
 export * from "./getAccessList";
 export * from "./getApiKeys";
 export * from "./getCredentialProviders";
+export * from "./getCredentialSecret";
 export * from "./getCredentials";
 export * from "./getWebhooks";
 export * from "./getAccessLists";
