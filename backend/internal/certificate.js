@@ -183,6 +183,8 @@ const omissions = () => {
 	return ["is_deleted", "owner.is_deleted", "meta.dns_provider_credentials", "meta.certificate_key"];
 };
 
+const NICE_NAME_MAX_LENGTH = 255;
+
 const internalCertificate = {
 	allowedSslFiles: ["certificate", "certificate_key", "intermediate_certificate"],
 	intervalTimeout: 1000 * 60 * 60, // 1 hour
@@ -283,7 +285,8 @@ const internalCertificate = {
 		data.owner_user_id = access.token.getUserId(1);
 
 		if (data.provider === "letsencrypt") {
-			data.nice_name = data.domain_names.join(", ");
+			// nice_name is a varchar(255) column, a long list of domains does not fit in it
+			data.nice_name = data.domain_names.join(", ").slice(0, NICE_NAME_MAX_LENGTH);
 		}
 
 		// this command really should clean up and delete the cert if it can't fully succeed
