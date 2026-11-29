@@ -1,5 +1,7 @@
 # NPM Plus
 
+Screenshots and a feature tour are in the [README](README.md#whats-new-in-npm-plus).
+
 This fork of [Nginx Proxy Manager](https://github.com/NginxProxyManager/nginx-proxy-manager) adds security,
 monitoring and alerting to the standard proxy features. The new pages are visible to admins only.
 
@@ -133,6 +135,8 @@ Each change there is only a few lines.
 ## Known limits / next steps
 
 - Traffic statistics reset when the backend restarts (they are kept in memory by design).
+- Rolling back to the stock upstream image needs a restore of the pre-upgrade `data` backup (or a config
+  regeneration), because generated host configs reference `$npm_banned` and the `npm_traffic` log format.
 - New UI strings are translated into English, Estonian and Vietnamese. Other languages show English for now.
 - The new endpoints are not yet in the OpenAPI schema (`backend/schema`).
 - Ideas: GeoIP country blocking, per-host rate limits, a public status page, CrowdSec bouncer integration.
