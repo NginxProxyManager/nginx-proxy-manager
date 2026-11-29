@@ -97,7 +97,8 @@
 			"type": "string",
 			"minLength": 0,
 			"maxLength": 255,
-			"pattern": "^(?:[0-9A-Fa-f:.]+(?:/[0-9]{1,3})?)?$"
+			"pattern": "^(?:[0-9A-Fa-f:.]+(?:/[0-9]{1,3})?)?$",
+			"example": "10.0.0.0/8"
 		},
 		"http2_support": {
 			"$ref": "../common.json#/properties/http2_support"
