@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
+import { parseExpected, parseHostPort } from "../lib/plus/monitor-utils.js";
+import { parseDatagram } from "../lib/plus/traffic-parse.js";
 import utils from "../lib/utils.js";
 
 describe("normalizeIpOrCidr", () => {
@@ -58,10 +60,9 @@ describe("ipInCidr", () => {
 	});
 });
 
-describe("traffic datagram parsing", async () => {
-	const { default: internalTraffic } = await import("../internal/traffic.js");
+describe("traffic datagram parsing", () => {
 	it("parses nginx syslog lines", () => {
-		const e = internalTraffic._parseDatagram(
+		const e = parseDatagram(
 			'<190>Nov 29 13:00:00 npm_traffic: {"t":"1700000000.123","h":"proxy-3","host":"a.example.com","ip":"1.2.3.4","m":"GET","u":"/x?y=1","s":"502","b":"10","rt":"0.250","ua":"curl","r":"","sc":"https"}',
 		);
 		assert.equal(e.ts, 1700000000123);
@@ -70,25 +71,24 @@ describe("traffic datagram parsing", async () => {
 		assert.equal(e.ref, "proxy-3");
 	});
 	it("drops garbage", () => {
-		assert.equal(internalTraffic._parseDatagram("<190>hello"), null);
-		assert.equal(internalTraffic._parseDatagram("<190>x: {broken"), null);
+		assert.equal(parseDatagram("<190>hello"), null);
+		assert.equal(parseDatagram("<190>x: {broken"), null);
 	});
 });
 
-describe("monitor helpers", async () => {
-	const { default: internalMonitor } = await import("../internal/monitor.js");
+describe("monitor helpers", () => {
 	it("parses expected status specs", () => {
-		const f = internalMonitor._parseExpected("200-299,301");
+		const f = parseExpected("200-299,301");
 		assert.ok(f(204) && f(301) && !f(302) && !f(500));
-		assert.equal(internalMonitor._parseExpected("abc"), null);
-		assert.equal(internalMonitor._parseExpected("300-200"), null);
+		assert.equal(parseExpected("abc"), null);
+		assert.equal(parseExpected("300-200"), null);
 	});
 	it("parses host:port", () => {
-		assert.deepEqual(internalMonitor._parseHostPort("db.local:5432"), { host: "db.local", port: 5432 });
-		assert.deepEqual(internalMonitor._parseHostPort("[2001:db8::1]:443"), { host: "2001:db8::1", port: 443 });
-		assert.equal(internalMonitor._parseHostPort("db.local"), null);
-		assert.equal(internalMonitor._parseHostPort("bad host;:80"), null);
-		assert.equal(internalMonitor._parseHostPort("x:70000"), null);
+		assert.deepEqual(parseHostPort("db.local:5432"), { host: "db.local", port: 5432 });
+		assert.deepEqual(parseHostPort("[2001:db8::1]:443"), { host: "2001:db8::1", port: 443 });
+		assert.equal(parseHostPort("db.local"), null);
+		assert.equal(parseHostPort("bad host;:80"), null);
+		assert.equal(parseHostPort("x:70000"), null);
 	});
 });
 

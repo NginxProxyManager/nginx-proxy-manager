@@ -1,5 +1,6 @@
 import dgram from "node:dgram";
 import { bus } from "../lib/plus/events.js";
+import { parseDatagram } from "../lib/plus/traffic-parse.js";
 import { traffic as logger } from "../logger.js";
 
 /**
@@ -34,41 +35,6 @@ const state = {
 };
 
 const emptyBucket = () => ({ requests: 0, bytes: 0, s2: 0, s3: 0, s4: 0, s5: 0, rt_sum: 0, rt_count: 0 });
-
-/**
- * Parses one syslog datagram coming from nginx.
- * Format: "<190>Nov 29 13:00:00 npm_traffic: {json}" (hostname omitted via nohostname)
- *
- * @param   {String} msg
- * @returns {Object|null}
- */
-const parseDatagram = (msg) => {
-	const start = msg.indexOf("{");
-	if (start === -1) return null;
-	let raw;
-	try {
-		raw = JSON.parse(msg.slice(start));
-	} catch {
-		return null;
-	}
-	const status = Number.parseInt(raw.s, 10) || 0;
-	const rt = Number.parseFloat(raw.rt);
-	const t = Number.parseFloat(raw.t);
-	return {
-		ts: Number.isFinite(t) ? Math.round(t * 1000) : Date.now(),
-		ref: String(raw.h || ""),
-		host: String(raw.host || "").slice(0, 255),
-		ip: String(raw.ip || ""),
-		method: String(raw.m || "").slice(0, 16),
-		uri: String(raw.u || "").slice(0, 512),
-		status,
-		bytes: Number.parseInt(raw.b, 10) || 0,
-		rt_ms: Number.isFinite(rt) ? Math.round(rt * 1000) : null,
-		ua: String(raw.ua || "").slice(0, 255),
-		referer: String(raw.r || "").slice(0, 255),
-		scheme: String(raw.sc || ""),
-	};
-};
 
 const record = (entry) => {
 	const sec = Math.floor(entry.ts / 1000);
@@ -278,9 +244,6 @@ const internalTraffic = {
 			series.push(point);
 		}
 	},
-
-	// exported for tests
-	_parseDatagram: parseDatagram,
 };
 
 export default internalTraffic;
