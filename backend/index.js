@@ -3,11 +3,17 @@
 import app from "./app.js";
 import internalCertificate from "./internal/certificate.js";
 import internalIpRanges from "./internal/ip_ranges.js";
+import internalMonitor from "./internal/monitor.js";
+import internalNotification from "./internal/notification.js";
+import { regenerateHostsIfNeeded } from "./internal/plus-upgrade.js";
+import internalSecurity from "./internal/security.js";
+import internalTraffic from "./internal/traffic.js";
 import { global as logger } from "./logger.js";
 import { migrateUp } from "./migrate.js";
 import { getCompiledSchema } from "./schema/index.js";
 import setup from "./setup.js";
 
+let plusStarted = false;
 const IP_RANGES_FETCH_ENABLED = process.env.IP_RANGES_FETCH_ENABLED !== "false";
 
 async function appStart() {
@@ -23,6 +29,20 @@ async function appStart() {
 			return internalIpRanges.fetch().catch((err) => {
 				logger.error("IP Ranges fetch failed, continuing anyway:", err.message);
 			});
+		})
+		.then(async () => {
+			// NPM Plus services. Failures here must never stop the proxy itself from running.
+			if (plusStarted) return;
+			plusStarted = true;
+			try {
+				await internalNotification.init();
+				await internalSecurity.init();
+				internalTraffic.init();
+				internalMonitor.initTimer();
+				await regenerateHostsIfNeeded();
+			} catch (err) {
+				logger.error(`NPM Plus services failed to start: ${err.message}`);
+			}
 		})
 		.then(() => {
 			internalCertificate.initTimer();

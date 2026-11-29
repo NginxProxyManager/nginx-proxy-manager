@@ -13,6 +13,7 @@ import deadHostsRoutes from "./nginx/dead_hosts.js";
 import proxyHostsRoutes from "./nginx/proxy_hosts.js";
 import redirectionHostsRoutes from "./nginx/redirection_hosts.js";
 import streamsRoutes from "./nginx/streams.js";
+import * as plusRoutes from "./plus.js";
 import reportsRoutes from "./reports.js";
 import schemaRoutes from "./schema.js";
 import settingsRoutes from "./settings.js";
@@ -61,6 +62,12 @@ router.use("/nginx/dead-hosts", deadHostsRoutes);
 router.use("/nginx/streams", streamsRoutes);
 router.use("/nginx/access-lists", accessListsRoutes);
 router.use("/nginx/certificates", certificatesHostsRoutes);
+
+// NPM Plus
+router.use("/security", plusRoutes.security);
+router.use("/monitors", plusRoutes.monitors);
+router.use("/notifications", plusRoutes.notifications);
+router.use("/traffic", plusRoutes.traffic);
 
 // Only include CI routes if we're in a CI environment
 if (isCI()) {
