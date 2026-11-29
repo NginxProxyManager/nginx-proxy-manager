@@ -132,7 +132,12 @@ const tcpCheck = (host, port, timeoutMs) =>
 		const sock = net.connect({ host, port });
 		const done = (up, error = "") => {
 			sock.destroy();
-			resolve({ up, latency: Number((process.hrtime.bigint() - started) / 1000000n), status_code: null, error });
+			resolve({
+				up,
+				latency: up ? Number((process.hrtime.bigint() - started) / 1000000n) : null,
+				status_code: null,
+				error,
+			});
 		};
 		sock.setTimeout(timeoutMs, () => done(false, `Timed out after ${timeoutMs}ms`));
 		sock.once("connect", () => done(true));

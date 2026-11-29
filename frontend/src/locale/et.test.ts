@@ -14,6 +14,16 @@ const allowedIdentical = new Set([
 	"object.actions-title",
 	"streams.tcp",
 	"streams.udp",
+	// NPM Plus: brand names and units
+	"plus.notify.field.port",
+	"plus.notify.type.discord",
+	"plus.notify.type.gotify",
+	"plus.notify.type.ntfy",
+	"plus.notify.type.pushover",
+	"plus.notify.type.slack",
+	"plus.notify.type.teams",
+	"plus.notify.type.telegram",
+	"plus.traffic.col.time-ms",
 ]);
 
 describe("Estonian UI locale", () => {

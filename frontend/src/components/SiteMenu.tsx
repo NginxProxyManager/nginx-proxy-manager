@@ -1,4 +1,5 @@
 import {
+	IconActivityHeartbeat,
 	IconBook,
 	IconDeviceDesktop,
 	IconFileText,
@@ -6,6 +7,7 @@ import {
 	IconLock,
 	IconSettings,
 	IconShield,
+	IconShieldLock,
 	IconUser,
 } from "@tabler/icons-react";
 import cn from "classnames";
@@ -84,6 +86,35 @@ const menuItems: MenuItem[] = [
 		permissionSection: CERTIFICATES,
 		permission: VIEW,
 	},
+	// NPM Plus
+	{
+		icon: IconActivityHeartbeat,
+		label: "plus.menu.monitoring",
+		permissionSection: ADMIN,
+		items: [
+			{
+				to: "/traffic",
+				label: "plus.menu.traffic",
+				permissionSection: ADMIN,
+			},
+			{
+				to: "/monitors",
+				label: "plus.menu.monitors",
+				permissionSection: ADMIN,
+			},
+			{
+				to: "/notifications",
+				label: "plus.menu.notifications",
+				permissionSection: ADMIN,
+			},
+		],
+	},
+	{
+		to: "/security",
+		icon: IconShieldLock,
+		label: "plus.menu.security",
+		permissionSection: ADMIN,
+	},
 	{
 		to: "/users",
 		icon: IconUser,
@@ -154,7 +185,7 @@ const getMenuDropown = (item: MenuItem, onClick?: () => void) => {
 					role="button"
 				>
 					<span className="nav-link-icon d-md-none d-lg-inline-block">
-						<IconDeviceDesktop height={24} width={24} />
+						{React.createElement(item.icon || IconDeviceDesktop, { height: 24, width: 24 })}
 					</span>
 					<span className="nav-link-title">
 						<T id={item.label} />

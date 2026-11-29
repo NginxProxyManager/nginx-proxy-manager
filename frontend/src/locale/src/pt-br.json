@@ -548,6 +548,9 @@
 	"logs.truncated-warning": {
 		"defaultMessage": "Apenas a parte mais recente deste arquivo é exibida."
 	},
+	"monitor": {
+		"defaultMessage": "Monitor"
+	},
 	"nginx-config.label": {
 		"defaultMessage": "Configuração Personalizada do Nginx"
 	},
@@ -565,6 +568,9 @@
 	},
 	"notfound.title": {
 		"defaultMessage": "Ops… Você encontrou uma página de erro"
+	},
+	"notification-channel": {
+		"defaultMessage": "Notification Channel"
 	},
 	"notification.error": {
 		"defaultMessage": "Erro"
@@ -671,6 +677,654 @@
 	"permissions.visibility.user": {
 		"defaultMessage": "Somente Itens Criados"
 	},
+	"plus.actions": {
+		"defaultMessage": "Actions"
+	},
+	"plus.close": {
+		"defaultMessage": "Close"
+	},
+	"plus.dash.bans": {
+		"defaultMessage": "{count, plural, one {# banned IP} other {# banned IPs}}"
+	},
+	"plus.dash.bans-sub": {
+		"defaultMessage": "{auto} banned automatically"
+	},
+	"plus.dash.error-rate": {
+		"defaultMessage": "{pct}% error rate"
+	},
+	"plus.dash.monitors-down": {
+		"defaultMessage": "{count, plural, one {# monitor DOWN} other {# monitors DOWN}}"
+	},
+	"plus.dash.monitors-none": {
+		"defaultMessage": "No uptime monitors"
+	},
+	"plus.dash.monitors-sub": {
+		"defaultMessage": "{pending} pending · {paused} paused"
+	},
+	"plus.dash.monitors-up": {
+		"defaultMessage": "{up} of {total} monitors up"
+	},
+	"plus.dash.requests-15m": {
+		"defaultMessage": "{count} requests in last 15 min"
+	},
+	"plus.dash.rps": {
+		"defaultMessage": "{rps} requests/sec"
+	},
+	"plus.dash.traffic-15m": {
+		"defaultMessage": "Requests per second, last 15 minutes"
+	},
+	"plus.duration.1h": {
+		"defaultMessage": "1 hour"
+	},
+	"plus.duration.24h": {
+		"defaultMessage": "24 hours"
+	},
+	"plus.duration.30d": {
+		"defaultMessage": "30 days"
+	},
+	"plus.duration.6h": {
+		"defaultMessage": "6 hours"
+	},
+	"plus.duration.7d": {
+		"defaultMessage": "7 days"
+	},
+	"plus.duration.permanent": {
+		"defaultMessage": "Permanent"
+	},
+	"plus.enabled": {
+		"defaultMessage": "Enabled"
+	},
+	"plus.event.certificate.expiring": {
+		"defaultMessage": "Certificate expiring"
+	},
+	"plus.event.monitor.down": {
+		"defaultMessage": "Monitor down"
+	},
+	"plus.event.monitor.up": {
+		"defaultMessage": "Monitor recovered"
+	},
+	"plus.event.security.ban": {
+		"defaultMessage": "IP banned"
+	},
+	"plus.menu.monitoring": {
+		"defaultMessage": "Monitoring"
+	},
+	"plus.menu.monitors": {
+		"defaultMessage": "Uptime Monitors"
+	},
+	"plus.menu.notifications": {
+		"defaultMessage": "Notifications"
+	},
+	"plus.menu.security": {
+		"defaultMessage": "Security"
+	},
+	"plus.menu.traffic": {
+		"defaultMessage": "Live Traffic"
+	},
+	"plus.monitor.add": {
+		"defaultMessage": "Add monitor"
+	},
+	"plus.monitor.avg": {
+		"defaultMessage": "avg"
+	},
+	"plus.monitor.check-mode": {
+		"defaultMessage": "What to check"
+	},
+	"plus.monitor.check-mode.public": {
+		"defaultMessage": "Public URL"
+	},
+	"plus.monitor.check-mode.upstream": {
+		"defaultMessage": "Upstream server"
+	},
+	"plus.monitor.check-now": {
+		"defaultMessage": "Check now"
+	},
+	"plus.monitor.check-ok": {
+		"defaultMessage": "{name} is up ({ms} ms)"
+	},
+	"plus.monitor.checks": {
+		"defaultMessage": "{count, plural, one {# check} other {# checks}}"
+	},
+	"plus.monitor.delete-confirm": {
+		"defaultMessage": "Delete the monitor \"{name}\" and its history?"
+	},
+	"plus.monitor.delete-title": {
+		"defaultMessage": "Delete monitor"
+	},
+	"plus.monitor.edit": {
+		"defaultMessage": "Edit monitor"
+	},
+	"plus.monitor.empty": {
+		"defaultMessage": "No monitors yet. Add one, or monitor every proxy host in one click."
+	},
+	"plus.monitor.error": {
+		"defaultMessage": "Error"
+	},
+	"plus.monitor.expected-status": {
+		"defaultMessage": "Accepted status codes"
+	},
+	"plus.monitor.failed-checks": {
+		"defaultMessage": "Failed checks"
+	},
+	"plus.monitor.failure-threshold": {
+		"defaultMessage": "Failures before alert"
+	},
+	"plus.monitor.history": {
+		"defaultMessage": "History"
+	},
+	"plus.monitor.host-port": {
+		"defaultMessage": "Host and port"
+	},
+	"plus.monitor.ignore-tls": {
+		"defaultMessage": "Ignore TLS certificate errors"
+	},
+	"plus.monitor.interval": {
+		"defaultMessage": "Check every"
+	},
+	"plus.monitor.keyword": {
+		"defaultMessage": "Response must contain"
+	},
+	"plus.monitor.latency": {
+		"defaultMessage": "Response"
+	},
+	"plus.monitor.name": {
+		"defaultMessage": "Name"
+	},
+	"plus.monitor.never": {
+		"defaultMessage": "Not checked yet"
+	},
+	"plus.monitor.no-checks": {
+		"defaultMessage": "No checks in this period yet."
+	},
+	"plus.monitor.no-failures": {
+		"defaultMessage": "No failed checks in this period."
+	},
+	"plus.monitor.pick-host": {
+		"defaultMessage": "Select a proxy host"
+	},
+	"plus.monitor.recent": {
+		"defaultMessage": "Recent checks"
+	},
+	"plus.monitor.response-time": {
+		"defaultMessage": "Response time"
+	},
+	"plus.monitor.status": {
+		"defaultMessage": "Status"
+	},
+	"plus.monitor.status.down": {
+		"defaultMessage": "Down"
+	},
+	"plus.monitor.status.paused": {
+		"defaultMessage": "Paused"
+	},
+	"plus.monitor.status.pending": {
+		"defaultMessage": "Pending"
+	},
+	"plus.monitor.status.up": {
+		"defaultMessage": "Up"
+	},
+	"plus.monitor.sync": {
+		"defaultMessage": "Monitor all proxy hosts"
+	},
+	"plus.monitor.synced": {
+		"defaultMessage": "{count, plural, =0 {All proxy hosts are already monitored} one {Added # monitor} other {Added # monitors}}"
+	},
+	"plus.monitor.timeout": {
+		"defaultMessage": "Timeout"
+	},
+	"plus.monitor.title": {
+		"defaultMessage": "Uptime Monitors"
+	},
+	"plus.monitor.type": {
+		"defaultMessage": "Type"
+	},
+	"plus.monitor.type.http": {
+		"defaultMessage": "HTTP(S) URL"
+	},
+	"plus.monitor.type.proxy_host": {
+		"defaultMessage": "Proxy host"
+	},
+	"plus.monitor.type.tcp": {
+		"defaultMessage": "TCP port"
+	},
+	"plus.monitor.uptime": {
+		"defaultMessage": "Uptime"
+	},
+	"plus.monitor.uptime-24h": {
+		"defaultMessage": "24h"
+	},
+	"plus.monitor.uptime-30d": {
+		"defaultMessage": "30d"
+	},
+	"plus.monitor.url": {
+		"defaultMessage": "URL"
+	},
+	"plus.notify.add": {
+		"defaultMessage": "Add channel"
+	},
+	"plus.notify.cert-days": {
+		"defaultMessage": "Warn about certificates expiring within"
+	},
+	"plus.notify.cert-days-help": {
+		"defaultMessage": "Let's Encrypt certificates renew 30 days before expiry, so a warning inside this window usually means renewal is failing."
+	},
+	"plus.notify.delete-confirm": {
+		"defaultMessage": "Delete the notification channel \"{name}\"?"
+	},
+	"plus.notify.delete-title": {
+		"defaultMessage": "Delete channel"
+	},
+	"plus.notify.edit": {
+		"defaultMessage": "Edit channel"
+	},
+	"plus.notify.empty": {
+		"defaultMessage": "No notification channels yet. Add one to get alerts for downtime, bans and expiring certificates."
+	},
+	"plus.notify.events": {
+		"defaultMessage": "Send these events"
+	},
+	"plus.notify.field.apiToken": {
+		"defaultMessage": "API token"
+	},
+	"plus.notify.field.botToken": {
+		"defaultMessage": "Bot token"
+	},
+	"plus.notify.field.chatId": {
+		"defaultMessage": "Chat ID"
+	},
+	"plus.notify.field.from": {
+		"defaultMessage": "From"
+	},
+	"plus.notify.field.host": {
+		"defaultMessage": "SMTP server"
+	},
+	"plus.notify.field.password": {
+		"defaultMessage": "Password"
+	},
+	"plus.notify.field.port": {
+		"defaultMessage": "Port"
+	},
+	"plus.notify.field.secret": {
+		"defaultMessage": "Signing secret"
+	},
+	"plus.notify.field.secure": {
+		"defaultMessage": "Use implicit TLS (port 465). Leave off for STARTTLS on 587."
+	},
+	"plus.notify.field.serverUrl": {
+		"defaultMessage": "Server URL"
+	},
+	"plus.notify.field.to": {
+		"defaultMessage": "To"
+	},
+	"plus.notify.field.token": {
+		"defaultMessage": "Access token"
+	},
+	"plus.notify.field.topic": {
+		"defaultMessage": "Topic"
+	},
+	"plus.notify.field.url": {
+		"defaultMessage": "URL"
+	},
+	"plus.notify.field.userKey": {
+		"defaultMessage": "User key"
+	},
+	"plus.notify.field.username": {
+		"defaultMessage": "Username"
+	},
+	"plus.notify.field.webhookUrl": {
+		"defaultMessage": "Webhook URL"
+	},
+	"plus.notify.help.discord": {
+		"defaultMessage": "Server Settings → Integrations → Webhooks → New Webhook → Copy URL."
+	},
+	"plus.notify.help.email": {
+		"defaultMessage": "Separate multiple recipients with commas."
+	},
+	"plus.notify.help.gotify": {
+		"defaultMessage": "Create an application in Gotify and use its token."
+	},
+	"plus.notify.help.ntfy": {
+		"defaultMessage": "Leave the server empty to use ntfy.sh. Subscribe to the same topic in the ntfy app."
+	},
+	"plus.notify.help.pushover": {
+		"defaultMessage": "Use your user key and an application API token from pushover.net."
+	},
+	"plus.notify.help.slack": {
+		"defaultMessage": "Create an Incoming Webhook in your Slack app and paste its URL."
+	},
+	"plus.notify.help.teams": {
+		"defaultMessage": "In Teams, add the \"Post to a channel when a webhook request is received\" workflow and paste its URL."
+	},
+	"plus.notify.help.telegram": {
+		"defaultMessage": "Create a bot with @BotFather, add it to your chat, then use the chat ID (groups start with -100)."
+	},
+	"plus.notify.help.webhook": {
+		"defaultMessage": "Sends a JSON POST. With a secret, the body is signed with HMAC-SHA256 in the X-NPM-Signature header."
+	},
+	"plus.notify.name": {
+		"defaultMessage": "Name"
+	},
+	"plus.notify.name-placeholder": {
+		"defaultMessage": "e.g. Ops Telegram"
+	},
+	"plus.notify.send-test": {
+		"defaultMessage": "Send test"
+	},
+	"plus.notify.test": {
+		"defaultMessage": "Test"
+	},
+	"plus.notify.test-sent": {
+		"defaultMessage": "Test notification sent"
+	},
+	"plus.notify.title": {
+		"defaultMessage": "Notifications"
+	},
+	"plus.notify.type": {
+		"defaultMessage": "Type"
+	},
+	"plus.notify.type.discord": {
+		"defaultMessage": "Discord"
+	},
+	"plus.notify.type.email": {
+		"defaultMessage": "Email (SMTP)"
+	},
+	"plus.notify.type.gotify": {
+		"defaultMessage": "Gotify"
+	},
+	"plus.notify.type.ntfy": {
+		"defaultMessage": "ntfy"
+	},
+	"plus.notify.type.pushover": {
+		"defaultMessage": "Pushover"
+	},
+	"plus.notify.type.slack": {
+		"defaultMessage": "Slack"
+	},
+	"plus.notify.type.teams": {
+		"defaultMessage": "Microsoft Teams"
+	},
+	"plus.notify.type.telegram": {
+		"defaultMessage": "Telegram"
+	},
+	"plus.notify.type.webhook": {
+		"defaultMessage": "Webhook"
+	},
+	"plus.optional": {
+		"defaultMessage": "Optional"
+	},
+	"plus.pause": {
+		"defaultMessage": "Pause"
+	},
+	"plus.reset-defaults": {
+		"defaultMessage": "Reset to defaults"
+	},
+	"plus.resume": {
+		"defaultMessage": "Resume"
+	},
+	"plus.saved": {
+		"defaultMessage": "Saved"
+	},
+	"plus.security.auto-ban": {
+		"defaultMessage": "Automatic banning"
+	},
+	"plus.security.auto-ban.enabled": {
+		"defaultMessage": "Enable auto-ban"
+	},
+	"plus.security.auto-ban.enabled-help": {
+		"defaultMessage": "Watches live traffic and bans clients that scan for exploits or trigger many errors."
+	},
+	"plus.security.ban": {
+		"defaultMessage": "Ban"
+	},
+	"plus.security.ban-ip": {
+		"defaultMessage": "Ban IP"
+	},
+	"plus.security.ban-length": {
+		"defaultMessage": "Ban length"
+	},
+	"plus.security.banned": {
+		"defaultMessage": "Banned"
+	},
+	"plus.security.banned-ok": {
+		"defaultMessage": "{ip} has been banned"
+	},
+	"plus.security.bans": {
+		"defaultMessage": "Banned IPs"
+	},
+	"plus.security.col.banned": {
+		"defaultMessage": "Banned"
+	},
+	"plus.security.col.expires": {
+		"defaultMessage": "Expires"
+	},
+	"plus.security.col.ip": {
+		"defaultMessage": "IP / Network"
+	},
+	"plus.security.col.reason": {
+		"defaultMessage": "Reason"
+	},
+	"plus.security.col.source": {
+		"defaultMessage": "Source"
+	},
+	"plus.security.duration": {
+		"defaultMessage": "Duration"
+	},
+	"plus.security.error-help": {
+		"defaultMessage": "An IP is banned when it gets this many of these responses within the time window."
+	},
+	"plus.security.error-statuses": {
+		"defaultMessage": "Status codes counted as errors"
+	},
+	"plus.security.error-threshold": {
+		"defaultMessage": "Error responses before ban"
+	},
+	"plus.security.escalate": {
+		"defaultMessage": "Escalate repeat offenders"
+	},
+	"plus.security.escalate-help": {
+		"defaultMessage": "Each repeat ban doubles in length, up to the maximum."
+	},
+	"plus.security.ignore-private": {
+		"defaultMessage": "Never auto-ban private networks"
+	},
+	"plus.security.ignore-private-help": {
+		"defaultMessage": "Skips 10.x, 172.16-31.x, 192.168.x, 100.64.x, loopback and IPv6 ULA/link-local."
+	},
+	"plus.security.ip-or-cidr": {
+		"defaultMessage": "IP address or CIDR network"
+	},
+	"plus.security.max-ban": {
+		"defaultMessage": "Maximum ban length"
+	},
+	"plus.security.no-bans": {
+		"defaultMessage": "No IPs are banned right now."
+	},
+	"plus.security.offences": {
+		"defaultMessage": "Number of times this IP has been banned"
+	},
+	"plus.security.patterns": {
+		"defaultMessage": "Exploit / scanner paths"
+	},
+	"plus.security.patterns-help": {
+		"defaultMessage": "One pattern per line, matched case-insensitively anywhere in the request URI. Remove /wp-login.php if you host WordPress."
+	},
+	"plus.security.reason": {
+		"defaultMessage": "Reason"
+	},
+	"plus.security.reason-placeholder": {
+		"defaultMessage": "e.g. brute force on login page"
+	},
+	"plus.security.search": {
+		"defaultMessage": "Search IP or reason"
+	},
+	"plus.security.source.auto": {
+		"defaultMessage": "Auto"
+	},
+	"plus.security.source.manual": {
+		"defaultMessage": "Manual"
+	},
+	"plus.security.stat.active": {
+		"defaultMessage": "Active bans"
+	},
+	"plus.security.stat.auto": {
+		"defaultMessage": "Auto bans"
+	},
+	"plus.security.stat.manual": {
+		"defaultMessage": "Manual bans"
+	},
+	"plus.security.stat.tracked": {
+		"defaultMessage": "IPs being watched"
+	},
+	"plus.security.suspicious-threshold": {
+		"defaultMessage": "Exploit-path requests before ban"
+	},
+	"plus.security.suspicious.enabled": {
+		"defaultMessage": "Ban scanners requesting exploit paths"
+	},
+	"plus.security.tab.bans": {
+		"defaultMessage": "Banned IPs"
+	},
+	"plus.security.tab.settings": {
+		"defaultMessage": "Auto-ban & whitelist"
+	},
+	"plus.security.title": {
+		"defaultMessage": "Security"
+	},
+	"plus.security.unban": {
+		"defaultMessage": "Unban"
+	},
+	"plus.security.unban-confirm": {
+		"defaultMessage": "Allow {ip} to connect again?"
+	},
+	"plus.security.unban-title": {
+		"defaultMessage": "Unban IP"
+	},
+	"plus.security.unbanned-ok": {
+		"defaultMessage": "{ip} has been unbanned"
+	},
+	"plus.security.whitelist": {
+		"defaultMessage": "Whitelist"
+	},
+	"plus.security.whitelist-help": {
+		"defaultMessage": "One IP or CIDR per line. These are never banned, automatically or manually."
+	},
+	"plus.security.window": {
+		"defaultMessage": "Time window"
+	},
+	"plus.traffic.avg-response": {
+		"defaultMessage": "Avg response"
+	},
+	"plus.traffic.chart.latency": {
+		"defaultMessage": "Average response time"
+	},
+	"plus.traffic.chart.requests": {
+		"defaultMessage": "Requests per second by status"
+	},
+	"plus.traffic.clear-filter": {
+		"defaultMessage": "Clear host filter"
+	},
+	"plus.traffic.col.bytes": {
+		"defaultMessage": "Bytes"
+	},
+	"plus.traffic.col.client": {
+		"defaultMessage": "Client"
+	},
+	"plus.traffic.col.errors": {
+		"defaultMessage": "Errors"
+	},
+	"plus.traffic.col.host": {
+		"defaultMessage": "Host"
+	},
+	"plus.traffic.col.key": {
+		"defaultMessage": "Name"
+	},
+	"plus.traffic.col.request": {
+		"defaultMessage": "Request"
+	},
+	"plus.traffic.col.requests": {
+		"defaultMessage": "Requests"
+	},
+	"plus.traffic.col.status": {
+		"defaultMessage": "Status"
+	},
+	"plus.traffic.col.time": {
+		"defaultMessage": "Time"
+	},
+	"plus.traffic.col.time-ms": {
+		"defaultMessage": "ms"
+	},
+	"plus.traffic.collector-disabled": {
+		"defaultMessage": "The traffic collector is disabled (NPM_TRAFFIC_ENABLED=false)."
+	},
+	"plus.traffic.collector-down": {
+		"defaultMessage": "The traffic collector is not listening. Check the backend log for errors on UDP port 5140."
+	},
+	"plus.traffic.footer": {
+		"defaultMessage": "{received} requests received since the backend started · {buffered} kept in memory"
+	},
+	"plus.traffic.kpi.bandwidth": {
+		"defaultMessage": "Bandwidth"
+	},
+	"plus.traffic.kpi.errors": {
+		"defaultMessage": "Error rate"
+	},
+	"plus.traffic.kpi.latency": {
+		"defaultMessage": "Avg response"
+	},
+	"plus.traffic.kpi.requests": {
+		"defaultMessage": "Requests"
+	},
+	"plus.traffic.kpi.rps": {
+		"defaultMessage": "Requests / sec"
+	},
+	"plus.traffic.kpi.rps-sub": {
+		"defaultMessage": "last minute"
+	},
+	"plus.traffic.kpi.visitors": {
+		"defaultMessage": "Unique IPs"
+	},
+	"plus.traffic.live": {
+		"defaultMessage": "Live"
+	},
+	"plus.traffic.no-data": {
+		"defaultMessage": "No data yet"
+	},
+	"plus.traffic.no-requests": {
+		"defaultMessage": "No requests in this time window. Traffic appears here as your proxy hosts receive requests."
+	},
+	"plus.traffic.pause": {
+		"defaultMessage": "Pause updates"
+	},
+	"plus.traffic.recent": {
+		"defaultMessage": "Recent requests"
+	},
+	"plus.traffic.resume": {
+		"defaultMessage": "Resume updates"
+	},
+	"plus.traffic.status-codes": {
+		"defaultMessage": "Status codes"
+	},
+	"plus.traffic.title": {
+		"defaultMessage": "Live Traffic"
+	},
+	"plus.traffic.top-hosts": {
+		"defaultMessage": "Top hosts"
+	},
+	"plus.traffic.top-ips": {
+		"defaultMessage": "Top client IPs"
+	},
+	"plus.traffic.top-paths": {
+		"defaultMessage": "Top paths"
+	},
+	"plus.unit.days": {
+		"defaultMessage": "days"
+	},
+	"plus.unit.minutes": {
+		"defaultMessage": "minutes"
+	},
+	"plus.unit.seconds": {
+		"defaultMessage": "seconds"
+	},
 	"proxy-host": {
 		"defaultMessage": "Proxy Host"
 	},
@@ -727,6 +1381,12 @@
 	},
 	"save": {
 		"defaultMessage": "Salvar"
+	},
+	"security-ban": {
+		"defaultMessage": "IP Ban"
+	},
+	"security-settings": {
+		"defaultMessage": "Security Settings"
 	},
 	"setting": {
 		"defaultMessage": "Configuração"
