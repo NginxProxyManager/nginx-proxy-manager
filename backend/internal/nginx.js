@@ -9,6 +9,15 @@ import utils from "../lib/utils.js";
 import { debug, nginx as logger } from "../logger.js";
 import accessListModel from "../models/access_list.js";
 import certificateModel from "../models/certificate.js";
+import deadHostModel from "../models/dead_host.js";
+import proxyHostModel from "../models/proxy_host.js";
+import redirectionHostModel from "../models/redirection_host.js";
+
+const hostModels = {
+	proxy_host: proxyHostModel,
+	redirection_host: redirectionHostModel,
+	dead_host: deadHostModel,
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -80,41 +89,9 @@ const internalNginx = {
 						});
 					})
 					.catch((err) => {
-						// Remove the error_log line because it's a docker-ism false positive that doesn't need to be reported.
-						// It will always look like this:
-						//   nginx: [alert] could not open error log file: open() "/var/log/nginx/error.log" failed (6: No such device or address)
-
-						const valid_lines = [];
-						const err_lines = err.message.split("\n");
-						err_lines.map((line) => {
-							if (line.indexOf("/var/log/nginx/error.log") === -1) {
-								valid_lines.push(line);
-							}
-							return true;
+						return internalNginx.setConfigAsError(model, host_type, host, err).then((meta) => {
+							combined_meta = meta;
 						});
-
-						debug(logger, "Nginx test failed:", valid_lines.join("\n"));
-
-						// config is bad, update meta and delete config
-						combined_meta = _.assign({}, host.meta, {
-							nginx_online: false,
-							nginx_err: valid_lines.join("\n"),
-						});
-
-						return model
-							.query()
-							.where("id", host.id)
-							.patch({
-								meta: combined_meta,
-							})
-							.then(() => {
-								// Keep the failed config as a .err file for inspection
-								return internalNginx.renameConfigAsError(host_type, host);
-							})
-							.then(() => {
-								// The rename removed the live config already, don't touch the .err file
-								return internalNginx.deleteConfig(host_type, host, false);
-							});
 					});
 			})
 			.then(() => {
@@ -123,6 +100,38 @@ const internalNginx = {
 			.then(() => {
 				return combined_meta;
 			});
+	},
+
+	/**
+	 * Takes a host offline after its config failed the nginx test:
+	 * updates the meta and keeps the failed config as a .err file
+	 *
+	 * @param   {Object}  model
+	 * @param   {String}  host_type
+	 * @param   {Object}  host
+	 * @param   {Error}   err  the nginx test error
+	 * @returns {Promise<Object>}  the new meta
+	 */
+	setConfigAsError: async (model, host_type, host, err) => {
+		// Remove the error_log line because it's a docker-ism false positive that doesn't need to be reported.
+		// It will always look like this:
+		//   nginx: [alert] could not open error log file: open() "/var/log/nginx/error.log" failed (6: No such device or address)
+		const valid_lines = err.message.split("\n").filter((line) => line.indexOf("/var/log/nginx/error.log") === -1);
+
+		debug(logger, "Nginx test failed:", valid_lines.join("\n"));
+
+		// config is bad, update meta and delete config
+		const meta = _.assign({}, host.meta, {
+			nginx_online: false,
+			nginx_err: valid_lines.join("\n"),
+		});
+
+		await model.query().where("id", host.id).patch({ meta });
+		// Keep the failed config as a .err file for inspection
+		await internalNginx.renameConfigAsError(host_type, host);
+		// The rename removed the live config already, don't touch the .err file
+		await internalNginx.deleteConfig(host_type, host, false);
+		return meta;
 	},
 
 	/**
@@ -525,18 +534,45 @@ const internalNginx = {
 	},
 
 	/**
+	 * Generates the configs, then tests nginx. A host whose config fails the test
+	 * is taken offline the same way configure() does it, so a single broken host
+	 * can't stop nginx from starting.
+	 *
 	 * @param   {String}  hostType
 	 * @param   {Array}   hosts
 	 * @returns {Promise}
 	 */
-	bulkGenerateConfigs: (hostType, hosts) => {
-		const promises = [];
-		hosts.map((host) => {
-			promises.push(internalNginx.generateConfig(hostType, host));
-			return true;
-		});
+	bulkGenerateConfigs: async (hostType, hosts) => {
+		await Promise.all(hosts.map((host) => internalNginx.generateConfig(hostType, host)));
 
-		return Promise.all(promises);
+		const model = hostModels[internalNginx.getFileFriendlyHostType(hostType)];
+		// Resolves with the nginx test error, or null when the config is valid
+		const testError = () => internalNginx.test().then(() => null, (e) => e);
+		let pending = hosts;
+		let err = await testError();
+		while (err) {
+			// nginx stops at the first error and names the file it is in
+			const file = err.message.match(/\[emerg\].* in (\/\S+\.conf):\d+/)?.[1];
+			const host = pending.find((h) => internalNginx.getConfigName(hostType, h.id) === file);
+			if (!host) {
+				// Not one of these configs, leave it to the caller's reload to report
+				return;
+			}
+			await internalNginx.setConfigAsError(model, hostType, host, err);
+			pending = pending.filter((h) => h !== host);
+			err = await testError();
+		}
+
+		await Promise.all(
+			pending
+				.filter((host) => host.enabled)
+				.map((host) =>
+					model
+						.query()
+						.where("id", host.id)
+						.patch({ meta: _.assign({}, host.meta, { nginx_online: true, nginx_err: null }) }),
+				),
+		);
 	},
 
 	/**
