@@ -1,0 +1,138 @@
+# NPM Plus
+
+This fork of [Nginx Proxy Manager](https://github.com/NginxProxyManager/nginx-proxy-manager) adds security,
+monitoring and alerting to the standard proxy features. The new pages are visible to admins only.
+
+| Page | What it does |
+| --- | --- |
+| **Monitoring → Live Traffic** | Real-time requests/sec by status class, response time, error rate, bandwidth, top hosts / client IPs / paths, and a live request feed with one-click IP banning. Windows: 1m to 1h. |
+| **Monitoring → Uptime Monitors** | Checks proxy-host upstreams (or their public URL), any HTTP(S) URL, or a TCP port. Shows status, recent checks, 24h/30d uptime and latency, plus history charts. **Monitor all proxy hosts** creates a monitor for every proxy host in one click. |
+| **Monitoring → Notifications** | Alert channels: Email (SMTP), Telegram, Discord, Slack, Microsoft Teams (Workflows), ntfy, Gotify, Pushover, or a signed JSON webhook. Events: monitor down, monitor recovered, IP banned, certificate expiring. |
+| **Security** | Manual IP/CIDR ban list with expiry, plus fail2ban-style **auto-ban**: banned when there are too many error responses or exploit-path probes (`/.env`, `/wp-login.php`, `/.git/` …) in a time window. Repeat offenders get longer bans. Whitelist and private-network bypass are included. |
+| **Dashboard** | Shows monitor health, req/s, error rate, active bans and a 15-minute traffic chart. |
+
+## How it works
+
+```
+             ┌──────────── nginx ────────────┐
+ client ───► │ geo $npm_banned → 403 if set  │ ───► upstream
+             │ access_log syslog:udp:5140    │
+             └───────────────┬───────────────┘
+                             │ JSON per request (UDP, never blocks nginx)
+                             ▼
+             ┌──────────── backend ──────────┐
+             │ traffic collector (in memory) │──► Live Traffic API
+             │ auto-ban engine ──────────────┼──► /data/nginx/security/banned.geo + nginx reload
+             │ uptime scheduler ─────────────┼──► monitor / monitor_check tables
+             │ notifier ◄── events ──────────┼──► Telegram, Teams, email, …
+             └───────────────────────────────┘
+```
+
+- **No extra containers.** Everything runs inside the existing NPM image and backend process.
+- **Bans are enforced by nginx itself** through a `geo` map, so a banned client gets `403` before it reaches
+  your upstream. Stream hosts use a `deny` list. Ban changes are batched into a single `nginx -s reload`.
+- **Traffic data stays in memory** (per-second buckets for 1 hour, plus the last 50,000 requests). Nothing
+  new is written to disk, and the existing per-host log files are unchanged.
+- **Upgrade safe.** The new tables are created by one additive migration (`20261129120000_npm_plus.js`).
+  Existing host configs are regenerated once on first start so they pick up the new snippet.
+
+### Files touched in the image
+
+| File | Change |
+| --- | --- |
+| `docker/rootfs/etc/nginx/nginx.conf` | includes `conf.d/include/npm-plus.conf` (http) and `/data/nginx/security/stream.conf` (stream) |
+| `docker/rootfs/etc/nginx/conf.d/include/npm-plus.conf` | `npm_traffic` log format + `$npm_banned` geo map |
+| `docker/rootfs/etc/nginx/conf.d/default.conf` | declares `$npm_host_ref` |
+| `backend/templates/_npm_plus.conf` | ban check + traffic feed, included by proxy, redirection and 404 host templates |
+| `docker/rootfs/.../prepare/20-paths.sh` | creates `/data/nginx/security` and the empty ban files |
+
+## Configuration
+
+| Env var | Default | Meaning |
+| --- | --- | --- |
+| `NPM_TRAFFIC_ENABLED` | `true` | Set `false` to turn off the live traffic collector (auto-ban depends on it). |
+| `NPM_MONITOR_RETENTION_DAYS` | `30` | How long uptime check history is kept. |
+| `NPM_SECURITY_DIR` | `/data/nginx/security` | Where the generated ban files are written. |
+
+The collector listens on `udp://127.0.0.1:5140` inside the container. This port is not exposed.
+
+### Auto-ban defaults
+
+- 40 responses with status 400/401/403/404/405/444 **or** 5 exploit-path requests within 60 seconds results in a 60 minute ban
+- Repeat bans double in length, up to 7 days
+- Private networks (10/8, 172.16/12, 192.168/16, 100.64/10, loopback, ULA) are never auto-banned
+- Whitelist: `127.0.0.1`, `::1`
+
+If you host WordPress, remove `/wp-login.php` and `/xmlrpc.php` from the exploit paths list.
+
+> If NPM sits behind another proxy or a CDN, make sure the real client IP reaches nginx (NPM already trusts
+> Cloudflare/CloudFront ranges and private networks). Otherwise every request appears to come from the
+> front proxy, and that proxy is the IP that gets banned.
+
+## API
+
+All endpoints need an admin token (`Authorization: Bearer …`).
+
+| Method | Path | |
+| --- | --- | --- |
+| GET/POST | `/api/security/bans` | list / create `{ ip, reason, duration_minutes }` (0 = permanent) |
+| DELETE | `/api/security/bans/:id` | unban |
+| GET/PUT | `/api/security/settings` | auto-ban rules and whitelist |
+| GET | `/api/security/stats` | counts |
+| GET/POST | `/api/monitors` | list (with uptime and heartbeats) / create |
+| GET/PUT/DELETE | `/api/monitors/:id` | |
+| GET | `/api/monitors/:id/checks?hours=24` | history |
+| POST | `/api/monitors/:id/check` | run a check now |
+| POST | `/api/monitors/sync-proxy-hosts` | add a monitor for every proxy host |
+| GET/POST | `/api/notifications/channels` | secrets are masked as `********` in responses |
+| PUT/DELETE | `/api/notifications/channels/:id` | send `********` back to keep a stored secret |
+| POST | `/api/notifications/channels/:id/test`, `/api/notifications/channels/test` | send a test message |
+| GET/PUT | `/api/notifications/settings` | `{ cert_expiry_days }` |
+| GET | `/api/traffic/live?window=300&host=` | live statistics (window: 60, 300, 900, 1800, 3600) |
+
+## Building and running
+
+The `NPM Plus image` GitHub Action tests every push and publishes
+`ghcr.io/<owner>/nginx-proxy-manager` (`latest` for the default branch, plus branch and `sha-` tags).
+
+```yaml
+services:
+  npm:
+    image: ghcr.io/arvage/nginx-proxy-manager:latest
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "81:81"]
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt
+```
+
+Existing NPM installs: point the `image:` at this fork and recreate the container. Your data volume is
+migrated in place.
+
+Local build:
+
+```bash
+cd frontend && yarn install && yarn locale-compile && yarn build && cd ..
+docker build -f docker/Dockerfile -t npm-plus .
+```
+
+## Staying in sync with upstream
+
+The changes are additive and kept in separate files where possible, so upstream releases merge cleanly:
+
+```bash
+git remote add upstream https://github.com/NginxProxyManager/nginx-proxy-manager.git
+git fetch upstream
+git merge upstream/develop
+```
+
+Files where conflicts can happen: `backend/index.js`, `backend/routes/main.js`, `backend/logger.js`, the three host
+templates, `nginx.conf`, `SiteMenu.tsx`, `Router.tsx`, `EventFormatter.tsx` and the locale JSON files.
+Each change there is only a few lines.
+
+## Known limits / next steps
+
+- Traffic statistics reset when the backend restarts (they are kept in memory by design).
+- New UI strings are translated into English, Estonian and Vietnamese. Other languages show English for now.
+- The new endpoints are not yet in the OpenAPI schema (`backend/schema`).
+- Ideas: GeoIP country blocking, per-host rate limits, a public status page, CrowdSec bouncer integration.

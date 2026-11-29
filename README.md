@@ -10,6 +10,10 @@
 	</a>
 </p>
 
+> **NPM Plus fork:** this fork adds live traffic dashboards, uptime monitoring / down detection,
+> notifications (Email, Telegram, Teams, Slack, Discord, ntfy, Gotify, Pushover, webhooks) and IP banning
+> with fail2ban-style auto-ban. See **[NPM-PLUS.md](NPM-PLUS.md)**.
+
 This project comes as a pre-built Docker image that enables you to easily forward to your websites
 running at home or otherwise, including free SSL, without having to know too much about Nginx or Letsencrypt.
 
