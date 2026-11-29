@@ -31,6 +31,8 @@ class Backend(http.server.BaseHTTPRequestHandler):
         else:
             self.send_header("Content-Type", "application/json")
             self.send_header("X-Upstream-Request", str(request_number))
+            if "set-cookie" in self.path:
+                self.send_header("Set-Cookie", f"session={request_number}")
             self.end_headers()
             response = {"host": host, "origin": origin, "referer": referer,
                         "method": self.command, "path": self.path, "body": body.decode()}
@@ -226,10 +228,30 @@ def check_image(image):
                     cache_cases += 1
             assert len({serial for serial, _ in cached.values()}) == 2, cached
         checked += cache_cases
+
+        # A response that sets a cookie belongs to one visitor, so it must never be served from the cache.
+        cookie_cases = 0
+        authority = "host-port.example.test:232"
+        origin = f"http://{authority}"
+        for prefix in ("/", "/custom/"):
+            path = prefix + f"set-cookie-{uuid.uuid4().hex}.js"
+            serials = []
+            for _ in range(2):
+                status, headers, body = request(name, False, path,
+                    headers={"Host": authority, "Origin": origin, "Referer": origin + "/settings"})
+                serial = headers.get("X-Upstream-Request")
+                assert status == 200 and serial, ("set-cookie", prefix, status, headers)
+                assert headers.get("Set-Cookie") == f"session={serial}", (prefix, headers)
+                serials.append(serial)
+                cookie_cases += 1
+            # The upstream counter changes on every request that is not answered from the cache.
+            assert len(set(serials)) == 2, ("set-cookie response served from cache", prefix, serials)
+        checked += cookie_cases
         print(json.dumps({"image": image, "cases": checked, "nginx": "passed",
                           "default_and_custom_locations": "passed", "http_and_https": "passed",
                           "origin_and_referer_validation": "passed", "missing_host_fallback": "passed", "cached_asset_cases": cache_cases,
-                          "cache_port_isolation_and_hits": "passed", "generated_host_readiness": "passed"}),
+                          "cache_port_isolation_and_hits": "passed", "set_cookie_responses_not_cached": "passed",
+                          "generated_host_readiness": "passed"}),
               flush=True)
     except Exception:
         subprocess.run(["docker", "logs", "--tail", "30", name], check=False)
