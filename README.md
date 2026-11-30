@@ -19,6 +19,18 @@ banning with automatic blocking of scanners and brute-force attempts.
 
 It runs in the same single container and data volume, and it's a drop-in replacement for an existing NPM install.
 
+### Highlights
+
+| | Feature | What you get |
+| --- | --- | --- |
+| 📈 | [**Live traffic dashboard**](#live-traffic) | Requests/sec by status code, response times, bandwidth, top hosts, IPs and paths, live request feed |
+| 🟢 | [**Uptime monitors**](#uptime-monitors-down-detector) | Down detection for proxy hosts, URLs and TCP ports, with uptime % and response-time history |
+| 🔔 | [**Notifications**](#notifications) | Alerts by email, Telegram, Teams, Slack, Discord, ntfy, Gotify, Pushover or webhook |
+| 🛡️ | [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans plus fail2ban-style blocking of scanners and brute force, enforced by nginx |
+| 📝 | [**Access list rule comments**](#access-list-rule-comments) | A note on every allow/deny line, so you know why each address is there |
+| 📊 | [**Dashboard overview**](#dashboard-overview) | Monitor health, traffic, error rate and active bans at a glance |
+| 🔄 | **Fork-aware updates** | Version and "Update available" notice follow this fork's releases, not upstream's |
+
 - [What's new in NPM Plus](#whats-new-in-npm-plus)
 - [Quick Setup](#quick-setup)
 - [Upgrading an existing NPM install](#upgrading-an-existing-npm-install)
@@ -91,6 +103,14 @@ Each channel picks which events it receives, and every channel has a **Send test
 
 ![Notification channel](assets/npm-plus/notification-channel.png)
 
+### Access list rule comments
+
+Every allow/deny line in an access list's **Rules** tab has a comment box, so a list like `10.0.0.0/8`,
+`203.0.113.10`, `192.0.2.0/24` says *Office LAN*, *Admin VPN gateway*, *Old vendor range*. Comments are shown
+in the UI only and are never written into the nginx config.
+
+![Access list rule comments](assets/npm-plus/access-list-comments.png)
+
 ## Everything from Nginx Proxy Manager
 
 - Beautiful and Secure Admin Interface based on [Tabler](https://tabler.github.io/)
@@ -143,12 +163,88 @@ If the package is private, run `docker login ghcr.io` first with a GitHub token 
 
 ## Upgrading an existing NPM install
 
-1. **Back up** your `data` and `letsencrypt` folders.
-2. Change `image:` in your compose file to `ghcr.io/arvage/nginx-proxy-manager:latest`.
-3. Run `docker compose pull && docker compose up -d`.
+NPM Plus is a drop-in replacement: same container, same `data` volume, same database. It needs a few extra
+database tables, which are created automatically on first start.
 
-On first start NPM Plus adds its own database tables and regenerates your host configs once so they pick up the
-ban check and traffic feed. Your existing hosts, certificates, users and settings are not changed.
+### 1. Back up everything
+
+```bash
+cd /path/to/your/compose/folder
+sudo docker compose stop app
+sudo tar czf npm-backup-$(date +%F).tar.gz data letsencrypt
+```
+
+**Using MySQL/MariaDB** (a `db` service in your compose file)? Back up the database too. It lives in its own
+volume, not in `data`:
+
+```bash
+sudo docker compose exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --all-databases' > npm-db-$(date +%F).sql
+```
+
+If `mysqldump` isn't found, use `mariadb-dump`. If it complains about the password, see
+[Finding the database root password](#finding-the-database-root-password).
+The default SQLite database (`data/database.sqlite`) is already covered by the `tar` command.
+
+### 2. Switch the image and start
+
+In `docker-compose.yml`, change the `app` service image to `ghcr.io/arvage/nginx-proxy-manager:latest`, then:
+
+```bash
+sudo docker compose pull
+sudo docker compose up -d
+sudo docker compose logs -f app
+```
+
+### 3. Check the database upgrade
+
+On first start NPM Plus upgrades the NPM database (adds its tables and the access list comment column) and
+regenerates your host configs once. In the log you should see:
+
+```
+[Migrate  ] › ℹ  info      [npm_plus] Migrating Up...
+[Migrate  ] › ℹ  info      [access_list_client_comment] Migrating Up...
+...
+NPM Plus: regenerated 10 host config(s)
+Backend PID … listening on port 3000 ...
+```
+
+Your existing hosts, certificates, users and settings are not changed. If a host's config fails nginx's test it is
+set aside and marked offline, exactly as when saving a host. Hosts that couldn't be regenerated are retried on the
+next start.
+
+### 4. MariaDB: upgrade its system tables (if you see `Incorrect definition of table mysql.…`)
+
+If your `db` container was first created with an older MariaDB version, its log fills with errors like:
+
+```
+[ERROR] Incorrect definition of table mysql.column_stats: expected column 'hist_type' ...
+[ERROR] Incorrect definition of table mysql.event: expected column 'definer' ...
+```
+
+These come from MariaDB itself, not NPM, and have nothing to do with NPM Plus, but it's a good time to fix them.
+Run this once with the stack up, then restart the database:
+
+```bash
+sudo docker compose exec db sh -c 'mariadb-upgrade -uroot -p"$MYSQL_ROOT_PASSWORD"'
+sudo docker compose restart db
+```
+
+On older images the tool is called `mysql_upgrade`. If root has no password inside the container,
+`sudo docker compose exec db mariadb-upgrade -uroot` also works.
+
+#### Finding the database root password
+
+It's set on the `db` service in your compose file:
+
+```bash
+grep -n -i "ROOT_PASSWORD" docker-compose.yml          # MYSQL_ROOT_PASSWORD: 'npm'
+sudo docker compose exec db env | grep -i root_password  # what the running container actually uses
+```
+
+If you see `MYSQL_ROOT_PASSWORD__FILE: /run/secrets/...`, the password is in the secrets file listed under
+`secrets:` at the bottom of the compose file.
+
+### 5. Things to check
 
 **Behind another proxy or a CDN?** Make sure the real client IP reaches NPM; Cloudflare and private networks are
 trusted out of the box. Otherwise every request appears to come from the front proxy, and auto-ban will ban that
@@ -157,8 +253,14 @@ proxy.
 **Hosting WordPress?** Remove `/wp-login.php` and `/xmlrpc.php` from **Security → Auto-ban & whitelist →
 Exploit / scanner paths**, or your own login attempts may count against you.
 
-**Going back to upstream:** restore the `data` backup from step 1, then switch `image:` back. Host configs written by
-NPM Plus use nginx settings that only exist in this image, so the stock image can't load them as-is.
+**Running a test copy next to production?** Certificate renewals will fail on the copy (Let's Encrypt reaches the
+production server), and monitors/notifications configured on both will send duplicate alerts.
+
+### Going back to upstream
+
+Restore the backups from step 1 (the `data` folder and, for MySQL/MariaDB, the SQL dump), then switch `image:` back.
+Host configs written by NPM Plus use nginx settings that only exist in this image, so the stock image can't load
+them as-is.
 
 ## Configuration
 
