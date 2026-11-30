@@ -128,7 +128,15 @@ export const createMonitor = (data: MonitorInput): Promise<Monitor> => api.post(
 export const updateMonitor = (id: number, data: MonitorInput): Promise<Monitor> =>
 	api.put({ url: `/monitors/${id}`, data });
 export const deleteMonitor = (id: number): Promise<boolean> => api.del({ url: `/monitors/${id}` });
-export const getMonitorChecks = (id: number, hours = 24): Promise<MonitorCheck[]> =>
+export interface MonitorHistory {
+	hours: number;
+	total: number;
+	up: number;
+	points: { t: number; checks: number; up: number; avgLatencyMs: number | null }[];
+	failures: MonitorCheck[];
+}
+
+export const getMonitorChecks = (id: number, hours = 24): Promise<MonitorHistory> =>
 	api.get({ url: `/monitors/${id}/checks`, params: { hours } });
 export const checkMonitorNow = (id: number): Promise<{ result: any; monitor: Monitor }> =>
 	api.post({ url: `/monitors/${id}/check` });

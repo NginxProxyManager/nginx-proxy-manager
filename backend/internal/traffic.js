@@ -15,7 +15,7 @@ import { traffic as logger } from "../logger.js";
  * ring buffer of recent requests for the "top N" tables.
  */
 
-// Must match the syslog target in templates/_npm_plus.conf
+// Must match the syslog target in templates/_npm_plus.conf and conf.d/include/assets.conf
 const PORT = 5140;
 const ENABLED = process.env.NPM_TRAFFIC_ENABLED !== "false";
 const KEEP_SECONDS = 60 * 60; // per-second buckets kept for 1 hour

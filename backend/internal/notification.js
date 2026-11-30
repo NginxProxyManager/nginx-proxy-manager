@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import moment from "moment";
 import nodemailer from "nodemailer";
 import errs from "../lib/error.js";
 import { bus, NOTIFY_EVENTS, notify } from "../lib/plus/events.js";
@@ -302,14 +303,16 @@ const internalNotification = {
 	checkCertificates: async () => {
 		try {
 			const days = state.settings.cert_expiry_days;
-			const threshold = new Date(Date.now() + days * 86400000);
+			// Certificates store expires_on as "YYYY-MM-DD HH:mm:ss" text, so compare in that
+			// format (same as the renewal query) - a Date would bind as epoch ms on SQLite.
+			const threshold = moment().add(days, "days").format("YYYY-MM-DD HH:mm:ss");
 			const certs = await certificateModel.query().where("is_deleted", 0).andWhere("expires_on", "<", threshold);
 			const today = new Date().toISOString().slice(0, 10);
 			for (const cert of certs) {
 				if (state.certNotified.get(cert.id) === today) continue;
 				state.certNotified.set(cert.id, today);
-				const exp = new Date(cert.expires_on);
-				const left = Math.floor((exp.getTime() - Date.now()) / 86400000);
+				const exp = moment(cert.expires_on, ["YYYY-MM-DD HH:mm:ss", moment.ISO_8601]).toDate();
+				const left = Math.ceil((exp.getTime() - Date.now()) / 86400000);
 				const name = cert.nice_name || (cert.domain_names || []).join(", ") || `#${cert.id}`;
 				notify("certificate.expiring", {
 					severity: left <= 3 ? "critical" : "warning",

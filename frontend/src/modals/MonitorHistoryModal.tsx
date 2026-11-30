@@ -25,29 +25,15 @@ const MonitorHistoryModal = EasyModal.create(({ monitor, visible, remove }: Prop
 	});
 
 	const chart = useMemo(() => {
-		if (!data?.length) return null;
-		// Downsample to <= 300 points so long ranges stay readable
-		const step = Math.max(1, Math.ceil(data.length / 300));
-		const times: number[] = [];
-		const latency: number[] = [];
-		for (let i = 0; i < data.length; i += step) {
-			const slice = data.slice(i, i + step);
-			const ups = slice.filter((c) => c.up && c.latencyMs !== null);
-			times.push(toDate(slice[0].checkedOn)?.getTime() ?? 0);
-			latency.push(ups.length ? Math.round(ups.reduce((a, c) => a + (c.latencyMs || 0), 0) / ups.length) : 0);
-		}
-		return { times, latency };
+		if (!data?.points.length) return null;
+		return {
+			times: data.points.map((p) => p.t),
+			latency: data.points.map((p) => p.avgLatencyMs ?? 0),
+		};
 	}, [data]);
 
-	const incidents = useMemo(
-		() =>
-			(data || [])
-				.filter((c) => !c.up)
-				.slice(-50)
-				.reverse(),
-		[data],
-	);
-	const upPct = data?.length ? (data.filter((c) => c.up).length / data.length) * 100 : null;
+	const incidents = data?.failures || [];
+	const upPct = data?.total ? (data.up / data.total) * 100 : null;
 
 	return (
 		<Modal show={visible} onHide={remove} size="xl">
@@ -63,7 +49,7 @@ const MonitorHistoryModal = EasyModal.create(({ monitor, visible, remove }: Prop
 							</span>
 						)}
 						<span className="text-secondary ms-2">
-							{t("plus.monitor.checks", { count: data?.length ?? 0 })}
+							{t("plus.monitor.checks", { count: data?.total ?? 0 })}
 						</span>
 					</div>
 					<div className="btn-group">

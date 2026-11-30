@@ -86,6 +86,25 @@ const ipInCidr = (ip, cidr) => {
 	return a.value >> shift === n.value >> shift;
 };
 
+/**
+ * Do two addresses/networks share any address?
+ * @param   {String} a  address or CIDR
+ * @param   {String} b  address or CIDR
+ * @returns {Boolean}
+ */
+const cidrOverlap = (a, b) => {
+	const [aAddr, aBits] = a.split("/");
+	const [bAddr, bBits] = b.split("/");
+	const pa = parseIp(aAddr);
+	const pb = parseIp(bAddr);
+	if (!pa || !pb || pa.version !== pb.version) return false;
+	const total = pa.version === 4 ? 32 : 128;
+	const la = typeof aBits === "undefined" ? total : Number.parseInt(aBits, 10);
+	const lb = typeof bBits === "undefined" ? total : Number.parseInt(bBits, 10);
+	const shift = BigInt(total - Math.min(la, lb));
+	return pa.value >> shift === pb.value >> shift;
+};
+
 const PRIVATE_RANGES = [
 	"127.0.0.0/8",
 	"10.0.0.0/8",
@@ -102,4 +121,4 @@ const isPrivateIp = (ip) => PRIVATE_RANGES.some((r) => ipInCidr(ip, r));
 
 const ipMatchesAny = (ip, list) => Array.isArray(list) && list.some((entry) => ipInCidr(ip, entry));
 
-export { normalizeIpOrCidr, ipInCidr, isPrivateIp, ipMatchesAny, parseIp };
+export { normalizeIpOrCidr, ipInCidr, cidrOverlap, isPrivateIp, ipMatchesAny, parseIp };

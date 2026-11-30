@@ -12,6 +12,7 @@ const TICK_MS = 5000;
 const MAX_CONCURRENT = 10;
 const RETENTION_DAYS = Number.parseInt(process.env.NPM_MONITOR_RETENTION_DAYS || "30", 10);
 const HEARTBEATS = 40;
+const HISTORY_POINTS = 300;
 
 const state = {
 	timer: null,
@@ -205,6 +206,13 @@ const internalMonitor = {
 					? await tcpCheck(target.host, target.port, m.timeout_seconds * 1000)
 					: await httpCheck(target.url, m);
 
+			// The check can take a while. If the monitor was deleted, paused or edited meanwhile,
+			// this result belongs to a configuration that no longer exists: drop it, no alerts.
+			const current = await Monitor.query().findById(m.id);
+			if (!current?.enabled || String(current.modified_on) !== String(m.modified_on)) {
+				return result;
+			}
+
 			const now = new Date();
 			await MonitorCheck.query().insert({
 				monitor_id: m.id,
@@ -336,15 +344,63 @@ const internalMonitor = {
 		return decorated;
 	},
 
+	/**
+	 * History for one monitor over the whole selected period, condensed for charting:
+	 * totals, up to HISTORY_POINTS time buckets, and the most recent failed checks.
+	 */
 	getChecks: async (access, id, hours = 24) => {
 		await access.can("monitors:manage");
 		const row = await Monitor.query().findById(id);
 		if (!row) throw new errs.ItemNotFoundError(id);
-		return await MonitorCheck.query()
+
+		const endMs = Date.now();
+		const startMs = endMs - hours * 3600000;
+		const since = new Date(startMs);
+		const rows = await MonitorCheck.query()
+			.select("checked_on", "up", "latency_ms")
 			.where("monitor_id", id)
-			.where("checked_on", ">=", new Date(Date.now() - hours * 3600000))
-			.orderBy("checked_on", "ASC")
-			.limit(5000);
+			.where("checked_on", ">=", since)
+			.orderBy("checked_on", "ASC");
+
+		const bucketMs = Math.max(1000, Math.ceil((endMs - startMs) / HISTORY_POINTS));
+		const buckets = new Map();
+		let up = 0;
+		for (const c of rows) {
+			const t = new Date(c.checked_on).getTime();
+			if (c.up) up++;
+			const key = Math.floor((t - startMs) / bucketMs);
+			let b = buckets.get(key);
+			if (!b) {
+				b = { t: startMs + key * bucketMs, checks: 0, up: 0, latency_sum: 0, latency_count: 0 };
+				buckets.set(key, b);
+			}
+			b.checks++;
+			if (c.up) {
+				b.up++;
+				if (c.latency_ms !== null) {
+					b.latency_sum += c.latency_ms;
+					b.latency_count++;
+				}
+			}
+		}
+		const points = [...buckets.values()]
+			.sort((a, b) => a.t - b.t)
+			.map((b) => ({
+				t: b.t,
+				checks: b.checks,
+				up: b.up,
+				avg_latency_ms: b.latency_count ? Math.round(b.latency_sum / b.latency_count) : null,
+			}));
+
+		const failures = await MonitorCheck.query()
+			.where("monitor_id", id)
+			.where("checked_on", ">=", since)
+			.where("up", 0)
+			.orderBy("checked_on", "DESC")
+			.orderBy("id", "DESC")
+			.limit(100);
+
+		return { hours, total: rows.length, up, points, failures };
 	},
 
 	create: async (access, data) => {

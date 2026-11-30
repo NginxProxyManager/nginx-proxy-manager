@@ -20,7 +20,7 @@ interface Props {
 const PAD = { top: 12, right: 12, bottom: 24, left: 44 };
 
 const niceMax = (v: number) => {
-	if (v <= 0) return 1;
+	if (v <= 0) return 4;
 	const exp = 10 ** Math.floor(Math.log10(v));
 	const f = v / exp;
 	const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;

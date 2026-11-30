@@ -4,8 +4,10 @@
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import { describe, it } from "node:test";
-import { ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
+import { request } from "../lib/plus/http.js";
+import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
 import { parseExpected, parseHostPort } from "../lib/plus/monitor-utils.js";
 import { parseDatagram } from "../lib/plus/traffic-parse.js";
 import utils from "../lib/utils.js";
@@ -57,6 +59,51 @@ describe("ipInCidr", () => {
 		assert.ok(!isPrivateIp("8.8.8.8"));
 		assert.ok(ipMatchesAny("203.0.113.7", ["198.51.100.0/24", "203.0.113.0/24"]));
 		assert.ok(!ipMatchesAny("203.0.113.7", []));
+	});
+});
+
+describe("cidrOverlap", () => {
+	it("detects any shared address in either direction", () => {
+		assert.ok(cidrOverlap("203.0.113.0/24", "203.0.113.42"));
+		assert.ok(cidrOverlap("203.0.113.42", "203.0.113.0/24"));
+		assert.ok(cidrOverlap("10.0.0.0/8", "10.20.0.0/16"));
+		assert.ok(cidrOverlap("2001:db8::/32", "2001:db8:1::/48"));
+		assert.ok(!cidrOverlap("203.0.113.0/25", "203.0.113.200"));
+		assert.ok(!cidrOverlap("10.0.0.0/8", "11.0.0.0/8"));
+		assert.ok(!cidrOverlap("10.0.0.0/8", "2001:db8::/32"));
+	});
+});
+
+describe("http request limits", () => {
+	const listen = (handler) =>
+		new Promise((resolve) => {
+			const srv = http.createServer(handler);
+			srv.listen(0, "127.0.0.1", () => resolve(srv));
+		});
+
+	it("gives up on a response that keeps streaming past the total timeout", async () => {
+		const srv = await listen((_, res) => {
+			res.writeHead(200);
+			const tick = setInterval(() => res.write("x"), 50);
+			res.on("close", () => clearInterval(tick));
+		});
+		const started = Date.now();
+		await assert.rejects(request(`http://127.0.0.1:${srv.address().port}/`, { timeout: 400 }), /Timed out/);
+		assert.ok(Date.now() - started < 2000);
+		srv.close();
+	});
+
+	it("stops reading a huge body and still returns the status", async () => {
+		const chunk = Buffer.alloc(16 * 1024, 97);
+		const srv = await listen((_, res) => {
+			res.writeHead(200);
+			const tick = setInterval(() => res.write(chunk), 1);
+			res.on("close", () => clearInterval(tick));
+		});
+		const res = await request(`http://127.0.0.1:${srv.address().port}/`, { timeout: 5000 });
+		assert.equal(res.status, 200);
+		assert.ok(res.body.length <= 64 * 1024);
+		srv.close();
 	});
 });
 

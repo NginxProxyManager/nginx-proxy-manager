@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import errs from "../lib/error.js";
 import { bus, notify } from "../lib/plus/events.js";
-import { ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
+import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
 import { security as logger } from "../logger.js";
 import { SecurityBan } from "../models/plus.js";
 import internalAuditLog from "./audit-log.js";
@@ -13,6 +13,10 @@ const SECURITY_DIR = process.env.NPM_SECURITY_DIR || "/data/nginx/security";
 const GEO_FILE = path.join(SECURITY_DIR, "banned.geo");
 const STREAM_FILE = path.join(SECURITY_DIR, "stream.conf");
 const SETTINGS_ID = "security";
+const OFFENCES_ID = "security-offences";
+const OFFENCE_MEMORY_DAYS = 30;
+const MAX_OFFENCE_ENTRIES = 5000;
+const MAX_TRACKED_IPS = 50000;
 const RELOAD_DEBOUNCE_MS = 2000;
 
 const DEFAULT_SUSPICIOUS = [
@@ -58,11 +62,23 @@ const state = {
 	settings: { ...DEFAULT_SETTINGS },
 	active: [], // [{ip, expires_on(ms|null)}]
 	counters: new Map(), // ip -> {errors: number[], suspicious: number[]}
+	offences: {}, // ip -> {count, last(ms)}; outlives the ban rows so escalation keeps working
 	reloadTimer: null,
 	sweeper: null,
 };
 
 const toMs = (v) => (v ? new Date(v).getTime() : null);
+const readBanFiles = () => {
+	try {
+		return fs.readFileSync(GEO_FILE, "utf8") + fs.readFileSync(STREAM_FILE, "utf8");
+	} catch {
+		return null;
+	}
+};
+const prefixLen = (cidr) => {
+	const [addr, bits] = cidr.split("/");
+	return typeof bits === "undefined" ? (addr.includes(":") ? 128 : 32) : Number.parseInt(bits, 10);
+};
 
 const sanitizeSettings = (input) => {
 	const s = { ...DEFAULT_SETTINGS, ...input };
@@ -98,10 +114,18 @@ const internalSecurity = {
 	init: async () => {
 		fs.mkdirSync(SECURITY_DIR, { recursive: true });
 		state.settings = sanitizeSettings(await internalPlusSetting.get(SETTINGS_ID, DEFAULT_SETTINGS));
+		state.offences = (await internalPlusSetting.get(OFFENCES_ID, { ips: {} })).ips || {};
+		// nginx may already be running with the ban files from before the restart. If the
+		// startup cleanup changes them (e.g. bans expired while stopped), reload so it notices.
+		const before = readBanFiles();
 		await internalSecurity.sweepExpired(false);
 		await internalSecurity.writeConfig(false);
+		if (readBanFiles() !== before) internalSecurity.scheduleReload();
 		bus.on("traffic", internalSecurity.inspect);
-		state.sweeper = setInterval(() => internalSecurity.sweepExpired(true), 30 * 1000);
+		state.sweeper = setInterval(() => {
+			internalSecurity.sweepExpired(true);
+			internalSecurity.sweepCounters();
+		}, 30 * 1000);
 		state.sweeper.unref();
 		logger.info(
 			`Security initialized: ${state.active.length} active ban(s), auto-ban ${state.settings.auto_ban_enabled ? "on" : "off"}`,
@@ -114,6 +138,7 @@ const internalSecurity = {
 	 */
 	isBanned: (ip) => {
 		const now = Date.now();
+		if (internalSecurity.isWhitelisted(ip)) return false;
 		return state.active.some((b) => (b.expires_on === null || b.expires_on > now) && ipInCidr(ip, b.ip));
 	},
 
@@ -161,14 +186,42 @@ const internalSecurity = {
 				logger.error(`Auto-ban of ${entry.ip} failed: ${err.message}`);
 			});
 		}
+	},
 
-		// Keep the counter map from growing without bound
-		if (state.counters.size > 20000) {
-			for (const [ip, v] of state.counters) {
-				if (!v.errors.length && !v.suspicious.length) state.counters.delete(ip);
-				if (state.counters.size < 10000) break;
-			}
+	/**
+	 * Ages every counter and enforces a hard size limit. Runs on a timer so one-off
+	 * clients don't stay in memory forever.
+	 */
+	sweepCounters: () => {
+		const cutoff = Date.now() - state.settings.window_seconds * 1000;
+		for (const [ip, c] of state.counters) {
+			c.errors = c.errors.filter((t) => t >= cutoff);
+			c.suspicious = c.suspicious.filter((t) => t >= cutoff);
+			if (!c.errors.length && !c.suspicious.length) state.counters.delete(ip);
 		}
+		// Map iterates in insertion order, so this drops the oldest entries first
+		while (state.counters.size > MAX_TRACKED_IPS) {
+			state.counters.delete(state.counters.keys().next().value);
+		}
+	},
+
+	/**
+	 * Records one more offence for an IP and returns its total within the memory window.
+	 */
+	recordOffence: async (ip) => {
+		const now = Date.now();
+		const cutoff = now - OFFENCE_MEMORY_DAYS * 86400000;
+		const prev = state.offences[ip];
+		const count = prev && prev.last >= cutoff ? prev.count + 1 : 1;
+		state.offences[ip] = { count, last: now };
+		// Forget old offenders and keep the stored list bounded
+		const entries = Object.entries(state.offences)
+			.filter(([, v]) => v.last >= cutoff)
+			.sort((a, b) => b[1].last - a[1].last)
+			.slice(0, MAX_OFFENCE_ENTRIES);
+		state.offences = Object.fromEntries(entries);
+		await internalPlusSetting.set(OFFENCES_ID, { ips: state.offences });
+		return count;
 	},
 
 	autoBan: async (entry, reason) => {
@@ -177,7 +230,7 @@ const internalSecurity = {
 		if (!ip) return;
 
 		const existing = await SecurityBan.query().where("ip", ip).first();
-		const offences = (existing?.meta?.offences || 0) + 1;
+		const offences = await internalSecurity.recordOffence(ip);
 		let minutes = s.ban_minutes;
 		if (s.escalate && offences > 1) {
 			minutes = Math.min(s.max_ban_minutes, s.ban_minutes * 2 ** (offences - 1));
@@ -228,26 +281,49 @@ const internalSecurity = {
 		state.active = active.map((r) => ({ ip: r.ip, expires_on: toMs(r.expires_on) }));
 
 		// Re-validate every value on the way out; anything odd is skipped, never written.
-		const ips = active.map((r) => normalizeIpOrCidr(r.ip)).filter(Boolean);
+		const whitelist = state.settings.whitelist.map(normalizeIpOrCidr).filter(Boolean);
+		const ips = active
+			.map((r) => normalizeIpOrCidr(r.ip))
+			.filter(Boolean)
+			// A ban that sits entirely inside a whitelisted network can never apply
+			.filter((ip) => !whitelist.some((w) => cidrOverlap(ip, w) && prefixLen(w) <= prefixLen(ip)));
+		// Whitelisted addresses inside a banned network stay reachable: geo picks the most
+		// specific match, and stream access rules stop at the first match.
+		const exempt = whitelist.filter((w) => ips.some((ip) => cidrOverlap(ip, w)));
 		const header = `# Generated by NPM Plus - do not edit. ${ips.length} entr${ips.length === 1 ? "y" : "ies"}\n`;
-		const geo = header + ips.map((ip) => `${ip} 1;`).join("\n") + (ips.length ? "\n" : "");
-		const stream = header + ips.map((ip) => `deny ${ip};`).join("\n") + (ips.length ? "\n" : "");
+		const lines = (arr) => arr.join("\n") + (arr.length ? "\n" : "");
+		const geo = header + lines([...ips.map((ip) => `${ip} 1;`), ...exempt.map((w) => `${w} 0;`)]);
+		const stream = header + lines([...exempt.map((w) => `allow ${w};`), ...ips.map((ip) => `deny ${ip};`)]);
 
 		fs.mkdirSync(SECURITY_DIR, { recursive: true });
+		let changed = false;
 		for (const [file, content] of [
 			[GEO_FILE, geo],
 			[STREAM_FILE, stream],
 		]) {
+			let current = null;
+			try {
+				current = fs.readFileSync(file, "utf8");
+			} catch {
+				// missing file counts as changed
+			}
+			if (current === content) continue;
+			changed = true;
 			const tmp = `${file}.tmp`;
 			fs.writeFileSync(tmp, content, { encoding: "utf8" });
 			fs.renameSync(tmp, file);
 		}
 
-		if (reload) internalSecurity.scheduleReload();
+		if (reload && changed) internalSecurity.scheduleReload();
+		return changed;
 	},
 
+	/**
+	 * Batches ban-list changes into one nginx reload. A pending reload is never pushed
+	 * back, so a steady stream of bans still reloads at most RELOAD_DEBOUNCE_MS later.
+	 */
 	scheduleReload: () => {
-		if (state.reloadTimer) clearTimeout(state.reloadTimer);
+		if (state.reloadTimer) return;
 		state.reloadTimer = setTimeout(() => {
 			state.reloadTimer = null;
 			internalNginx.reload().catch((err) => {
@@ -309,8 +385,11 @@ const internalSecurity = {
 		if (requesterIp && ipInCidr(requesterIp, ip)) {
 			throw new errs.ValidationError("Refusing to ban your own IP address");
 		}
-		if (ipMatchesAny(addr, state.settings.whitelist)) {
-			throw new errs.ValidationError("This IP is on the security whitelist. Remove it from the whitelist first.");
+		const overlap = state.settings.whitelist.find((w) => cidrOverlap(ip, w));
+		if (overlap) {
+			throw new errs.ValidationError(
+				`This overlaps the security whitelist entry ${overlap}. Remove it from the whitelist first.`,
+			);
 		}
 
 		const minutes = Number.parseInt(data.duration_minutes || 0, 10) || 0;
@@ -368,6 +447,8 @@ const internalSecurity = {
 		const clean = sanitizeSettings({ ...state.settings, ...data });
 		await internalPlusSetting.set(SETTINGS_ID, clean);
 		state.settings = clean;
+		// The whitelist is part of the generated ban files
+		await internalSecurity.writeConfig(true);
 		await internalAuditLog.add(access, {
 			action: "updated",
 			object_type: "security-settings",

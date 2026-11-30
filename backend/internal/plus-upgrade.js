@@ -21,6 +21,7 @@ const regenerateHostsIfNeeded = async () => {
 
 	logger.info(`NPM Plus: regenerating host configs (template v${current.version} -> v${TEMPLATE_VERSION}) ...`);
 	let count = 0;
+	let failed = 0;
 	for (const [model, type] of [
 		[proxyHostModel, "proxy_host"],
 		[redirectionHostModel, "redirection_host"],
@@ -34,24 +35,23 @@ const regenerateHostsIfNeeded = async () => {
 			.withGraphFetched(`[${model.defaultExpand.join(", ")}]`);
 		for (const row of rows) {
 			try {
-				await internalNginx.generateConfig(type, row);
+				// configure() is what a normal host save uses: it regenerates, runs nginx -t, and moves a
+				// failing config aside (marking the host offline) instead of leaving it live.
+				const meta = await internalNginx.configure(model, type, row);
+				if (meta?.nginx_online === false) {
+					logger.warn(`NPM Plus: ${type} #${row.id} failed nginx -t and was set aside: ${meta.nginx_err}`);
+				}
 				count++;
 			} catch (err) {
+				failed++;
 				logger.error(`NPM Plus: could not regenerate ${type} #${row.id}: ${err.message}`);
 			}
 		}
 	}
 
-	if (count === 0) {
-		await internalPlusSetting.set(SETTINGS_ID, { version: TEMPLATE_VERSION });
-		return;
-	}
-
-	try {
-		await internalNginx.reload();
-	} catch (err) {
-		// Leave the version unchanged so we try again on next start
-		logger.error(`NPM Plus: nginx reload after regeneration failed: ${err.message}`);
+	// Only mark the upgrade done when every host was processed, so failures retry on next start
+	if (failed) {
+		logger.warn(`NPM Plus: ${failed} host config(s) could not be regenerated; will retry on next start`);
 		return;
 	}
 	await internalPlusSetting.set(SETTINGS_ID, { version: TEMPLATE_VERSION });
