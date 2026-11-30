@@ -34,6 +34,7 @@ It runs in the same single container and data volume, and it's a drop-in replace
 - [What's new in NPM Plus](#whats-new-in-npm-plus)
 - [Quick Setup](#quick-setup)
 - [Upgrading an existing NPM install](#upgrading-an-existing-npm-install)
+- [Moving from jc21/mariadb-aria to the official MariaDB image](#moving-from-jc21mariadb-aria-to-the-official-mariadb-image)
 - [Technical details (NPM-PLUS.md)](NPM-PLUS.md)
 
 ## What's new in NPM Plus
@@ -125,7 +126,14 @@ in the UI only and are never written into the nginx config.
 ## Quick Setup
 
 1. [Install Docker](https://docs.docker.com/install/)
-2. Create a `docker-compose.yml` file similar to this:
+2. Create a `docker-compose.yml`. Pick one of the two options below.
+3. Bring up your stack: `docker compose up -d`
+4. Log in to the Admin UI on port `81`: [http://127.0.0.1:81](http://127.0.0.1:81). The first start can take a
+   little while because keys are generated.
+
+### Option A: built-in database (SQLite), one container
+
+Simplest setup. The database is a file inside `./data`, so backing up that folder backs up everything.
 
 ```yml
 services:
@@ -141,15 +149,52 @@ services:
       - ./letsencrypt:/etc/letsencrypt
 ```
 
-3. Bring up your stack:
+### Option B: MariaDB, two containers
 
-```bash
-docker compose up -d
+Uses the official [`mariadb`](https://hub.docker.com/_/mariadb) image. Change every password before the first start.
+
+```yml
+services:
+  app:
+    image: 'ghcr.io/arvage/nginx-proxy-manager:latest'
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '81:81'
+      - '443:443'
+    environment:
+      DB_MYSQL_HOST: 'db'
+      DB_MYSQL_PORT: 3306
+      DB_MYSQL_USER: 'npm'
+      DB_MYSQL_PASSWORD: 'change-me-npm'
+      DB_MYSQL_NAME: 'npm'
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: 'mariadb:10.11'
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: 'change-me-root'
+      MARIADB_DATABASE: 'npm'
+      MARIADB_USER: 'npm'
+      MARIADB_PASSWORD: 'change-me-npm'   # must match DB_MYSQL_PASSWORD above
+      MARIADB_AUTO_UPGRADE: '1'           # upgrades MariaDB's system tables when you change the image version
+    volumes:
+      - ./mariadb:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 5
 ```
 
-4. Log in to the Admin UI on port `81`: [http://127.0.0.1:81](http://127.0.0.1:81)
-
-The first start can take a little while because keys are generated.
+`mariadb:10.11` is a long-term support release maintained until February 2028. Newer long-term releases (`11.8`,
+`12.3`) also exist. With `MARIADB_AUTO_UPGRADE` set, moving up later is a one-line image change after a backup.
 
 ### Image tags
 
@@ -178,7 +223,7 @@ sudo tar czf npm-backup-$(date +%F).tar.gz data letsencrypt
 volume, not in `data`:
 
 ```bash
-sudo docker compose exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --all-databases' > npm-db-$(date +%F).sql
+sudo docker compose exec -T db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --all-databases' > npm-db-$(date +%F).sql
 ```
 
 If `mysqldump` isn't found, use `mariadb-dump`. If it complains about the password, see
@@ -261,6 +306,67 @@ production server), and monitors/notifications configured on both will send dupl
 Restore the backups from step 1 (the `data` folder and, for MySQL/MariaDB, the SQL dump), then switch `image:` back.
 Host configs written by NPM Plus use nginx settings that only exist in this image, so the stock image can't load
 them as-is.
+
+## Moving from `jc21/mariadb-aria` to the official MariaDB image
+
+Many NPM installs use `jc21/mariadb-aria`, a MariaDB image maintained by the NPM author. You can switch to the
+official `mariadb` image without losing data by exporting the database and importing it into a fresh one. Your old
+database folder isn't touched, so you can switch back at any time.
+
+`jc21/mariadb-aria` runs MariaDB 10.11 with the Aria storage engine, so `mariadb:10.11` is the closest match. This
+procedure was tested end to end: an NPM Plus database built on an Aria-only MariaDB 10.11 was dumped, restored,
+converted to InnoDB, and NPM Plus then started on it with logins, hosts, access lists (including comments),
+monitors, bans and notification channels intact.
+
+**1. Stop NPM so nothing writes during the export** (the database keeps running):
+
+```bash
+sudo docker compose stop app
+```
+
+**2. Export the NPM database** (`npm` is your `DB_MYSQL_NAME`):
+
+```bash
+sudo docker compose exec -T db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --databases npm --routines --triggers --single-transaction' > npm-db.sql
+ls -lh npm-db.sql && tail -1 npm-db.sql     # should end with "-- Dump completed on ..."
+```
+
+If `mysqldump` isn't found use `mariadb-dump`. If the password is rejected, see
+[Finding the database root password](#finding-the-database-root-password).
+
+**3. Optional: convert the tables to InnoDB**, the official image's default engine. Aria also works fine in the
+official image, so you can skip this.
+
+```bash
+sed -e 's/ENGINE=Aria/ENGINE=InnoDB/g' -e 's/ PAGE_CHECKSUM=1//g' -e 's/ TRANSACTIONAL=[01]//g' npm-db.sql > npm-db-innodb.sql
+```
+
+**4. Change the `db` service** to the official image with a **new** data folder, as in
+[Option B](#option-b-mariadb-two-containers): `image: 'mariadb:10.11'`, `MARIADB_*` variables, the `healthcheck`,
+and `./mariadb:/var/lib/mysql` in place of your old folder (often `./mysql`). Keep the same database name, user and
+password as before, so the `app` service's `DB_MYSQL_*` settings stay unchanged.
+
+**5. Start only the new database and import:**
+
+```bash
+sudo docker compose down
+sudo docker compose up -d db
+sudo docker compose ps db                   # wait until it shows "healthy"
+sudo docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD"' < npm-db.sql   # or npm-db-innodb.sql
+```
+
+**6. Start NPM and check:**
+
+```bash
+sudo docker compose up -d
+sudo docker compose logs -f app
+```
+
+The log should show `Using MySQL configuration` and reach `Backend PID … listening on port 3000` with no
+migrations to run. Log in and check your hosts and certificates.
+
+**Rolling back:** stop the stack, put the old `db` service (image and `./mysql` volume) back in the compose file and
+start it again. Keep `npm-db.sql` and the old folder until you're happy with the new setup.
 
 ## Configuration
 
