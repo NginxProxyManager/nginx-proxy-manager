@@ -9,7 +9,9 @@ import internalAuditLog from "./audit-log.js";
 import internalNginx from "./nginx.js";
 import internalPlusSetting from "./plus-setting.js";
 
-const SECURITY_DIR = process.env.NPM_SECURITY_DIR || "/data/nginx/security";
+// Fixed path: nginx.conf, conf.d/include/npm-plus.conf and the s6 prepare script all
+// reference /data/nginx/security directly, so this must not be configurable.
+const SECURITY_DIR = "/data/nginx/security";
 const GEO_FILE = path.join(SECURITY_DIR, "banned.geo");
 const STREAM_FILE = path.join(SECURITY_DIR, "stream.conf");
 const SETTINGS_ID = "security";
@@ -18,6 +20,7 @@ const OFFENCE_MEMORY_DAYS = 30;
 const MAX_OFFENCE_ENTRIES = 5000;
 const MAX_TRACKED_IPS = 50000;
 const RELOAD_DEBOUNCE_MS = 2000;
+const RELOAD_RETRY_MAX_MS = 5 * 60 * 1000;
 
 const DEFAULT_SUSPICIOUS = [
 	"/.env",
@@ -64,6 +67,9 @@ const state = {
 	counters: new Map(), // ip -> {errors: number[], suspicious: number[]}
 	offences: {}, // ip -> {count, last(ms)}; outlives the ban rows so escalation keeps working
 	reloadTimer: null,
+	reloadFailures: 0,
+	banning: new Set(), // IPs with an auto-ban in progress
+	writeChain: Promise.resolve(), // serialises writeConfig
 	sweeper: null,
 };
 
@@ -158,6 +164,7 @@ const internalSecurity = {
 		if (!isError && !isSuspicious) return;
 
 		if (s.ignore_private && isPrivateIp(entry.ip)) return;
+		if (state.banning.has(entry.ip)) return;
 		if (internalSecurity.isWhitelisted(entry.ip)) return;
 		if (internalSecurity.isBanned(entry.ip)) return;
 
@@ -180,11 +187,16 @@ const internalSecurity = {
 			reason = `${c.errors.length} error responses in ${s.window_seconds}s`;
 		}
 
-		if (reason) {
+		if (reason && !state.banning.has(entry.ip)) {
 			state.counters.delete(entry.ip);
-			internalSecurity.autoBan(entry, reason).catch((err) => {
-				logger.error(`Auto-ban of ${entry.ip} failed: ${err.message}`);
-			});
+			// One burst must produce one ban: ignore this IP until the ban is saved
+			state.banning.add(entry.ip);
+			internalSecurity
+				.autoBan(entry, reason)
+				.catch((err) => {
+					logger.error(`Auto-ban of ${entry.ip} failed: ${err.message}`);
+				})
+				.finally(() => state.banning.delete(entry.ip));
 		}
 	},
 
@@ -274,7 +286,15 @@ const internalSecurity = {
 	 * Regenerates the nginx include files from the database.
 	 * @param {Boolean} reload
 	 */
-	writeConfig: async (reload = true) => {
+	writeConfig: (reload = true) => {
+		// Each call reads the database and rewrites both files. Run them one at a time so a
+		// slower, older call can never overwrite the files written by a newer one.
+		const run = state.writeChain.then(() => internalSecurity._writeConfig(reload));
+		state.writeChain = run.catch(() => {});
+		return run;
+	},
+
+	_writeConfig: async (reload) => {
 		const rows = await SecurityBan.query().orderBy("id");
 		const now = Date.now();
 		const active = rows.filter((r) => !r.expires_on || toMs(r.expires_on) > now);
@@ -322,14 +342,26 @@ const internalSecurity = {
 	 * Batches ban-list changes into one nginx reload. A pending reload is never pushed
 	 * back, so a steady stream of bans still reloads at most RELOAD_DEBOUNCE_MS later.
 	 */
-	scheduleReload: () => {
+	scheduleReload: (delay = RELOAD_DEBOUNCE_MS) => {
 		if (state.reloadTimer) return;
-		state.reloadTimer = setTimeout(() => {
-			state.reloadTimer = null;
-			internalNginx.reload().catch((err) => {
-				logger.error(`nginx reload after ban list change failed: ${err.message}`);
-			});
-		}, RELOAD_DEBOUNCE_MS);
+		state.reloadTimer = setTimeout(async () => {
+			try {
+				await internalNginx.reload();
+				state.reloadFailures = 0;
+				state.reloadTimer = null;
+			} catch (err) {
+				// The files on disk are already correct; nginx just hasn't loaded them. Keep
+				// retrying (backing off up to 5 minutes) so a removed ban can't stay in force.
+				state.reloadFailures++;
+				const next = Math.min(RELOAD_RETRY_MAX_MS, RELOAD_DEBOUNCE_MS * 2 ** state.reloadFailures);
+				logger.error(
+					`nginx reload after ban list change failed (attempt ${state.reloadFailures}), retrying in ${Math.round(next / 1000)}s: ${err.message}`,
+				);
+				state.reloadTimer = null;
+				internalSecurity.scheduleReload(next);
+			}
+		}, delay);
+		state.reloadTimer.unref?.();
 	},
 
 	sweepExpired: async (reload = true) => {
@@ -418,6 +450,12 @@ const internalSecurity = {
 			object_type: "security-ban",
 			object_id: row.id,
 			meta: { ip, reason, duration_minutes: minutes },
+		});
+		notify("security.ban", {
+			severity: "info",
+			title: `IP banned: ${ip}`,
+			message: `${ip} was banned manually ${minutes ? `for ${minutes} minutes` : "permanently"}.\nReason: ${reason}`,
+			data: { ip, minutes, reason, source: "manual" },
 		});
 		return row;
 	},

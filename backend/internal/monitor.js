@@ -1,7 +1,7 @@
 import net from "node:net";
 import errs from "../lib/error.js";
 import { notify } from "../lib/plus/events.js";
-import { request } from "../lib/plus/http.js";
+import { FIND_LIMIT_BYTES, request } from "../lib/plus/http.js";
 import { parseExpected, parseHostPort } from "../lib/plus/monitor-utils.js";
 import { monitor as logger } from "../logger.js";
 import { Monitor, MonitorCheck } from "../models/plus.js";
@@ -18,6 +18,9 @@ const state = {
 	timer: null,
 	pruneTimer: null,
 	running: new Set(),
+	// Bumped on every edit/delete. A check started under an older revision must not save
+	// its result or alert. (modified_on only has whole-second precision on SQLite.)
+	revisions: new Map(),
 };
 
 const MONITOR_FIELDS = [
@@ -112,13 +115,15 @@ const httpCheck = async (url, monitor) => {
 	const timeout = monitor.timeout_seconds * 1000;
 	const accept = parseExpected(monitor.expected_status) || parseExpected("200-399");
 	try {
-		const res = await request(url, { timeout, insecure: monitor.meta?.ignore_tls !== false });
+		const kw = monitor.meta?.keyword || "";
+		const res = await request(url, { timeout, insecure: monitor.meta?.ignore_tls !== false, find: kw || null });
 		let up = accept(res.status);
 		let error = up ? "" : `Unexpected status ${res.status}`;
-		const kw = monitor.meta?.keyword;
-		if (up && kw && !res.body.includes(kw)) {
+		if (up && kw && !res.found) {
 			up = false;
-			error = `Keyword "${kw}" not found in response`;
+			error = res.truncated
+				? `Keyword "${kw}" not found in the first ${Math.round(FIND_LIMIT_BYTES / 1048576)} MB of the response`
+				: `Keyword "${kw}" not found in response`;
 		}
 		return { up, latency: res.latency, status_code: res.status, error };
 	} catch (err) {
@@ -167,11 +172,12 @@ const internalMonitor = {
 		try {
 			const monitors = await Monitor.query().where("enabled", 1);
 			const now = Date.now();
-			const due = monitors.filter((m) => {
-				if (state.running.has(m.id)) return false;
-				if (!m.last_checked_on) return true;
-				return new Date(m.last_checked_on).getTime() + m.interval_seconds * 1000 <= now;
-			});
+			const lastRun = (m) => (m.last_checked_on ? new Date(m.last_checked_on).getTime() : 0);
+			const due = monitors
+				.filter((m) => !state.running.has(m.id) && lastRun(m) + m.interval_seconds * 1000 <= now)
+				// Longest-waiting first (never-checked first of all), so when more monitors are due
+				// than there are slots, every monitor still gets its turn.
+				.sort((a, b) => lastRun(a) - lastRun(b));
 			for (const m of due) {
 				if (state.running.size >= MAX_CONCURRENT) break;
 				internalMonitor.runCheck(m).catch((err) => logger.error(`Monitor #${m.id} failed: ${err.message}`));
@@ -187,6 +193,8 @@ const internalMonitor = {
 	 */
 	runCheck: async (m) => {
 		state.running.add(m.id);
+		const revision = internalMonitor._revision(m.id);
+		const stale = () => internalMonitor._revision(m.id) !== revision;
 		try {
 			const target = await resolveTarget(m);
 			if (target.skip) {
@@ -208,10 +216,9 @@ const internalMonitor = {
 
 			// The check can take a while. If the monitor was deleted, paused or edited meanwhile,
 			// this result belongs to a configuration that no longer exists: drop it, no alerts.
+			if (stale()) return result;
 			const current = await Monitor.query().findById(m.id);
-			if (!current?.enabled || String(current.modified_on) !== String(m.modified_on)) {
-				return result;
-			}
+			if (!current?.enabled || stale()) return result;
 
 			const now = new Date();
 			await MonitorCheck.query().insert({
@@ -242,6 +249,7 @@ const internalMonitor = {
 			};
 			const changed = status !== m.status && (status === "up" || status === "down");
 			if (changed) patch.last_change_on = now;
+			if (stale()) return result; // edited while the history row was being written
 			await Monitor.query().patch(patch).where("id", m.id);
 
 			if (changed && status === "down") {
@@ -430,6 +438,7 @@ const internalMonitor = {
 			patch.status = "pending";
 			patch.consecutive_failures = 0;
 		}
+		internalMonitor._bumpRevision(id);
 		await Monitor.query().patch(patch).where("id", id);
 		await internalAuditLog.add(access, {
 			action: "updated",
@@ -444,6 +453,7 @@ const internalMonitor = {
 		await access.can("monitors:manage");
 		const existing = await Monitor.query().findById(id);
 		if (!existing) throw new errs.ItemNotFoundError(id);
+		internalMonitor._bumpRevision(id);
 		await MonitorCheck.query().where("monitor_id", id).delete();
 		await Monitor.query().deleteById(id);
 		await internalAuditLog.add(access, {
@@ -500,6 +510,9 @@ const internalMonitor = {
 		}
 		return { created };
 	},
+
+	_revision: (id) => state.revisions.get(id) || 0,
+	_bumpRevision: (id) => state.revisions.set(id, internalMonitor._revision(id) + 1),
 
 	summary: async () => {
 		const rows = await Monitor.query().select("status", "enabled");

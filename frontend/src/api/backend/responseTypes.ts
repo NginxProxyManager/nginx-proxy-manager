@@ -24,6 +24,7 @@ export interface VersionCheckResponse {
 	current: string | null;
 	latest: string | null;
 	updateAvailable: boolean;
+	releaseUrl?: string | null;
 }
 
 export interface TwoFactorChallengeResponse {

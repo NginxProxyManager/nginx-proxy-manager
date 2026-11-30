@@ -13,6 +13,7 @@ import accessListClientModel from "../models/access_list_client.js";
 import proxyHostModel from "../models/proxy_host.js";
 import internalAuditLog from "./audit-log.js";
 import internalNginx from "./nginx.js";
+import { cleanComment } from "../lib/plus/comment.js";
 
 const omissions = () => {
 	return ["is_deleted"];
@@ -53,9 +54,6 @@ const getProxyHostsUsingAccessListInLocations = async (accessListId) => {
  * @param   {*} value
  * @returns {String}
  */
-const cleanComment = (value) =>
-	typeof value === "string" ? value.replace(/[\r\n\t]+/g, " ").trim().slice(0, 255) : "";
-
 const internalAccessList = {
 	/**
 	 * @param   {Access}  access

@@ -39,9 +39,16 @@ const internalRemoteVersion = {
 		const currentVersion = `v${version[0]}.${version[1]}.${version[2]}`;
 		// A repo with no releases (or a non-version tag) means "nothing newer to offer"
 		if (typeof latestVersion !== "string" || !/^v?\d+(\.\d+)*$/.test(latestVersion)) {
-			return { current: currentVersion, latest: null, update_available: false };
+			return { current: currentVersion, latest: null, update_available: false, release_url: null };
 		}
+		// Link to the release in the repo that was actually checked (NPM_UPDATE_REPO may differ)
+		const htmlUrl = internalRemoteVersion.last_result.html_url;
+		const releaseUrl =
+			typeof htmlUrl === "string" && htmlUrl.startsWith(`https://github.com/${UPDATE_REPO}/`)
+				? htmlUrl
+				: `https://github.com/${UPDATE_REPO}/releases/tag/${encodeURIComponent(latestVersion)}`;
 		return {
+			release_url: releaseUrl,
 			current: currentVersion,
 			latest: latestVersion,
 			update_available: internalRemoteVersion.compareVersions(currentVersion, latestVersion),
