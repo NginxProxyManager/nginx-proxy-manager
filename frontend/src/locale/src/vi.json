@@ -86,6 +86,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Không cần xác thực cơ bản"
 	},
+	"access-list.rule-comment.placeholder": {
+		"defaultMessage": "Ghi chú (tùy chọn), vd. VPN văn phòng"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 hoặc 192.168.1.0/24 hoặc 2001:0db8::/32"
 	},

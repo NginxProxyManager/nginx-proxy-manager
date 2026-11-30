@@ -86,6 +86,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "No basic auth required"
 	},
+	"access-list.rule-comment.placeholder": {
+		"defaultMessage": "Comment (optional), e.g. Office VPN"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 or 192.168.1.0/24 or 2001:0db8::/32"
 	},

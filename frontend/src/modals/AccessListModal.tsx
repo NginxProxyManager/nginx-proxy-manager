@@ -69,10 +69,11 @@ const AccessListModal = EasyModal.create(({ id, visible, remove }: Props) => {
 				password: i.password,
 			}));
 
-		// Filter out "clients" to only use the "directive" and "address" fields
+		// Filter out "clients" to only use the "directive", "address" and "comment" fields
 		payload.clients = (values.clients || []).map((i: AccessListClient) => ({
 			directive: i.directive,
 			address: i.address,
+			comment: i.comment?.trim() || "",
 		}));
 
 		setAccessList(payload, {

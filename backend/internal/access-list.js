@@ -48,6 +48,14 @@ const getProxyHostsUsingAccessListInLocations = async (accessListId) => {
 	return (Array.isArray(result[0]) ? result[0] : result) || [];
 };
 
+/**
+ * Access list rule comments are display-only notes. Keep them to one trimmed line.
+ * @param   {*} value
+ * @returns {String}
+ */
+const cleanComment = (value) =>
+	typeof value === "string" ? value.replace(/[\r\n\t]+/g, " ").trim().slice(0, 255) : "";
+
 const internalAccessList = {
 	/**
 	 * @param   {Access}  access
@@ -89,6 +97,7 @@ const internalAccessList = {
 				access_list_id: row.id,
 				address: client.address,
 				directive: client.directive,
+				comment: cleanComment(client.comment),
 			});
 		}
 
@@ -193,6 +202,7 @@ const internalAccessList = {
 						access_list_id: data.id,
 						address: client.address,
 						directive: client.directive,
+						comment: cleanComment(client.comment),
 					});
 				}
 			}

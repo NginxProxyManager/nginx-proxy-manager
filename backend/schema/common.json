@@ -194,11 +194,18 @@
 					},
 					"directive": {
 						"$ref": "#/properties/directive"
+					},
+					"comment": {
+						"description": "Note about what this rule is for. Shown in the UI only, never written to nginx config.",
+						"type": "string",
+						"maxLength": 255,
+						"example": "Office VPN"
 					}
 				},
 				"example": {
 					"directive": "allow",
-					"address": "192.168.0.0/24"
+					"address": "192.168.0.0/24",
+					"comment": "Office LAN"
 				}
 			},
 			"example": [

@@ -86,6 +86,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Sem autenticação básica"
 	},
+	"access-list.rule-comment.placeholder": {
+		"defaultMessage": "Comentário (opcional), ex.: VPN do escritório"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 ou 192.168.1.0/24 ou 2001:0db8::/32"
 	},

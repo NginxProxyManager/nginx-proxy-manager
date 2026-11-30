@@ -86,6 +86,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Basic-autentimist ei küsita"
 	},
+	"access-list.rule-comment.placeholder": {
+		"defaultMessage": "Kommentaar (valikuline), nt kontori VPN"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 või 192.168.1.0/24 või 2001:0db8::/32"
 	},
