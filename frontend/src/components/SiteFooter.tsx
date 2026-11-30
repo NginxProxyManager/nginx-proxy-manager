@@ -1,6 +1,6 @@
 import { useCheckVersion, useHealth } from "src/hooks";
 import { T } from "src/locale";
-import { REPO_URL, UPSTREAM_URL } from "src/modules/Repo";
+import { REPO_URL } from "src/modules/Repo";
 
 export function SiteFooter() {
 	const health = useHealth();
@@ -35,17 +35,6 @@ export function SiteFooter() {
 								</a>
 							</li>
 							<li className="list-inline-item">
-								<T id="footer.based-on" />{" "}
-								<a href={UPSTREAM_URL} rel="noreferrer" target="_blank" className="link-secondary">
-									Nginx Proxy Manager
-								</a>{" "}
-								(
-								<a href="https://jc21.com" rel="noreferrer" target="_blank" className="link-secondary">
-									jc21
-								</a>
-								)
-							</li>
-							<li className="list-inline-item">
 								Theme by{" "}
 								<a href="https://tabler.io" rel="noreferrer" target="_blank" className="link-secondary">
 									Tabler
@@ -53,8 +42,7 @@ export function SiteFooter() {
 							</li>
 							<li className="list-inline-item">
 								<a
-									href={`${UPSTREAM_URL}/releases/tag/${getVersion()}`}
-									title="Upstream release this build is based on"
+									href={`${REPO_URL}/releases/tag/${getVersion()}`}
 									className="link-secondary"
 									target="_blank"
 									rel="noopener"

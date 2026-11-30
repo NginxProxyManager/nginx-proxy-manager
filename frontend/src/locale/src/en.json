@@ -437,11 +437,8 @@
 	"expires.on": {
 		"defaultMessage": "Expires: {date}"
 	},
-	"footer.based-on": {
-		"defaultMessage": "Based on"
-	},
 	"footer.github-fork": {
-		"defaultMessage": "Fork me on Github"
+		"defaultMessage": "View on GitHub"
 	},
 	"form.unsaved-changes": {
 		"defaultMessage": "You have unsaved changes. Are you sure you want to discard them?"
