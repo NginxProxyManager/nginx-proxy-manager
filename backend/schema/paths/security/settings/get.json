@@ -1,0 +1,26 @@
+{
+	"operationId": "getSecuritySettings",
+	"summary": "Get auto-ban settings",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/security-settings-object.json"
+					}
+				}
+			}
+		}
+	}
+}

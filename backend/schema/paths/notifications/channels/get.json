@@ -1,0 +1,29 @@
+{
+	"operationId": "getNotificationChannels",
+	"summary": "List notification channels",
+	"tags": [
+		"notifications"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "array",
+						"items": {
+							"$ref": "../../../components/plus/notification-channel-object.json"
+						}
+					}
+				}
+			}
+		}
+	}
+}

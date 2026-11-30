@@ -1,0 +1,39 @@
+{
+	"operationId": "getMonitor",
+	"summary": "Get a monitor",
+	"tags": [
+		"monitors"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "monitorID",
+			"description": "Monitor ID",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 1
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/monitor-object.json"
+					}
+				}
+			}
+		}
+	}
+}

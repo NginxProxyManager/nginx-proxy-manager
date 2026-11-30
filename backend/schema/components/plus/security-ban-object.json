@@ -1,0 +1,82 @@
+{
+	"type": "object",
+	"description": "Banned IP address or CIDR network",
+	"required": [
+		"id",
+		"created_on",
+		"modified_on",
+		"ip",
+		"reason",
+		"source",
+		"created_by",
+		"expires_on",
+		"meta"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"id": {
+			"$ref": "../../common.json#/properties/id"
+		},
+		"created_on": {
+			"$ref": "../../common.json#/properties/created_on"
+		},
+		"modified_on": {
+			"$ref": "../../common.json#/properties/modified_on"
+		},
+		"ip": {
+			"type": "string",
+			"description": "IP address or CIDR network",
+			"example": "203.0.113.7"
+		},
+		"reason": {
+			"type": "string",
+			"maxLength": 255,
+			"example": "Manual ban"
+		},
+		"source": {
+			"type": "string",
+			"enum": [
+				"manual",
+				"auto"
+			],
+			"example": "manual"
+		},
+		"created_by": {
+			"type": "integer",
+			"minimum": 0,
+			"description": "User ID, 0 for auto-bans",
+			"example": 1
+		},
+		"expires_on": {
+			"type": [
+				"string",
+				"null"
+			],
+			"format": "date-time",
+			"example": "2026-11-30T13:00:00.000Z",
+			"description": "null means permanent"
+		},
+		"meta": {
+			"type": "object",
+			"description": "Auto-ban details (empty for manual bans)",
+			"properties": {
+				"offences": {
+					"type": "integer",
+					"example": 2
+				},
+				"host": {
+					"type": "string",
+					"example": "app.example.com"
+				},
+				"last_uri": {
+					"type": "string",
+					"example": "/.env"
+				},
+				"user_agent": {
+					"type": "string",
+					"example": "curl/8.0"
+				}
+			}
+		}
+	}
+}

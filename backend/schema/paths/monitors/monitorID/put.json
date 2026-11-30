@@ -1,0 +1,134 @@
+{
+	"operationId": "updateMonitor",
+	"summary": "Update a monitor",
+	"tags": [
+		"monitors"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "monitorID",
+			"description": "Monitor ID",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 1
+		}
+	],
+	"requestBody": {
+		"description": "Any subset of the monitor fields",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"example": "Website"
+						},
+						"type": {
+							"type": "string",
+							"enum": [
+								"http",
+								"tcp",
+								"proxy_host"
+							],
+							"example": "http"
+						},
+						"proxy_host_id": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Required for proxy_host monitors",
+							"example": 0
+						},
+						"target": {
+							"type": "string",
+							"maxLength": 500,
+							"description": "http(s) URL for http monitors, host:port for tcp monitors, empty for proxy_host",
+							"example": "https://app.example.com/"
+						},
+						"interval_seconds": {
+							"type": "integer",
+							"minimum": 10,
+							"maximum": 86400,
+							"example": 60
+						},
+						"timeout_seconds": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 120,
+							"example": 10
+						},
+						"failure_threshold": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"example": 2
+						},
+						"expected_status": {
+							"type": "string",
+							"maxLength": 50,
+							"description": "Accepted status codes, e.g. 200-399 or 200,301",
+							"example": "200-399"
+						},
+						"enabled": {
+							"type": "boolean",
+							"example": true
+						},
+						"meta": {
+							"type": "object",
+							"properties": {
+								"check_mode": {
+									"type": "string",
+									"enum": [
+										"upstream",
+										"public"
+									],
+									"description": "proxy_host monitors: check the upstream or the public URL",
+									"example": "upstream"
+								},
+								"ignore_tls": {
+									"type": "boolean",
+									"example": true
+								},
+								"keyword": {
+									"type": "string",
+									"maxLength": 200,
+									"description": "Text the response must contain",
+									"example": ""
+								}
+							}
+						}
+					}
+				},
+				"example": {
+					"interval_seconds": 120
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/monitor-object.json"
+					}
+				}
+			}
+		}
+	}
+}

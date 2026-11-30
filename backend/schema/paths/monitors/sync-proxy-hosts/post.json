@@ -1,0 +1,42 @@
+{
+	"operationId": "syncMonitorProxyHosts",
+	"summary": "Monitor all proxy hosts",
+	"description": "Creates an upstream monitor for every enabled proxy host that doesn't have one.",
+	"tags": [
+		"monitors"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"created": 4
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"required": [
+							"created"
+						],
+						"properties": {
+							"created": {
+								"type": "integer"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
