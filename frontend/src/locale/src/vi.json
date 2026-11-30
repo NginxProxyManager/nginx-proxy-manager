@@ -437,6 +437,9 @@
 	"expires.on": {
 		"defaultMessage": "Hết hạn: {date}"
 	},
+	"footer.based-on": {
+		"defaultMessage": "Dựa trên"
+	},
 	"footer.github-fork": {
 		"defaultMessage": "Fork dự án này trên Github"
 	},
