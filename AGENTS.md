@@ -3,6 +3,23 @@
 Instructions for AI coding agents (Claude Code, Codex, Cursor, Copilot, Gemini, etc.)
 working in this repository. Humans are welcome to read it too.
 
+## NPM Plus fork: read this first
+
+This repository is **NPM Plus** (`arvage/nginx-proxy-manager`), a fork of Nginx Proxy Manager. Where the
+rest of this file (written for upstream) disagrees, this section wins.
+
+- **Never open PRs, issues or comments on upstream** (`NginxProxyManager/nginx-proxy-manager`). PRs target
+  `develop` on `arvage/nginx-proxy-manager`. With `gh`, always pass `-R arvage/nginx-proxy-manager`. Push
+  only to the fork's remote (check `git remote -v`).
+- **CI is GitHub Actions** (`.github/workflows/npm-plus-image.yml`), not Jenkins. It runs the backend and
+  frontend checks and publishes `ghcr.io/arvage/nginx-proxy-manager`.
+- `main` is production and only moves when a release is cut. Bumping `.version` is part of the release
+  process (README → "Making a release").
+- Fork features, file map and API: [NPM-PLUS.md](NPM-PLUS.md). Keep changes to upstream files small and
+  isolated so upstream merges stay easy, and don't let Biome reformat upstream files you didn't change.
+- New UI strings go into `en`, `et`, `vi`, `pt` and `pt-br`.
+- The app UI must not mention jc21; credits stay in the README.
+
 ## Project goal
 
 Nginx Proxy Manager exists to make HTTP proxying and SSL termination easy for the

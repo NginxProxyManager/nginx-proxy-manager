@@ -98,7 +98,8 @@ All endpoints need an admin token (`Authorization: Bearer …`).
 ## Building and running
 
 The `NPM Plus image` GitHub Action tests every push and publishes
-`ghcr.io/<owner>/nginx-proxy-manager` (`latest` for the default branch, plus branch and `sha-` tags).
+`ghcr.io/<owner>/nginx-proxy-manager`: `X.Y.Z`, `X.Y`, `X` and `latest` for releases, plus branch-name and
+`sha-` tags for every build.
 
 ```yaml
 services:
@@ -140,6 +141,7 @@ Each change there is only a few lines.
 - Traffic statistics reset when the backend restarts (they are kept in memory by design).
 - Rolling back to the stock upstream image needs a restore of the pre-upgrade `data` backup (or a config
   regeneration), because generated host configs reference `$npm_banned` and the `npm_traffic` log format.
-- New UI strings are translated into English, Estonian and Vietnamese. Other languages show English for now.
+- New UI strings are translated into English, Estonian, Vietnamese, Portuguese and Brazilian Portuguese. Other
+  languages show English for now.
 - The new endpoints are not yet in the OpenAPI schema (`backend/schema`).
 - Ideas: GeoIP country blocking, per-host rate limits, a public status page, CrowdSec bouncer integration.
