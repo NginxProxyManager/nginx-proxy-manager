@@ -4,7 +4,9 @@
 	<a href="https://github.com/arvage/nginx-proxy-manager/actions/workflows/npm-plus-image.yml">
 		<img src="https://img.shields.io/github/actions/workflow/status/arvage/nginx-proxy-manager/npm-plus-image.yml?branch=develop&style=for-the-badge&label=build">
 	</a>
-	<img src="https://img.shields.io/badge/based%20on-NPM%202.17.1-green.svg?style=for-the-badge">
+	<a href="https://github.com/arvage/nginx-proxy-manager/releases/latest">
+		<img src="https://img.shields.io/github/v/release/arvage/nginx-proxy-manager?style=for-the-badge&label=release">
+	</a>
 	<a href="https://github.com/arvage/nginx-proxy-manager/pkgs/container/nginx-proxy-manager">
 		<img src="https://img.shields.io/badge/image-ghcr.io-blue.svg?style=for-the-badge&logo=docker&logoColor=white">
 	</a>
@@ -29,7 +31,7 @@ It runs in the same single container and data volume, and it's a drop-in replace
 | 🛡️ | [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans plus fail2ban-style blocking of scanners and brute force, enforced by nginx |
 | 📝 | [**Access list rule comments**](#access-list-rule-comments) | A note on every allow/deny line, so you know why each address is there |
 | 📊 | [**Dashboard overview**](#dashboard-overview) | Monitor health, traffic, error rate and active bans at a glance |
-| 🔄 | **Fork-aware updates** | Version and "Update available" notice follow this fork's releases, not upstream's |
+| 🔄 | **Own releases** | NPM Plus has its own version numbers; the app's "Update available" notice follows [this repo's releases](https://github.com/arvage/nginx-proxy-manager/releases) |
 
 - [What's new in NPM Plus](#whats-new-in-npm-plus)
 - [Quick Setup](#quick-setup)
@@ -198,10 +200,12 @@ services:
 
 ### Image tags
 
-| Tag | Built from |
+| Tag | What it is |
 | --- | --- |
-| `latest` | the `develop` branch |
-| `<branch-name>` | the latest commit on that branch, e.g. `feature-npm-plus` |
+| `latest` | the newest [release](https://github.com/arvage/nginx-proxy-manager/releases). **Use this in production.** |
+| `1.2.3`, `1.2`, `1` | a specific release, or the newest release in that minor/major series |
+| `develop` | the latest commit on the `develop` branch, for testing changes before they're released |
+| `<branch-name>` | the latest commit on another branch, e.g. `feature-access-list-comments` |
 | `sha-<commit>` | one specific commit |
 
 If the package is private, run `docker login ghcr.io` first with a GitHub token that has the `read:packages` scope.
@@ -389,6 +393,33 @@ See [NPM-PLUS.md](NPM-PLUS.md) for how it works, the API endpoints and the files
    - [Amazon Route53](https://github.com/jc21/route53-ddns)
    - [Cloudflare](https://github.com/jc21/cloudflare-ddns)
 4. Use Nginx Proxy Manager as your gateway to forward to your other web-based services
+
+## Releases
+
+NPM Plus has its own version numbers, separate from upstream Nginx Proxy Manager. The version shown in the app
+footer comes from the release, and the "Update available" notice compares it with the newest release on
+[this repo's Releases page](https://github.com/arvage/nginx-proxy-manager/releases).
+
+### Making a release
+
+1. **Merge everything you want to ship into `develop`** and wait for the GitHub Action to go green.
+2. **Bump `.version`** to the new number (for example `1.1.0`) in a small pull request and merge it. Use
+   [semantic versioning](https://semver.org): `1.0.1` for fixes, `1.1.0` for new features, `2.0.0` for changes
+   that need manual steps on upgrade.
+3. On GitHub go to **Releases → Draft a new release**:
+   - **Choose a tag:** type `v1.1.0` (with the `v`, matching `.version`) and pick **Create new tag on publish**
+   - **Target:** `develop`
+   - **Title:** `v1.1.0`, then click **Generate release notes** to list the merged pull requests
+   - Leave **Set as a pre-release** unticked for a normal release
+4. Click **Publish release**.
+
+Publishing starts the **NPM Plus image** action, which runs the tests and pushes
+`ghcr.io/arvage/nginx-proxy-manager:1.1.0`, `:1.1`, `:1` and `:latest` (pre-releases skip `latest`). It takes
+about 7 minutes. Installs on `latest` pick it up with `docker compose pull && docker compose up -d`, and every
+install sees "Update available: v1.1.0" in its footer within 15 minutes.
+
+The release tag must look like `v1.2.3`, or the build stops. If it doesn't match `.version`, the build still
+uses the tag's version and shows a warning, so bump `.version` in your next pull request.
 
 ## Development
 

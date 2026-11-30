@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Works out the NPM Plus version for this build and writes it into backend/ and
+# frontend/package.json, which is where the app reads its version from.
+#
+#   GitHub release event -> the release tag, which must look like vX.Y.Z
+#   anything else        -> the .version file
+#
+# Prints the version and, under GitHub Actions, exposes it as the step output "version".
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ "${GITHUB_EVENT_NAME:-}" == "release" ]]; then
+	TAG="${GITHUB_REF_NAME:-}"
+	if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+		echo "Release tag '$TAG' must look like v1.2.3" >&2
+		exit 1
+	fi
+	VERSION="${BASH_REMATCH[1]}"
+	FILE_VERSION="$(tr -d '[:space:]' < .version)"
+	if [[ "$VERSION" != "$FILE_VERSION" ]]; then
+		echo "::warning::Release $TAG does not match .version ($FILE_VERSION). Bump .version in the next PR."
+	fi
+else
+	VERSION="$(tr -d '[:space:]' < .version)"
+fi
+
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+	echo "Version '$VERSION' must look like 1.2.3" >&2
+	exit 1
+fi
+
+for f in backend/package.json frontend/package.json; do
+	node -e 'const fs=require("fs");const [f,v]=process.argv.slice(1);const p=JSON.parse(fs.readFileSync(f));p.version=v;fs.writeFileSync(f,JSON.stringify(p,null,"\t")+"\n")' "$f" "$VERSION"
+done
+
+echo "Version: $VERSION"
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+	echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+fi
