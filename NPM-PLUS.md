@@ -55,6 +55,7 @@ monitoring and alerting to the standard proxy features. The new pages are visibl
 | `NPM_TRAFFIC_ENABLED` | `true` | Set `false` to turn off the live traffic collector (auto-ban depends on it). |
 | `NPM_MONITOR_RETENTION_DAYS` | `30` | How long uptime check history is kept. |
 | `NPM_SECURITY_DIR` | `/data/nginx/security` | Where the generated ban files are written. |
+| `NPM_UPDATE_REPO` | `arvage/nginx-proxy-manager` | GitHub repo whose releases the footer's "Update available" notice checks. No releases means no notice. |
 
 The collector listens on `udp://127.0.0.1:5140` inside the container. This port is not exposed.
 

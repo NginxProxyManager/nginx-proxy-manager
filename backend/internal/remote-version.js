@@ -3,7 +3,13 @@ import { ProxyAgent } from "proxy-agent";
 import { debug, remoteVersion as logger } from "../logger.js";
 import pjson from "../package.json" with { type: "json" };
 
-const VERSION_URL = "https://api.github.com/repos/NginxProxyManager/nginx-proxy-manager/releases/latest";
+// NPM Plus: check this fork's GitHub releases, not upstream's. Override with NPM_UPDATE_REPO
+// (owner/repo) if you publish your own builds.
+const DEFAULT_UPDATE_REPO = "arvage/nginx-proxy-manager";
+const UPDATE_REPO = /^[\w.-]+\/[\w.-]+$/.test(process.env.NPM_UPDATE_REPO || "")
+	? process.env.NPM_UPDATE_REPO
+	: DEFAULT_UPDATE_REPO;
+const VERSION_URL = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 
 const internalRemoteVersion = {
 	cache_timeout: 1000 * 60 * 15, // 15 minutes
@@ -31,6 +37,10 @@ const internalRemoteVersion = {
 		const latestVersion = internalRemoteVersion.last_result.tag_name;
 		const version = pjson.version.split("-").shift().split(".");
 		const currentVersion = `v${version[0]}.${version[1]}.${version[2]}`;
+		// A repo with no releases (or a non-version tag) means "nothing newer to offer"
+		if (typeof latestVersion !== "string" || !/^v?\d+(\.\d+)*$/.test(latestVersion)) {
+			return { current: currentVersion, latest: null, update_available: false };
+		}
 		return {
 			current: currentVersion,
 			latest: latestVersion,

@@ -26,6 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Stamp version from .version
+        run: |
+          V="$(cat .version)"
+          for f in backend/package.json frontend/package.json; do
+            node -e 'const fs=require("fs");const [f,v]=process.argv.slice(1);const p=JSON.parse(fs.readFileSync(f));p.version=v;fs.writeFileSync(f,JSON.stringify(p,null,"\t")+"\n")' "$f" "$V"
+          done
+          echo "Version: $V"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -62,6 +70,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Stamp version from .version
+        run: |
+          V="$(cat .version)"
+          for f in backend/package.json frontend/package.json; do
+            node -e 'const fs=require("fs");const [f,v]=process.argv.slice(1);const p=JSON.parse(fs.readFileSync(f));p.version=v;fs.writeFileSync(f,JSON.stringify(p,null,"\t")+"\n")' "$f" "$V"
+          done
+          echo "Version: $V"
 
       - uses: actions/download-artifact@v4
         with:

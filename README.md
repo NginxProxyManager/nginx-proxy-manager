@@ -168,6 +168,7 @@ Everything is configured in the UI. A few optional environment variables:
 | --- | --- | --- |
 | `NPM_TRAFFIC_ENABLED` | `true` | Set to `false` to turn off live traffic collection (auto-ban depends on it) |
 | `NPM_MONITOR_RETENTION_DAYS` | `30` | How long uptime check history is kept |
+| `NPM_UPDATE_REPO` | `arvage/nginx-proxy-manager` | GitHub repo whose releases the "Update available" notice checks |
 
 See [NPM-PLUS.md](NPM-PLUS.md) for how it works, the API endpoints and the files it adds to the image.
 

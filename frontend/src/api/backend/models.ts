@@ -107,6 +107,7 @@ export type AccessListClient = {
 	accessListId?: number;
 	address: string;
 	directive: "allow" | "deny";
+	comment?: string;
 	meta?: Record<string, any>;
 };
 

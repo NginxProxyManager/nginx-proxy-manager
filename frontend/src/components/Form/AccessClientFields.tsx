@@ -13,7 +13,7 @@ export function AccessClientFields({ initialValues, name = "clients" }: Props) {
 	const [values, setValues] = useState<AccessListClient[]>(initialValues || []);
 	const { setFieldValue } = useFormikContext();
 
-	const blankClient: AccessListClient = { directive: "allow", address: "" };
+	const blankClient: AccessListClient = { directive: "allow", address: "", comment: "" };
 
 	if (values?.length === 0) {
 		setValues([blankClient]);
@@ -81,6 +81,17 @@ export function AccessClientFields({ initialValues, name = "clients" }: Props) {
 								value={client.address}
 								onChange={(e) => handleChange(idx, "address", e.target.value)}
 								placeholder={intl.formatMessage({ id: "access-list.rule-source.placeholder" })}
+							/>
+							<input
+								name={`clients[${idx}].comment`}
+								type="text"
+								className="form-control"
+								autoComplete="off"
+								maxLength={255}
+								value={client.comment || ""}
+								onChange={(e) => handleChange(idx, "comment", e.target.value)}
+								placeholder={intl.formatMessage({ id: "access-list.rule-comment.placeholder" })}
+								aria-label={intl.formatMessage({ id: "access-list.rule-comment.placeholder" })}
 							/>
 						</div>
 					</div>
