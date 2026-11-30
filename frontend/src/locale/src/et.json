@@ -437,9 +437,6 @@
 	"expires.on": {
 		"defaultMessage": "Aegub: {date}"
 	},
-	"footer.based-on": {
-		"defaultMessage": "Põhineb projektil"
-	},
 	"footer.github-fork": {
 		"defaultMessage": "Tee GitHubis fork"
 	},

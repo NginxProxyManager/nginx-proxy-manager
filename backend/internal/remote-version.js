@@ -51,7 +51,7 @@ const internalRemoteVersion = {
 	fetchUrl: (url) => {
 		const agent = new ProxyAgent();
 		const headers = {
-			"User-Agent": `NginxProxyManager v${pjson.version}`,
+			"User-Agent": `NPM-Plus v${pjson.version}`,
 		};
 
 		return new Promise((resolve, reject) => {

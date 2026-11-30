@@ -1,3 +1,2 @@
-// Where this build comes from. Used for footer links and release notes.
+// Where this build comes from: footer links, release notes and the update notice.
 export const REPO_URL = "https://github.com/arvage/nginx-proxy-manager";
-export const UPSTREAM_URL = "https://github.com/NginxProxyManager/nginx-proxy-manager";

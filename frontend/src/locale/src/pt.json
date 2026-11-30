@@ -347,9 +347,6 @@
 	"expires.on": {
 		"defaultMessage": "Expira em: {date}"
 	},
-	"footer.based-on": {
-		"defaultMessage": "Baseado em"
-	},
 	"footer.github-fork": {
 		"defaultMessage": "Faz fork no GitHub"
 	},
