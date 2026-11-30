@@ -1,0 +1,48 @@
+{
+	"type": "object",
+	"description": "One uptime check result",
+	"required": [
+		"up",
+		"latency_ms",
+		"checked_on",
+		"status_code",
+		"error"
+	],
+	"properties": {
+		"id": {
+			"$ref": "../../common.json#/properties/id"
+		},
+		"monitor_id": {
+			"type": "integer",
+			"minimum": 1,
+			"example": 1
+		},
+		"up": {
+			"type": "boolean",
+			"example": true
+		},
+		"latency_ms": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"example": 42
+		},
+		"checked_on": {
+			"type": "string",
+			"format": "date-time",
+			"example": "2026-11-30T12:00:00.000Z"
+		},
+		"status_code": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"example": 200
+		},
+		"error": {
+			"type": "string",
+			"example": ""
+		}
+	}
+}

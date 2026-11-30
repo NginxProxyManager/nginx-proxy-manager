@@ -1,0 +1,79 @@
+{
+	"operationId": "createSecurityBan",
+	"summary": "Ban an IP address or network",
+	"description": "Banning an IP that is already banned updates that ban. Refuses your own IP and anything overlapping the whitelist.",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"description": "Ban payload",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"required": [
+						"ip"
+					],
+					"properties": {
+						"ip": {
+							"type": "string",
+							"description": "IP address or CIDR (at least /8 for IPv4, /32 for IPv6)",
+							"example": "203.0.113.7"
+						},
+						"reason": {
+							"type": "string",
+							"maxLength": 255,
+							"example": "Manual ban"
+						},
+						"duration_minutes": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "0 or omitted means permanent",
+							"example": 60
+						}
+					}
+				},
+				"example": {
+					"ip": "203.0.113.7",
+					"reason": "Scanning",
+					"duration_minutes": 60
+				}
+			}
+		}
+	},
+	"responses": {
+		"201": {
+			"description": "201 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"id": 1,
+								"created_on": "2026-11-30T12:00:00.000Z",
+								"modified_on": "2026-11-30T12:00:00.000Z",
+								"ip": "203.0.113.7",
+								"reason": "Manual ban",
+								"source": "manual",
+								"created_by": 1,
+								"expires_on": "2026-11-30T13:00:00.000Z",
+								"meta": {}
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/plus/security-ban-object.json"
+					}
+				}
+			}
+		}
+	}
+}

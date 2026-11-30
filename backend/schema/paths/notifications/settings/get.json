@@ -1,0 +1,68 @@
+{
+	"operationId": "getNotificationSettings",
+	"summary": "Get notification settings",
+	"tags": [
+		"notifications"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"required": [
+							"cert_expiry_days",
+							"events",
+							"types"
+						],
+						"properties": {
+							"cert_expiry_days": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 90,
+								"example": 14
+							},
+							"events": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"example": [
+									"monitor.down",
+									"monitor.up",
+									"security.ban",
+									"certificate.expiring"
+								]
+							},
+							"types": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"example": [
+									"email",
+									"telegram",
+									"discord",
+									"slack",
+									"teams",
+									"ntfy",
+									"gotify",
+									"pushover",
+									"webhook"
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

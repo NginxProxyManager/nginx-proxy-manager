@@ -1,0 +1,64 @@
+{
+	"operationId": "getTrafficOverview",
+	"summary": "Get monitor summary for the dashboard",
+	"tags": [
+		"traffic"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"monitors": {
+									"total": 5,
+									"up": 4,
+									"down": 0,
+									"pending": 0,
+									"paused": 1
+								}
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"required": [
+							"monitors"
+						],
+						"properties": {
+							"monitors": {
+								"type": "object",
+								"properties": {
+									"total": {
+										"type": "integer"
+									},
+									"up": {
+										"type": "integer"
+									},
+									"down": {
+										"type": "integer"
+									},
+									"pending": {
+										"type": "integer"
+									},
+									"paused": {
+										"type": "integer"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
