@@ -1,0 +1,275 @@
+// NPM Plus API: security, monitors, notifications, live traffic
+import * as api from "./base";
+
+// ---------------------------------------------------------------- security
+export interface SecurityBan {
+	id: number;
+	createdOn: string;
+	modifiedOn: string;
+	ip: string;
+	reason: string;
+	source: "manual" | "auto";
+	createdBy: number;
+	expiresOn: string | null;
+	meta: { offences?: number; host?: string; lastUri?: string; userAgent?: string };
+}
+
+export interface SecuritySettings {
+	autoBanEnabled: boolean;
+	errorStatuses: number[];
+	errorThreshold: number;
+	suspiciousEnabled: boolean;
+	suspiciousThreshold: number;
+	suspiciousPatterns: string[];
+	windowSeconds: number;
+	banMinutes: number;
+	escalate: boolean;
+	maxBanMinutes: number;
+	ignorePrivate: boolean;
+	whitelist: string[];
+	defaults?: { suspiciousPatterns: string[] };
+}
+
+export interface SecurityStats {
+	active: number;
+	auto: number;
+	manual: number;
+	trackedIps: number;
+}
+
+export const getSecurityBans = (query?: string): Promise<SecurityBan[]> =>
+	api.get({ url: "/security/bans", params: query ? { query } : {} });
+
+export const createSecurityBan = (data: {
+	ip: string;
+	reason?: string;
+	durationMinutes?: number;
+}): Promise<SecurityBan> => api.post({ url: "/security/bans", data });
+
+export const deleteSecurityBan = (id: number): Promise<boolean> => api.del({ url: `/security/bans/${id}` });
+
+export const getSecuritySettings = (): Promise<SecuritySettings> => api.get({ url: "/security/settings" });
+
+export const updateSecuritySettings = (data: Partial<SecuritySettings>): Promise<SecuritySettings> =>
+	api.put({ url: "/security/settings", data });
+
+export const getSecurityStats = (): Promise<SecurityStats> => api.get({ url: "/security/stats" });
+
+// ---------------------------------------------------------------- monitors
+export type MonitorType = "http" | "tcp" | "proxy_host";
+export type MonitorStatus = "pending" | "up" | "down" | "paused";
+
+export interface MonitorHeartbeat {
+	up: boolean;
+	latencyMs: number | null;
+	checkedOn: string;
+	statusCode: number | null;
+	error: string;
+}
+
+export interface Monitor {
+	id: number;
+	createdOn: string;
+	modifiedOn: string;
+	name: string;
+	type: MonitorType;
+	proxyHostId: number;
+	target: string;
+	intervalSeconds: number;
+	timeoutSeconds: number;
+	failureThreshold: number;
+	expectedStatus: string;
+	enabled: boolean;
+	status: MonitorStatus;
+	consecutiveFailures: number;
+	lastLatencyMs: number | null;
+	lastError: string;
+	lastCheckedOn: string | null;
+	lastChangeOn: string | null;
+	meta: { checkMode?: "upstream" | "public"; ignoreTls?: boolean; keyword?: string };
+	// decorations
+	uptime24h?: number | null;
+	uptime7d?: number | null;
+	uptime30d?: number | null;
+	avgLatency24h?: number | null;
+	heartbeats?: MonitorHeartbeat[];
+	proxyHostDomains?: string[] | null;
+}
+
+export type MonitorInput = Partial<
+	Pick<
+		Monitor,
+		| "name"
+		| "type"
+		| "proxyHostId"
+		| "target"
+		| "intervalSeconds"
+		| "timeoutSeconds"
+		| "failureThreshold"
+		| "expectedStatus"
+		| "enabled"
+		| "meta"
+	>
+>;
+
+export interface MonitorCheck {
+	id: number;
+	monitorId: number;
+	checkedOn: string;
+	up: boolean;
+	latencyMs: number | null;
+	statusCode: number | null;
+	error: string;
+}
+
+export const getMonitors = (): Promise<Monitor[]> => api.get({ url: "/monitors" });
+export const getMonitor = (id: number): Promise<Monitor> => api.get({ url: `/monitors/${id}` });
+export const createMonitor = (data: MonitorInput): Promise<Monitor> => api.post({ url: "/monitors", data });
+export const updateMonitor = (id: number, data: MonitorInput): Promise<Monitor> =>
+	api.put({ url: `/monitors/${id}`, data });
+export const deleteMonitor = (id: number): Promise<boolean> => api.del({ url: `/monitors/${id}` });
+export interface MonitorHistory {
+	hours: number;
+	total: number;
+	up: number;
+	points: { t: number; checks: number; up: number; avgLatencyMs: number | null }[];
+	failures: MonitorCheck[];
+}
+
+export const getMonitorChecks = (id: number, hours = 24): Promise<MonitorHistory> =>
+	api.get({ url: `/monitors/${id}/checks`, params: { hours } });
+export const checkMonitorNow = (id: number): Promise<{ result: any; monitor: Monitor }> =>
+	api.post({ url: `/monitors/${id}/check` });
+export const syncMonitorProxyHosts = (): Promise<{ created: number }> =>
+	api.post({ url: "/monitors/sync-proxy-hosts" });
+
+// ---------------------------------------------------------------- notifications
+export type NotificationType =
+	| "email"
+	| "telegram"
+	| "discord"
+	| "slack"
+	| "teams"
+	| "ntfy"
+	| "gotify"
+	| "pushover"
+	| "webhook";
+
+export type NotificationEvent = "monitor.down" | "monitor.up" | "security.ban" | "certificate.expiring";
+
+export interface NotificationChannel {
+	id: number;
+	createdOn: string;
+	modifiedOn: string;
+	name: string;
+	type: NotificationType;
+	enabled: boolean;
+	events: NotificationEvent[];
+	config: Record<string, any>;
+}
+
+export type NotificationChannelInput = Partial<
+	Pick<NotificationChannel, "name" | "type" | "enabled" | "events" | "config">
+>;
+
+export interface NotificationSettings {
+	certExpiryDays: number;
+	events: NotificationEvent[];
+	types: NotificationType[];
+}
+
+// Config keys are camelCase here (botToken, webhookUrl, ...). base.ts converts
+// them to/from the backend's snake_case automatically.
+export const getNotificationChannels = (): Promise<NotificationChannel[]> =>
+	api.get({ url: "/notifications/channels" });
+export const createNotificationChannel = (data: NotificationChannelInput): Promise<NotificationChannel> =>
+	api.post({ url: "/notifications/channels", data });
+export const updateNotificationChannel = (id: number, data: NotificationChannelInput): Promise<NotificationChannel> =>
+	api.put({ url: `/notifications/channels/${id}`, data });
+export const deleteNotificationChannel = (id: number): Promise<boolean> =>
+	api.del({ url: `/notifications/channels/${id}` });
+export const testNotificationChannel = (
+	id: number | null,
+	data?: NotificationChannelInput,
+): Promise<{ success: boolean }> =>
+	api.post({ url: id ? `/notifications/channels/${id}/test` : "/notifications/channels/test", data });
+export const getNotificationSettings = (): Promise<NotificationSettings> => api.get({ url: "/notifications/settings" });
+export const updateNotificationSettings = (data: { certExpiryDays: number }): Promise<NotificationSettings> =>
+	api.put({ url: "/notifications/settings", data });
+
+// ---------------------------------------------------------------- traffic
+export interface TrafficPoint {
+	t: number;
+	requests: number;
+	bytes: number;
+	s2: number;
+	s3: number;
+	s4: number;
+	s5: number;
+	avgMs: number | null;
+}
+
+export interface TrafficTopRow {
+	key: string;
+	requests: number;
+	bytes: number;
+	errors: number;
+	banned?: boolean;
+}
+
+export interface TrafficRequest {
+	ts: number;
+	ref: string;
+	host: string;
+	ip: string;
+	method: string;
+	uri: string;
+	status: number;
+	bytes: number;
+	rtMs: number | null;
+	ua: string;
+	referer: string;
+	scheme: string;
+	banned: boolean;
+}
+
+export interface TrafficLive {
+	window: number;
+	step: number;
+	generatedAt: string;
+	collector: {
+		enabled: boolean;
+		listening: boolean;
+		port: number;
+		received: number;
+		dropped: number;
+		uptimeSeconds: number;
+		bufferedEvents: number;
+	};
+	totals: {
+		requests: number;
+		bytes: number;
+		rps: number;
+		status2xx: number;
+		status3xx: number;
+		status4xx: number;
+		status5xx: number;
+		errorRate: number;
+		avgResponseMs: number | null;
+		uniqueIps: number;
+	};
+	series: TrafficPoint[];
+	statusCodes: { code: number; count: number }[];
+	topHosts: TrafficTopRow[];
+	topIps: TrafficTopRow[];
+	topPaths: TrafficTopRow[];
+	topUserAgents: TrafficTopRow[];
+	recent: TrafficRequest[];
+}
+
+export const getTrafficLive = (window: number, host?: string): Promise<TrafficLive> =>
+	api.get({ url: "/traffic/live", params: { window, ...(host ? { host } : {}) } });
+
+export const getPlusOverview = (): Promise<{
+	monitors: { total: number; up: number; down: number; pending: number; paused: number };
+}> => api.get({ url: "/traffic/overview" });

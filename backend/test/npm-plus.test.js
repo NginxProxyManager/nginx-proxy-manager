@@ -1,0 +1,157 @@
+/**
+ * NPM Plus unit tests: IP/CIDR handling (values written into nginx config),
+ * traffic datagram parsing, monitor target parsing and the template snippet.
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import { describe, it } from "node:test";
+import { request } from "../lib/plus/http.js";
+import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
+import { parseExpected, parseHostPort } from "../lib/plus/monitor-utils.js";
+import { parseDatagram } from "../lib/plus/traffic-parse.js";
+import utils from "../lib/utils.js";
+
+describe("normalizeIpOrCidr", () => {
+	it("accepts addresses and networks", () => {
+		assert.equal(normalizeIpOrCidr("1.2.3.4"), "1.2.3.4");
+		assert.equal(normalizeIpOrCidr(" 10.0.0.0/8 "), "10.0.0.0/8");
+		assert.equal(normalizeIpOrCidr("2001:DB8::1"), "2001:db8::1");
+		assert.equal(normalizeIpOrCidr("2001:db8::/32"), "2001:db8::/32");
+		assert.equal(normalizeIpOrCidr("::ffff:1.2.3.4"), "1.2.3.4");
+	});
+
+	it("rejects anything that could inject nginx syntax", () => {
+		for (const bad of [
+			"",
+			"1.2.3.4; allow all",
+			"1.2.3.4 1",
+			"1.2.3.4/33",
+			"1.2.3.4/8/1",
+			"1.2.3.4/x",
+			"example.com",
+			"1.2.3.4\n5.6.7.8",
+			"all",
+			"2001:db8::/129",
+			null,
+			42,
+		]) {
+			assert.equal(normalizeIpOrCidr(bad), null, String(bad));
+		}
+	});
+});
+
+describe("ipInCidr", () => {
+	it("matches IPv4 and IPv6", () => {
+		assert.ok(ipInCidr("192.168.1.20", "192.168.1.0/24"));
+		assert.ok(!ipInCidr("192.168.2.20", "192.168.1.0/24"));
+		assert.ok(ipInCidr("1.2.3.4", "1.2.3.4"));
+		assert.ok(ipInCidr("2001:db8::5", "2001:db8::/32"));
+		assert.ok(!ipInCidr("2001:db9::5", "2001:db8::/32"));
+		assert.ok(!ipInCidr("1.2.3.4", "2001:db8::/32"));
+		assert.ok(ipInCidr("::ffff:10.1.1.1", "10.0.0.0/8"));
+		assert.ok(ipInCidr("8.8.8.8", "0.0.0.0/0"));
+	});
+
+	it("knows private ranges and lists", () => {
+		assert.ok(isPrivateIp("10.4.4.4"));
+		assert.ok(isPrivateIp("::1"));
+		assert.ok(!isPrivateIp("8.8.8.8"));
+		assert.ok(ipMatchesAny("203.0.113.7", ["198.51.100.0/24", "203.0.113.0/24"]));
+		assert.ok(!ipMatchesAny("203.0.113.7", []));
+	});
+});
+
+describe("cidrOverlap", () => {
+	it("detects any shared address in either direction", () => {
+		assert.ok(cidrOverlap("203.0.113.0/24", "203.0.113.42"));
+		assert.ok(cidrOverlap("203.0.113.42", "203.0.113.0/24"));
+		assert.ok(cidrOverlap("10.0.0.0/8", "10.20.0.0/16"));
+		assert.ok(cidrOverlap("2001:db8::/32", "2001:db8:1::/48"));
+		assert.ok(!cidrOverlap("203.0.113.0/25", "203.0.113.200"));
+		assert.ok(!cidrOverlap("10.0.0.0/8", "11.0.0.0/8"));
+		assert.ok(!cidrOverlap("10.0.0.0/8", "2001:db8::/32"));
+	});
+});
+
+describe("http request limits", () => {
+	const listen = (handler) =>
+		new Promise((resolve) => {
+			const srv = http.createServer(handler);
+			srv.listen(0, "127.0.0.1", () => resolve(srv));
+		});
+
+	it("gives up on a response that keeps streaming past the total timeout", async () => {
+		const srv = await listen((_, res) => {
+			res.writeHead(200);
+			const tick = setInterval(() => res.write("x"), 50);
+			res.on("close", () => clearInterval(tick));
+		});
+		const started = Date.now();
+		await assert.rejects(request(`http://127.0.0.1:${srv.address().port}/`, { timeout: 400 }), /Timed out/);
+		assert.ok(Date.now() - started < 2000);
+		srv.close();
+	});
+
+	it("stops reading a huge body and still returns the status", async () => {
+		const chunk = Buffer.alloc(16 * 1024, 97);
+		const srv = await listen((_, res) => {
+			res.writeHead(200);
+			const tick = setInterval(() => res.write(chunk), 1);
+			res.on("close", () => clearInterval(tick));
+		});
+		const res = await request(`http://127.0.0.1:${srv.address().port}/`, { timeout: 5000 });
+		assert.equal(res.status, 200);
+		assert.ok(res.body.length <= 64 * 1024);
+		srv.close();
+	});
+});
+
+describe("traffic datagram parsing", () => {
+	it("parses nginx syslog lines", () => {
+		const e = parseDatagram(
+			'<190>Nov 29 13:00:00 npm_traffic: {"t":"1700000000.123","h":"proxy-3","host":"a.example.com","ip":"1.2.3.4","m":"GET","u":"/x?y=1","s":"502","b":"10","rt":"0.250","ua":"curl","r":"","sc":"https"}',
+		);
+		assert.equal(e.ts, 1700000000123);
+		assert.equal(e.status, 502);
+		assert.equal(e.rt_ms, 250);
+		assert.equal(e.ref, "proxy-3");
+	});
+	it("drops garbage", () => {
+		assert.equal(parseDatagram("<190>hello"), null);
+		assert.equal(parseDatagram("<190>x: {broken"), null);
+	});
+});
+
+describe("monitor helpers", () => {
+	it("parses expected status specs", () => {
+		const f = parseExpected("200-299,301");
+		assert.ok(f(204) && f(301) && !f(302) && !f(500));
+		assert.equal(parseExpected("abc"), null);
+		assert.equal(parseExpected("300-200"), null);
+	});
+	it("parses host:port", () => {
+		assert.deepEqual(parseHostPort("db.local:5432"), { host: "db.local", port: 5432 });
+		assert.deepEqual(parseHostPort("[2001:db8::1]:443"), { host: "2001:db8::1", port: 443 });
+		assert.equal(parseHostPort("db.local"), null);
+		assert.equal(parseHostPort("bad host;:80"), null);
+		assert.equal(parseHostPort("x:70000"), null);
+	});
+});
+
+describe("_npm_plus.conf template", () => {
+	it("renders the ban check and traffic feed with the host id", async () => {
+		const tpl = fs.readFileSync(new URL("../templates/_npm_plus.conf", import.meta.url), "utf8");
+		const out = await utils.getRenderEngine().parseAndRender(tpl, { id: 12, npm_host_kind: "proxy" });
+		assert.match(out, /if \(\$npm_banned\) \{\s*return 403;\s*\}/);
+		assert.match(out, /set \$npm_host_ref "proxy-12";/);
+		assert.match(out, /access_log syslog:server=127\.0\.0\.1:5140,[^ ]+ npm_traffic;/);
+	});
+
+	it("is included by every HTTP host template", () => {
+		for (const t of ["proxy_host", "redirection_host", "dead_host"]) {
+			const src = fs.readFileSync(new URL(`../templates/${t}.conf`, import.meta.url), "utf8");
+			assert.match(src, /\{% include "_npm_plus\.conf" %\}/, t);
+		}
+	});
+});

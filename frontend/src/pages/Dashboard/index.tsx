@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { HasPermission } from "src/components";
 import { useHostReport } from "src/hooks";
 import { T } from "src/locale";
-import { DEAD_HOSTS, PROXY_HOSTS, REDIRECTION_HOSTS, STREAMS, VIEW } from "src/modules/Permissions";
+import { ADMIN, DEAD_HOSTS, PROXY_HOSTS, REDIRECTION_HOSTS, STREAMS, VIEW } from "src/modules/Permissions";
+import PlusCards from "./PlusCards";
 
 const Dashboard = () => {
 	const { data: hostReport } = useHostReport();
@@ -124,6 +125,9 @@ const Dashboard = () => {
 						</HasPermission>
 					</div>
 				</div>
+				<HasPermission section={ADMIN} permission={VIEW} hideError>
+					<PlusCards />
+				</HasPermission>
 			</div>
 		</div>
 	);

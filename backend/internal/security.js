@@ -1,0 +1,473 @@
+import fs from "node:fs";
+import path from "node:path";
+import errs from "../lib/error.js";
+import { bus, notify } from "../lib/plus/events.js";
+import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
+import { security as logger } from "../logger.js";
+import { SecurityBan } from "../models/plus.js";
+import internalAuditLog from "./audit-log.js";
+import internalNginx from "./nginx.js";
+import internalPlusSetting from "./plus-setting.js";
+
+const SECURITY_DIR = process.env.NPM_SECURITY_DIR || "/data/nginx/security";
+const GEO_FILE = path.join(SECURITY_DIR, "banned.geo");
+const STREAM_FILE = path.join(SECURITY_DIR, "stream.conf");
+const SETTINGS_ID = "security";
+const OFFENCES_ID = "security-offences";
+const OFFENCE_MEMORY_DAYS = 30;
+const MAX_OFFENCE_ENTRIES = 5000;
+const MAX_TRACKED_IPS = 50000;
+const RELOAD_DEBOUNCE_MS = 2000;
+
+const DEFAULT_SUSPICIOUS = [
+	"/.env",
+	"/.git/",
+	"/.aws/",
+	"/wp-login.php",
+	"/xmlrpc.php",
+	"/phpmyadmin",
+	"/pma/",
+	"/cgi-bin/",
+	"/etc/passwd",
+	"../",
+	"/vendor/phpunit",
+	"/boaform",
+	"/hnap1",
+	"/actuator/",
+	"/.ds_store",
+	"/server-status",
+	"/config.json",
+	"/wp-config",
+];
+
+const DEFAULT_SETTINGS = {
+	auto_ban_enabled: true,
+	// Error responses (e.g. scanning, brute force)
+	error_statuses: [400, 401, 403, 404, 405, 444],
+	error_threshold: 40,
+	// Requests for well-known exploit/scanner paths
+	suspicious_enabled: true,
+	suspicious_threshold: 5,
+	suspicious_patterns: DEFAULT_SUSPICIOUS,
+	window_seconds: 60,
+	ban_minutes: 60,
+	// Repeat offenders get banned for longer each time (doubles, capped)
+	escalate: true,
+	max_ban_minutes: 7 * 24 * 60,
+	ignore_private: true,
+	whitelist: ["127.0.0.1", "::1"],
+};
+
+const state = {
+	settings: { ...DEFAULT_SETTINGS },
+	active: [], // [{ip, expires_on(ms|null)}]
+	counters: new Map(), // ip -> {errors: number[], suspicious: number[]}
+	offences: {}, // ip -> {count, last(ms)}; outlives the ban rows so escalation keeps working
+	reloadTimer: null,
+	sweeper: null,
+};
+
+const toMs = (v) => (v ? new Date(v).getTime() : null);
+const readBanFiles = () => {
+	try {
+		return fs.readFileSync(GEO_FILE, "utf8") + fs.readFileSync(STREAM_FILE, "utf8");
+	} catch {
+		return null;
+	}
+};
+const prefixLen = (cidr) => {
+	const [addr, bits] = cidr.split("/");
+	return typeof bits === "undefined" ? (addr.includes(":") ? 128 : 32) : Number.parseInt(bits, 10);
+};
+
+const sanitizeSettings = (input) => {
+	const s = { ...DEFAULT_SETTINGS, ...input };
+	const int = (v, min, max, def) => {
+		const n = Number.parseInt(v, 10);
+		return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+	};
+	return {
+		auto_ban_enabled: !!s.auto_ban_enabled,
+		error_statuses: [...new Set((s.error_statuses || []).map((c) => int(c, 100, 599, 0)).filter(Boolean))],
+		error_threshold: int(s.error_threshold, 1, 100000, DEFAULT_SETTINGS.error_threshold),
+		suspicious_enabled: !!s.suspicious_enabled,
+		suspicious_threshold: int(s.suspicious_threshold, 1, 100000, DEFAULT_SETTINGS.suspicious_threshold),
+		suspicious_patterns: [
+			...new Set(
+				(s.suspicious_patterns || [])
+					.map((p) => String(p).trim().toLowerCase())
+					.filter((p) => p.length > 0 && p.length <= 200),
+			),
+		].slice(0, 500),
+		window_seconds: int(s.window_seconds, 10, 86400, DEFAULT_SETTINGS.window_seconds),
+		ban_minutes: int(s.ban_minutes, 1, 525600, DEFAULT_SETTINGS.ban_minutes),
+		escalate: !!s.escalate,
+		max_ban_minutes: int(s.max_ban_minutes, 1, 5256000, DEFAULT_SETTINGS.max_ban_minutes),
+		ignore_private: !!s.ignore_private,
+		whitelist: [...new Set((s.whitelist || []).map(normalizeIpOrCidr).filter(Boolean))].slice(0, 1000),
+	};
+};
+
+const internalSecurity = {
+	SECURITY_DIR,
+
+	init: async () => {
+		fs.mkdirSync(SECURITY_DIR, { recursive: true });
+		state.settings = sanitizeSettings(await internalPlusSetting.get(SETTINGS_ID, DEFAULT_SETTINGS));
+		state.offences = (await internalPlusSetting.get(OFFENCES_ID, { ips: {} })).ips || {};
+		// nginx may already be running with the ban files from before the restart. If the
+		// startup cleanup changes them (e.g. bans expired while stopped), reload so it notices.
+		const before = readBanFiles();
+		await internalSecurity.sweepExpired(false);
+		await internalSecurity.writeConfig(false);
+		if (readBanFiles() !== before) internalSecurity.scheduleReload();
+		bus.on("traffic", internalSecurity.inspect);
+		state.sweeper = setInterval(() => {
+			internalSecurity.sweepExpired(true);
+			internalSecurity.sweepCounters();
+		}, 30 * 1000);
+		state.sweeper.unref();
+		logger.info(
+			`Security initialized: ${state.active.length} active ban(s), auto-ban ${state.settings.auto_ban_enabled ? "on" : "off"}`,
+		);
+	},
+
+	/**
+	 * Is this single client IP currently blocked?
+	 * @param {String} ip
+	 */
+	isBanned: (ip) => {
+		const now = Date.now();
+		if (internalSecurity.isWhitelisted(ip)) return false;
+		return state.active.some((b) => (b.expires_on === null || b.expires_on > now) && ipInCidr(ip, b.ip));
+	},
+
+	isWhitelisted: (ip) => ipMatchesAny(ip, state.settings.whitelist),
+
+	/**
+	 * Called for every request seen by the traffic collector.
+	 * @param {Object} entry
+	 */
+	inspect: (entry) => {
+		const s = state.settings;
+		if (!s.auto_ban_enabled || !entry.ip) return;
+
+		const isError = s.error_statuses.includes(entry.status);
+		const uri = entry.uri.toLowerCase();
+		const isSuspicious = s.suspicious_enabled && s.suspicious_patterns.some((p) => uri.includes(p));
+		if (!isError && !isSuspicious) return;
+
+		if (s.ignore_private && isPrivateIp(entry.ip)) return;
+		if (internalSecurity.isWhitelisted(entry.ip)) return;
+		if (internalSecurity.isBanned(entry.ip)) return;
+
+		const now = Date.now();
+		const cutoff = now - s.window_seconds * 1000;
+		let c = state.counters.get(entry.ip);
+		if (!c) {
+			c = { errors: [], suspicious: [] };
+			state.counters.set(entry.ip, c);
+		}
+		if (isError) c.errors.push(now);
+		if (isSuspicious) c.suspicious.push(now);
+		c.errors = c.errors.filter((t) => t >= cutoff);
+		c.suspicious = c.suspicious.filter((t) => t >= cutoff);
+
+		let reason = null;
+		if (isSuspicious && c.suspicious.length >= s.suspicious_threshold) {
+			reason = `${c.suspicious.length} exploit/scanner requests in ${s.window_seconds}s (last: ${entry.uri.slice(0, 80)})`;
+		} else if (c.errors.length >= s.error_threshold) {
+			reason = `${c.errors.length} error responses in ${s.window_seconds}s`;
+		}
+
+		if (reason) {
+			state.counters.delete(entry.ip);
+			internalSecurity.autoBan(entry, reason).catch((err) => {
+				logger.error(`Auto-ban of ${entry.ip} failed: ${err.message}`);
+			});
+		}
+	},
+
+	/**
+	 * Ages every counter and enforces a hard size limit. Runs on a timer so one-off
+	 * clients don't stay in memory forever.
+	 */
+	sweepCounters: () => {
+		const cutoff = Date.now() - state.settings.window_seconds * 1000;
+		for (const [ip, c] of state.counters) {
+			c.errors = c.errors.filter((t) => t >= cutoff);
+			c.suspicious = c.suspicious.filter((t) => t >= cutoff);
+			if (!c.errors.length && !c.suspicious.length) state.counters.delete(ip);
+		}
+		// Map iterates in insertion order, so this drops the oldest entries first
+		while (state.counters.size > MAX_TRACKED_IPS) {
+			state.counters.delete(state.counters.keys().next().value);
+		}
+	},
+
+	/**
+	 * Records one more offence for an IP and returns its total within the memory window.
+	 */
+	recordOffence: async (ip) => {
+		const now = Date.now();
+		const cutoff = now - OFFENCE_MEMORY_DAYS * 86400000;
+		const prev = state.offences[ip];
+		const count = prev && prev.last >= cutoff ? prev.count + 1 : 1;
+		state.offences[ip] = { count, last: now };
+		// Forget old offenders and keep the stored list bounded
+		const entries = Object.entries(state.offences)
+			.filter(([, v]) => v.last >= cutoff)
+			.sort((a, b) => b[1].last - a[1].last)
+			.slice(0, MAX_OFFENCE_ENTRIES);
+		state.offences = Object.fromEntries(entries);
+		await internalPlusSetting.set(OFFENCES_ID, { ips: state.offences });
+		return count;
+	},
+
+	autoBan: async (entry, reason) => {
+		const s = state.settings;
+		const ip = normalizeIpOrCidr(entry.ip);
+		if (!ip) return;
+
+		const existing = await SecurityBan.query().where("ip", ip).first();
+		const offences = await internalSecurity.recordOffence(ip);
+		let minutes = s.ban_minutes;
+		if (s.escalate && offences > 1) {
+			minutes = Math.min(s.max_ban_minutes, s.ban_minutes * 2 ** (offences - 1));
+		}
+		const expires = new Date(Date.now() + minutes * 60 * 1000);
+		const meta = {
+			offences,
+			host: entry.host,
+			last_uri: entry.uri.slice(0, 255),
+			user_agent: entry.ua.slice(0, 255),
+		};
+
+		if (existing) {
+			await SecurityBan.query()
+				.patch({ reason: reason.slice(0, 255), source: "auto", expires_on: expires, meta })
+				.where("id", existing.id);
+		} else {
+			await SecurityBan.query().insert({
+				ip,
+				reason: reason.slice(0, 255),
+				source: "auto",
+				created_by: 0,
+				expires_on: expires,
+				meta,
+			});
+		}
+		state.active = state.active.filter((b) => b.ip !== ip);
+		state.active.push({ ip, expires_on: expires.getTime() });
+		logger.warn(`Auto-banned ${ip} for ${minutes}m: ${reason}`);
+		await internalSecurity.writeConfig(true);
+
+		notify("security.ban", {
+			severity: "warning",
+			title: `IP banned: ${ip}`,
+			message: `${ip} was automatically banned for ${minutes} minutes.\nReason: ${reason}\nHost: ${entry.host || "-"}`,
+			data: { ip, minutes, reason, host: entry.host, offences },
+		});
+	},
+
+	/**
+	 * Regenerates the nginx include files from the database.
+	 * @param {Boolean} reload
+	 */
+	writeConfig: async (reload = true) => {
+		const rows = await SecurityBan.query().orderBy("id");
+		const now = Date.now();
+		const active = rows.filter((r) => !r.expires_on || toMs(r.expires_on) > now);
+		state.active = active.map((r) => ({ ip: r.ip, expires_on: toMs(r.expires_on) }));
+
+		// Re-validate every value on the way out; anything odd is skipped, never written.
+		const whitelist = state.settings.whitelist.map(normalizeIpOrCidr).filter(Boolean);
+		const ips = active
+			.map((r) => normalizeIpOrCidr(r.ip))
+			.filter(Boolean)
+			// A ban that sits entirely inside a whitelisted network can never apply
+			.filter((ip) => !whitelist.some((w) => cidrOverlap(ip, w) && prefixLen(w) <= prefixLen(ip)));
+		// Whitelisted addresses inside a banned network stay reachable: geo picks the most
+		// specific match, and stream access rules stop at the first match.
+		const exempt = whitelist.filter((w) => ips.some((ip) => cidrOverlap(ip, w)));
+		const header = `# Generated by NPM Plus - do not edit. ${ips.length} entr${ips.length === 1 ? "y" : "ies"}\n`;
+		const lines = (arr) => arr.join("\n") + (arr.length ? "\n" : "");
+		const geo = header + lines([...ips.map((ip) => `${ip} 1;`), ...exempt.map((w) => `${w} 0;`)]);
+		const stream = header + lines([...exempt.map((w) => `allow ${w};`), ...ips.map((ip) => `deny ${ip};`)]);
+
+		fs.mkdirSync(SECURITY_DIR, { recursive: true });
+		let changed = false;
+		for (const [file, content] of [
+			[GEO_FILE, geo],
+			[STREAM_FILE, stream],
+		]) {
+			let current = null;
+			try {
+				current = fs.readFileSync(file, "utf8");
+			} catch {
+				// missing file counts as changed
+			}
+			if (current === content) continue;
+			changed = true;
+			const tmp = `${file}.tmp`;
+			fs.writeFileSync(tmp, content, { encoding: "utf8" });
+			fs.renameSync(tmp, file);
+		}
+
+		if (reload && changed) internalSecurity.scheduleReload();
+		return changed;
+	},
+
+	/**
+	 * Batches ban-list changes into one nginx reload. A pending reload is never pushed
+	 * back, so a steady stream of bans still reloads at most RELOAD_DEBOUNCE_MS later.
+	 */
+	scheduleReload: () => {
+		if (state.reloadTimer) return;
+		state.reloadTimer = setTimeout(() => {
+			state.reloadTimer = null;
+			internalNginx.reload().catch((err) => {
+				logger.error(`nginx reload after ban list change failed: ${err.message}`);
+			});
+		}, RELOAD_DEBOUNCE_MS);
+	},
+
+	sweepExpired: async (reload = true) => {
+		try {
+			const now = new Date();
+			const expired = await SecurityBan.query().whereNotNull("expires_on").where("expires_on", "<=", now);
+			if (expired.length) {
+				await SecurityBan.query()
+					.whereIn(
+						"id",
+						expired.map((r) => r.id),
+					)
+					.delete();
+				logger.info(`Lifted ${expired.length} expired ban(s)`);
+				await internalSecurity.writeConfig(reload);
+			}
+		} catch (err) {
+			logger.error(`Ban sweep failed: ${err.message}`);
+		}
+	},
+
+	// ---- API ----
+
+	list: async (access, { query = null } = {}) => {
+		await access.can("security:manage");
+		const q = SecurityBan.query().orderBy("created_on", "DESC").orderBy("id", "DESC").limit(2000);
+		if (query) {
+			q.where((b) => {
+				b.where("ip", "like", `%${query}%`).orWhere("reason", "like", `%${query}%`);
+			});
+		}
+		return await q;
+	},
+
+	/**
+	 * @param {Access} access
+	 * @param {Object} data
+	 * @param {String} data.ip
+	 * @param {String} [data.reason]
+	 * @param {Number} [data.duration_minutes] 0/empty = permanent
+	 * @param {String} [requesterIp]
+	 */
+	create: async (access, data, requesterIp = null) => {
+		await access.can("security:manage");
+		const ip = normalizeIpOrCidr(data.ip);
+		if (!ip) {
+			throw new errs.ValidationError("Not a valid IP address or CIDR network");
+		}
+		const [addr, bits] = ip.split("/");
+		if (typeof bits !== "undefined" && Number.parseInt(bits, 10) < (addr.includes(":") ? 32 : 8)) {
+			throw new errs.ValidationError("Network is too broad to ban");
+		}
+		if (requesterIp && ipInCidr(requesterIp, ip)) {
+			throw new errs.ValidationError("Refusing to ban your own IP address");
+		}
+		const overlap = state.settings.whitelist.find((w) => cidrOverlap(ip, w));
+		if (overlap) {
+			throw new errs.ValidationError(
+				`This overlaps the security whitelist entry ${overlap}. Remove it from the whitelist first.`,
+			);
+		}
+
+		const minutes = Number.parseInt(data.duration_minutes || 0, 10) || 0;
+		const expires = minutes > 0 ? new Date(Date.now() + minutes * 60 * 1000) : null;
+		const reason = String(data.reason || "Manual ban").slice(0, 255);
+		const existing = await SecurityBan.query().where("ip", ip).first();
+		let row;
+		if (existing) {
+			await SecurityBan.query()
+				.patch({ reason, source: "manual", expires_on: expires, created_by: access.token.getUserId(0) })
+				.where("id", existing.id);
+			row = await SecurityBan.query().findById(existing.id);
+		} else {
+			row = await SecurityBan.query().insertAndFetch({
+				ip,
+				reason,
+				source: "manual",
+				created_by: access.token.getUserId(0),
+				expires_on: expires,
+				meta: {},
+			});
+		}
+		await internalSecurity.writeConfig(true);
+		await internalAuditLog.add(access, {
+			action: "created",
+			object_type: "security-ban",
+			object_id: row.id,
+			meta: { ip, reason, duration_minutes: minutes },
+		});
+		return row;
+	},
+
+	delete: async (access, id) => {
+		await access.can("security:manage");
+		const row = await SecurityBan.query().findById(id);
+		if (!row) throw new errs.ItemNotFoundError(id);
+		await SecurityBan.query().deleteById(id);
+		await internalSecurity.writeConfig(true);
+		await internalAuditLog.add(access, {
+			action: "deleted",
+			object_type: "security-ban",
+			object_id: row.id,
+			meta: { ip: row.ip },
+		});
+		return true;
+	},
+
+	getSettings: async (access) => {
+		await access.can("security:manage");
+		return { ...state.settings, defaults: { suspicious_patterns: DEFAULT_SUSPICIOUS } };
+	},
+
+	updateSettings: async (access, data) => {
+		await access.can("security:manage");
+		const clean = sanitizeSettings({ ...state.settings, ...data });
+		await internalPlusSetting.set(SETTINGS_ID, clean);
+		state.settings = clean;
+		// The whitelist is part of the generated ban files
+		await internalSecurity.writeConfig(true);
+		await internalAuditLog.add(access, {
+			action: "updated",
+			object_type: "security-settings",
+			object_id: 0,
+			meta: { auto_ban_enabled: clean.auto_ban_enabled },
+		});
+		return clean;
+	},
+
+	stats: async (access) => {
+		await access.can("security:manage");
+		const rows = await SecurityBan.query().select("source");
+		return {
+			active: state.active.length,
+			auto: rows.filter((r) => r.source === "auto").length,
+			manual: rows.filter((r) => r.source === "manual").length,
+			tracked_ips: state.counters.size,
+		};
+	},
+};
+
+export default internalSecurity;

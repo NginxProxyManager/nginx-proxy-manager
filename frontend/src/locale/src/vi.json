@@ -548,6 +548,9 @@
 	"logs.truncated-warning": {
 		"defaultMessage": "Chỉ hiển thị phần mới nhất của tệp này."
 	},
+	"monitor": {
+		"defaultMessage": "Giám sát"
+	},
 	"nginx-config.label": {
 		"defaultMessage": "Cấu hình Nginx tùy chỉnh"
 	},
@@ -565,6 +568,9 @@
 	},
 	"notfound.title": {
 		"defaultMessage": "Ối… Bạn vừa lạc vào một trang lỗi"
+	},
+	"notification-channel": {
+		"defaultMessage": "Kênh thông báo"
 	},
 	"notification.error": {
 		"defaultMessage": "Lỗi"
@@ -671,6 +677,654 @@
 	"permissions.visibility.user": {
 		"defaultMessage": "Chỉ các mục do mình tạo"
 	},
+	"plus.actions": {
+		"defaultMessage": "Thao tác"
+	},
+	"plus.close": {
+		"defaultMessage": "Đóng"
+	},
+	"plus.dash.bans": {
+		"defaultMessage": "{count, plural, other {# IP bị chặn}}"
+	},
+	"plus.dash.bans-sub": {
+		"defaultMessage": "{auto} bị chặn tự động"
+	},
+	"plus.dash.error-rate": {
+		"defaultMessage": "Tỷ lệ lỗi {pct}%"
+	},
+	"plus.dash.monitors-down": {
+		"defaultMessage": "{count, plural, other {# giám sát NGỪNG HOẠT ĐỘNG}}"
+	},
+	"plus.dash.monitors-none": {
+		"defaultMessage": "Chưa có giám sát hoạt động"
+	},
+	"plus.dash.monitors-sub": {
+		"defaultMessage": "{pending} đang chờ · {paused} tạm dừng"
+	},
+	"plus.dash.monitors-up": {
+		"defaultMessage": "{up}/{total} giám sát đang hoạt động"
+	},
+	"plus.dash.requests-15m": {
+		"defaultMessage": "{count} yêu cầu trong 15 phút qua"
+	},
+	"plus.dash.rps": {
+		"defaultMessage": "{rps} yêu cầu/giây"
+	},
+	"plus.dash.traffic-15m": {
+		"defaultMessage": "Yêu cầu mỗi giây, 15 phút qua"
+	},
+	"plus.duration.1h": {
+		"defaultMessage": "1 giờ"
+	},
+	"plus.duration.24h": {
+		"defaultMessage": "24 giờ"
+	},
+	"plus.duration.30d": {
+		"defaultMessage": "30 ngày"
+	},
+	"plus.duration.6h": {
+		"defaultMessage": "6 giờ"
+	},
+	"plus.duration.7d": {
+		"defaultMessage": "7 ngày"
+	},
+	"plus.duration.permanent": {
+		"defaultMessage": "Vĩnh viễn"
+	},
+	"plus.enabled": {
+		"defaultMessage": "Bật"
+	},
+	"plus.event.certificate.expiring": {
+		"defaultMessage": "Chứng chỉ sắp hết hạn"
+	},
+	"plus.event.monitor.down": {
+		"defaultMessage": "Dịch vụ ngừng hoạt động"
+	},
+	"plus.event.monitor.up": {
+		"defaultMessage": "Dịch vụ đã khôi phục"
+	},
+	"plus.event.security.ban": {
+		"defaultMessage": "IP bị chặn"
+	},
+	"plus.menu.monitoring": {
+		"defaultMessage": "Giám sát"
+	},
+	"plus.menu.monitors": {
+		"defaultMessage": "Giám sát hoạt động"
+	},
+	"plus.menu.notifications": {
+		"defaultMessage": "Thông báo"
+	},
+	"plus.menu.security": {
+		"defaultMessage": "Bảo mật"
+	},
+	"plus.menu.traffic": {
+		"defaultMessage": "Lưu lượng trực tiếp"
+	},
+	"plus.monitor.add": {
+		"defaultMessage": "Thêm giám sát"
+	},
+	"plus.monitor.avg": {
+		"defaultMessage": "tb"
+	},
+	"plus.monitor.check-mode": {
+		"defaultMessage": "Kiểm tra gì"
+	},
+	"plus.monitor.check-mode.public": {
+		"defaultMessage": "Địa chỉ công khai"
+	},
+	"plus.monitor.check-mode.upstream": {
+		"defaultMessage": "Máy chủ upstream"
+	},
+	"plus.monitor.check-now": {
+		"defaultMessage": "Kiểm tra ngay"
+	},
+	"plus.monitor.check-ok": {
+		"defaultMessage": "{name} đang hoạt động ({ms} ms)"
+	},
+	"plus.monitor.checks": {
+		"defaultMessage": "{count, plural, other {# lần kiểm tra}}"
+	},
+	"plus.monitor.delete-confirm": {
+		"defaultMessage": "Xóa giám sát \"{name}\" và lịch sử của nó?"
+	},
+	"plus.monitor.delete-title": {
+		"defaultMessage": "Xóa giám sát"
+	},
+	"plus.monitor.edit": {
+		"defaultMessage": "Sửa giám sát"
+	},
+	"plus.monitor.empty": {
+		"defaultMessage": "Chưa có giám sát nào. Hãy thêm một giám sát, hoặc giám sát mọi proxy host chỉ với một cú nhấp."
+	},
+	"plus.monitor.error": {
+		"defaultMessage": "Lỗi"
+	},
+	"plus.monitor.expected-status": {
+		"defaultMessage": "Mã trạng thái chấp nhận"
+	},
+	"plus.monitor.failed-checks": {
+		"defaultMessage": "Kiểm tra thất bại"
+	},
+	"plus.monitor.failure-threshold": {
+		"defaultMessage": "Số lần lỗi trước khi cảnh báo"
+	},
+	"plus.monitor.history": {
+		"defaultMessage": "Lịch sử"
+	},
+	"plus.monitor.host-port": {
+		"defaultMessage": "Host và cổng"
+	},
+	"plus.monitor.ignore-tls": {
+		"defaultMessage": "Bỏ qua lỗi chứng chỉ TLS"
+	},
+	"plus.monitor.interval": {
+		"defaultMessage": "Kiểm tra mỗi"
+	},
+	"plus.monitor.keyword": {
+		"defaultMessage": "Phản hồi phải chứa"
+	},
+	"plus.monitor.latency": {
+		"defaultMessage": "Phản hồi"
+	},
+	"plus.monitor.name": {
+		"defaultMessage": "Tên"
+	},
+	"plus.monitor.never": {
+		"defaultMessage": "Chưa kiểm tra"
+	},
+	"plus.monitor.no-checks": {
+		"defaultMessage": "Chưa có lần kiểm tra nào trong khoảng này."
+	},
+	"plus.monitor.no-failures": {
+		"defaultMessage": "Không có lần kiểm tra thất bại nào trong khoảng này."
+	},
+	"plus.monitor.pick-host": {
+		"defaultMessage": "Chọn proxy host"
+	},
+	"plus.monitor.recent": {
+		"defaultMessage": "Lần kiểm tra gần đây"
+	},
+	"plus.monitor.response-time": {
+		"defaultMessage": "Thời gian phản hồi"
+	},
+	"plus.monitor.status": {
+		"defaultMessage": "Trạng thái"
+	},
+	"plus.monitor.status.down": {
+		"defaultMessage": "Ngừng"
+	},
+	"plus.monitor.status.paused": {
+		"defaultMessage": "Tạm dừng"
+	},
+	"plus.monitor.status.pending": {
+		"defaultMessage": "Đang chờ"
+	},
+	"plus.monitor.status.up": {
+		"defaultMessage": "Hoạt động"
+	},
+	"plus.monitor.sync": {
+		"defaultMessage": "Giám sát tất cả proxy host"
+	},
+	"plus.monitor.synced": {
+		"defaultMessage": "{count, plural, =0 {Tất cả proxy host đều đã được giám sát} other {Đã thêm # giám sát}}"
+	},
+	"plus.monitor.timeout": {
+		"defaultMessage": "Thời gian chờ"
+	},
+	"plus.monitor.title": {
+		"defaultMessage": "Giám sát hoạt động"
+	},
+	"plus.monitor.type": {
+		"defaultMessage": "Loại"
+	},
+	"plus.monitor.type.http": {
+		"defaultMessage": "Địa chỉ HTTP(S)"
+	},
+	"plus.monitor.type.proxy_host": {
+		"defaultMessage": "Máy chủ proxy"
+	},
+	"plus.monitor.type.tcp": {
+		"defaultMessage": "Cổng TCP"
+	},
+	"plus.monitor.uptime": {
+		"defaultMessage": "Thời gian hoạt động"
+	},
+	"plus.monitor.uptime-24h": {
+		"defaultMessage": "24 giờ"
+	},
+	"plus.monitor.uptime-30d": {
+		"defaultMessage": "30 ngày"
+	},
+	"plus.monitor.url": {
+		"defaultMessage": "Địa chỉ URL"
+	},
+	"plus.notify.add": {
+		"defaultMessage": "Thêm kênh"
+	},
+	"plus.notify.cert-days": {
+		"defaultMessage": "Cảnh báo chứng chỉ hết hạn trong vòng"
+	},
+	"plus.notify.cert-days-help": {
+		"defaultMessage": "Chứng chỉ Let's Encrypt được gia hạn 30 ngày trước khi hết hạn, nên cảnh báo trong khoảng này thường có nghĩa là việc gia hạn đang thất bại."
+	},
+	"plus.notify.delete-confirm": {
+		"defaultMessage": "Xóa kênh thông báo \"{name}\"?"
+	},
+	"plus.notify.delete-title": {
+		"defaultMessage": "Xóa kênh"
+	},
+	"plus.notify.edit": {
+		"defaultMessage": "Sửa kênh"
+	},
+	"plus.notify.empty": {
+		"defaultMessage": "Chưa có kênh thông báo. Hãy thêm một kênh để nhận cảnh báo về sự cố, IP bị chặn và chứng chỉ sắp hết hạn."
+	},
+	"plus.notify.events": {
+		"defaultMessage": "Gửi các sự kiện này"
+	},
+	"plus.notify.field.apiToken": {
+		"defaultMessage": "Mã API"
+	},
+	"plus.notify.field.botToken": {
+		"defaultMessage": "Mã bot"
+	},
+	"plus.notify.field.chatId": {
+		"defaultMessage": "ID cuộc trò chuyện"
+	},
+	"plus.notify.field.from": {
+		"defaultMessage": "Người gửi"
+	},
+	"plus.notify.field.host": {
+		"defaultMessage": "Máy chủ SMTP"
+	},
+	"plus.notify.field.password": {
+		"defaultMessage": "Mật khẩu"
+	},
+	"plus.notify.field.port": {
+		"defaultMessage": "Cổng"
+	},
+	"plus.notify.field.secret": {
+		"defaultMessage": "Khóa ký"
+	},
+	"plus.notify.field.secure": {
+		"defaultMessage": "Dùng TLS trực tiếp (cổng 465). Tắt nếu dùng STARTTLS trên cổng 587."
+	},
+	"plus.notify.field.serverUrl": {
+		"defaultMessage": "Địa chỉ máy chủ"
+	},
+	"plus.notify.field.to": {
+		"defaultMessage": "Người nhận"
+	},
+	"plus.notify.field.token": {
+		"defaultMessage": "Mã truy cập"
+	},
+	"plus.notify.field.topic": {
+		"defaultMessage": "Chủ đề"
+	},
+	"plus.notify.field.url": {
+		"defaultMessage": "Địa chỉ URL"
+	},
+	"plus.notify.field.userKey": {
+		"defaultMessage": "Khóa người dùng"
+	},
+	"plus.notify.field.username": {
+		"defaultMessage": "Tên đăng nhập"
+	},
+	"plus.notify.field.webhookUrl": {
+		"defaultMessage": "Địa chỉ webhook"
+	},
+	"plus.notify.help.discord": {
+		"defaultMessage": "Cài đặt máy chủ → Tích hợp → Webhook → Webhook mới → Sao chép URL."
+	},
+	"plus.notify.help.email": {
+		"defaultMessage": "Phân tách nhiều người nhận bằng dấu phẩy."
+	},
+	"plus.notify.help.gotify": {
+		"defaultMessage": "Tạo một ứng dụng trong Gotify và dùng mã của nó."
+	},
+	"plus.notify.help.ntfy": {
+		"defaultMessage": "Để trống máy chủ để dùng ntfy.sh. Đăng ký cùng chủ đề trong ứng dụng ntfy."
+	},
+	"plus.notify.help.pushover": {
+		"defaultMessage": "Dùng khóa người dùng và mã API ứng dụng từ pushover.net."
+	},
+	"plus.notify.help.slack": {
+		"defaultMessage": "Tạo Incoming Webhook trong ứng dụng Slack và dán URL của nó."
+	},
+	"plus.notify.help.teams": {
+		"defaultMessage": "Trong Teams, thêm quy trình \"Post to a channel when a webhook request is received\" rồi dán URL của nó."
+	},
+	"plus.notify.help.telegram": {
+		"defaultMessage": "Tạo bot bằng @BotFather, thêm bot vào cuộc trò chuyện, rồi dùng ID cuộc trò chuyện (nhóm bắt đầu bằng -100)."
+	},
+	"plus.notify.help.webhook": {
+		"defaultMessage": "Gửi yêu cầu POST dạng JSON. Khi có khóa ký, nội dung được ký HMAC-SHA256 trong header X-NPM-Signature."
+	},
+	"plus.notify.name": {
+		"defaultMessage": "Tên"
+	},
+	"plus.notify.name-placeholder": {
+		"defaultMessage": "vd. Telegram vận hành"
+	},
+	"plus.notify.send-test": {
+		"defaultMessage": "Gửi thử"
+	},
+	"plus.notify.test": {
+		"defaultMessage": "Thử"
+	},
+	"plus.notify.test-sent": {
+		"defaultMessage": "Đã gửi thông báo thử"
+	},
+	"plus.notify.title": {
+		"defaultMessage": "Thông báo"
+	},
+	"plus.notify.type": {
+		"defaultMessage": "Loại"
+	},
+	"plus.notify.type.discord": {
+		"defaultMessage": "Discord"
+	},
+	"plus.notify.type.email": {
+		"defaultMessage": "Thư điện tử (SMTP)"
+	},
+	"plus.notify.type.gotify": {
+		"defaultMessage": "Gotify"
+	},
+	"plus.notify.type.ntfy": {
+		"defaultMessage": "ntfy"
+	},
+	"plus.notify.type.pushover": {
+		"defaultMessage": "Pushover"
+	},
+	"plus.notify.type.slack": {
+		"defaultMessage": "Slack"
+	},
+	"plus.notify.type.teams": {
+		"defaultMessage": "Microsoft Teams"
+	},
+	"plus.notify.type.telegram": {
+		"defaultMessage": "Telegram"
+	},
+	"plus.notify.type.webhook": {
+		"defaultMessage": "Webhook tùy chỉnh"
+	},
+	"plus.optional": {
+		"defaultMessage": "Tùy chọn"
+	},
+	"plus.pause": {
+		"defaultMessage": "Tạm dừng"
+	},
+	"plus.reset-defaults": {
+		"defaultMessage": "Khôi phục mặc định"
+	},
+	"plus.resume": {
+		"defaultMessage": "Tiếp tục"
+	},
+	"plus.saved": {
+		"defaultMessage": "Đã lưu"
+	},
+	"plus.security.auto-ban": {
+		"defaultMessage": "Tự động chặn"
+	},
+	"plus.security.auto-ban.enabled": {
+		"defaultMessage": "Bật tự động chặn"
+	},
+	"plus.security.auto-ban.enabled-help": {
+		"defaultMessage": "Theo dõi lưu lượng trực tiếp và chặn các máy khách dò tìm lỗ hổng hoặc gây ra nhiều lỗi."
+	},
+	"plus.security.ban": {
+		"defaultMessage": "Chặn"
+	},
+	"plus.security.ban-ip": {
+		"defaultMessage": "Chặn IP"
+	},
+	"plus.security.ban-length": {
+		"defaultMessage": "Thời gian chặn"
+	},
+	"plus.security.banned": {
+		"defaultMessage": "Đã chặn"
+	},
+	"plus.security.banned-ok": {
+		"defaultMessage": "Đã chặn {ip}"
+	},
+	"plus.security.bans": {
+		"defaultMessage": "IP bị chặn"
+	},
+	"plus.security.col.banned": {
+		"defaultMessage": "Bị chặn"
+	},
+	"plus.security.col.expires": {
+		"defaultMessage": "Hết hạn"
+	},
+	"plus.security.col.ip": {
+		"defaultMessage": "IP / Mạng"
+	},
+	"plus.security.col.reason": {
+		"defaultMessage": "Lý do"
+	},
+	"plus.security.col.source": {
+		"defaultMessage": "Nguồn"
+	},
+	"plus.security.duration": {
+		"defaultMessage": "Thời hạn"
+	},
+	"plus.security.error-help": {
+		"defaultMessage": "Một IP sẽ bị chặn khi nhận đủ số phản hồi này trong khoảng thời gian."
+	},
+	"plus.security.error-statuses": {
+		"defaultMessage": "Mã trạng thái được tính là lỗi"
+	},
+	"plus.security.error-threshold": {
+		"defaultMessage": "Số phản hồi lỗi trước khi chặn"
+	},
+	"plus.security.escalate": {
+		"defaultMessage": "Tăng nặng với IP tái phạm"
+	},
+	"plus.security.escalate-help": {
+		"defaultMessage": "Mỗi lần chặn lặp lại sẽ dài gấp đôi, tối đa đến giới hạn."
+	},
+	"plus.security.ignore-private": {
+		"defaultMessage": "Không bao giờ tự động chặn mạng nội bộ"
+	},
+	"plus.security.ignore-private-help": {
+		"defaultMessage": "Bỏ qua 10.x, 172.16-31.x, 192.168.x, 100.64.x, loopback và IPv6 ULA/link-local."
+	},
+	"plus.security.ip-or-cidr": {
+		"defaultMessage": "Địa chỉ IP hoặc mạng CIDR"
+	},
+	"plus.security.max-ban": {
+		"defaultMessage": "Thời gian chặn tối đa"
+	},
+	"plus.security.no-bans": {
+		"defaultMessage": "Hiện không có IP nào bị chặn."
+	},
+	"plus.security.offences": {
+		"defaultMessage": "Số lần IP này đã bị chặn"
+	},
+	"plus.security.patterns": {
+		"defaultMessage": "Đường dẫn khai thác / quét"
+	},
+	"plus.security.patterns-help": {
+		"defaultMessage": "Mỗi dòng một mẫu, so khớp không phân biệt hoa thường ở bất kỳ vị trí nào trong URI. Hãy xóa /wp-login.php nếu bạn chạy WordPress."
+	},
+	"plus.security.reason": {
+		"defaultMessage": "Lý do"
+	},
+	"plus.security.reason-placeholder": {
+		"defaultMessage": "vd. tấn công dò mật khẩu trang đăng nhập"
+	},
+	"plus.security.search": {
+		"defaultMessage": "Tìm IP hoặc lý do"
+	},
+	"plus.security.source.auto": {
+		"defaultMessage": "Tự động"
+	},
+	"plus.security.source.manual": {
+		"defaultMessage": "Thủ công"
+	},
+	"plus.security.stat.active": {
+		"defaultMessage": "Lệnh chặn hiệu lực"
+	},
+	"plus.security.stat.auto": {
+		"defaultMessage": "Chặn tự động"
+	},
+	"plus.security.stat.manual": {
+		"defaultMessage": "Chặn thủ công"
+	},
+	"plus.security.stat.tracked": {
+		"defaultMessage": "IP đang theo dõi"
+	},
+	"plus.security.suspicious-threshold": {
+		"defaultMessage": "Số yêu cầu đường dẫn khai thác trước khi chặn"
+	},
+	"plus.security.suspicious.enabled": {
+		"defaultMessage": "Chặn công cụ quét truy cập đường dẫn khai thác"
+	},
+	"plus.security.tab.bans": {
+		"defaultMessage": "IP bị chặn"
+	},
+	"plus.security.tab.settings": {
+		"defaultMessage": "Tự động chặn & danh sách cho phép"
+	},
+	"plus.security.title": {
+		"defaultMessage": "Bảo mật"
+	},
+	"plus.security.unban": {
+		"defaultMessage": "Bỏ chặn"
+	},
+	"plus.security.unban-confirm": {
+		"defaultMessage": "Cho phép {ip} kết nối lại?"
+	},
+	"plus.security.unban-title": {
+		"defaultMessage": "Bỏ chặn IP"
+	},
+	"plus.security.unbanned-ok": {
+		"defaultMessage": "Đã bỏ chặn {ip}"
+	},
+	"plus.security.whitelist": {
+		"defaultMessage": "Danh sách cho phép"
+	},
+	"plus.security.whitelist-help": {
+		"defaultMessage": "Mỗi dòng một IP hoặc CIDR. Các địa chỉ này không bao giờ bị chặn, dù tự động hay thủ công."
+	},
+	"plus.security.window": {
+		"defaultMessage": "Khoảng thời gian"
+	},
+	"plus.traffic.avg-response": {
+		"defaultMessage": "Phản hồi trung bình"
+	},
+	"plus.traffic.chart.latency": {
+		"defaultMessage": "Thời gian phản hồi trung bình"
+	},
+	"plus.traffic.chart.requests": {
+		"defaultMessage": "Yêu cầu mỗi giây theo trạng thái"
+	},
+	"plus.traffic.clear-filter": {
+		"defaultMessage": "Bỏ lọc theo host"
+	},
+	"plus.traffic.col.bytes": {
+		"defaultMessage": "Dung lượng"
+	},
+	"plus.traffic.col.client": {
+		"defaultMessage": "Máy khách"
+	},
+	"plus.traffic.col.errors": {
+		"defaultMessage": "Lỗi"
+	},
+	"plus.traffic.col.host": {
+		"defaultMessage": "Máy chủ"
+	},
+	"plus.traffic.col.key": {
+		"defaultMessage": "Tên"
+	},
+	"plus.traffic.col.request": {
+		"defaultMessage": "Yêu cầu"
+	},
+	"plus.traffic.col.requests": {
+		"defaultMessage": "Yêu cầu"
+	},
+	"plus.traffic.col.status": {
+		"defaultMessage": "Trạng thái"
+	},
+	"plus.traffic.col.time": {
+		"defaultMessage": "Thời gian"
+	},
+	"plus.traffic.col.time-ms": {
+		"defaultMessage": "ms"
+	},
+	"plus.traffic.collector-disabled": {
+		"defaultMessage": "Bộ thu lưu lượng đã bị tắt (NPM_TRAFFIC_ENABLED=false)."
+	},
+	"plus.traffic.collector-down": {
+		"defaultMessage": "Bộ thu lưu lượng không hoạt động. Hãy kiểm tra nhật ký backend để tìm lỗi trên cổng UDP 5140."
+	},
+	"plus.traffic.footer": {
+		"defaultMessage": "Đã nhận {received} yêu cầu từ khi backend khởi động · đang giữ {buffered} trong bộ nhớ"
+	},
+	"plus.traffic.kpi.bandwidth": {
+		"defaultMessage": "Băng thông"
+	},
+	"plus.traffic.kpi.errors": {
+		"defaultMessage": "Tỷ lệ lỗi"
+	},
+	"plus.traffic.kpi.latency": {
+		"defaultMessage": "Phản hồi trung bình"
+	},
+	"plus.traffic.kpi.requests": {
+		"defaultMessage": "Yêu cầu"
+	},
+	"plus.traffic.kpi.rps": {
+		"defaultMessage": "Yêu cầu / giây"
+	},
+	"plus.traffic.kpi.rps-sub": {
+		"defaultMessage": "phút vừa qua"
+	},
+	"plus.traffic.kpi.visitors": {
+		"defaultMessage": "IP duy nhất"
+	},
+	"plus.traffic.live": {
+		"defaultMessage": "Trực tiếp"
+	},
+	"plus.traffic.no-data": {
+		"defaultMessage": "Chưa có dữ liệu"
+	},
+	"plus.traffic.no-requests": {
+		"defaultMessage": "Không có yêu cầu nào trong khoảng thời gian này. Lưu lượng sẽ hiện ở đây khi các proxy host nhận yêu cầu."
+	},
+	"plus.traffic.pause": {
+		"defaultMessage": "Tạm dừng cập nhật"
+	},
+	"plus.traffic.recent": {
+		"defaultMessage": "Yêu cầu gần đây"
+	},
+	"plus.traffic.resume": {
+		"defaultMessage": "Tiếp tục cập nhật"
+	},
+	"plus.traffic.status-codes": {
+		"defaultMessage": "Mã trạng thái"
+	},
+	"plus.traffic.title": {
+		"defaultMessage": "Lưu lượng trực tiếp"
+	},
+	"plus.traffic.top-hosts": {
+		"defaultMessage": "Host nhiều truy cập nhất"
+	},
+	"plus.traffic.top-ips": {
+		"defaultMessage": "IP khách nhiều nhất"
+	},
+	"plus.traffic.top-paths": {
+		"defaultMessage": "Đường dẫn nhiều nhất"
+	},
+	"plus.unit.days": {
+		"defaultMessage": "ngày"
+	},
+	"plus.unit.minutes": {
+		"defaultMessage": "phút"
+	},
+	"plus.unit.seconds": {
+		"defaultMessage": "giây"
+	},
 	"proxy-host": {
 		"defaultMessage": "Máy chủ proxy"
 	},
@@ -727,6 +1381,12 @@
 	},
 	"save": {
 		"defaultMessage": "Lưu"
+	},
+	"security-ban": {
+		"defaultMessage": "Chặn IP"
+	},
+	"security-settings": {
+		"defaultMessage": "Cài đặt bảo mật"
 	},
 	"setting": {
 		"defaultMessage": "Cài đặt"

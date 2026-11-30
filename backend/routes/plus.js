@@ -1,0 +1,193 @@
+import express from "express";
+import internalMonitor from "../internal/monitor.js";
+import internalNotification from "../internal/notification.js";
+import internalSecurity from "../internal/security.js";
+import internalTraffic from "../internal/traffic.js";
+import errs from "../lib/error.js";
+import jwtdecode from "../lib/express/jwt-decode.js";
+import { debug, express as logger } from "../logger.js";
+
+/**
+ * NPM Plus API routes:
+ *   /api/security/...       ban list, auto-ban settings
+ *   /api/monitors/...       uptime monitors
+ *   /api/notifications/...  notification channels
+ *   /api/traffic/...        live traffic statistics
+ *
+ * All endpoints are admin-only (enforced in internal/* via access.can()).
+ */
+
+const newRouter = () =>
+	express.Router({
+		caseSensitive: true,
+		strict: true,
+		mergeParams: true,
+	});
+
+/** Wraps an async handler with logging + error forwarding */
+const h =
+	(fn, status = 200) =>
+	async (req, res, next) => {
+		try {
+			const out = await fn(req, res);
+			res.status(status).send(out);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.baseUrl}${req.path}: ${err}`);
+			next(err);
+		}
+	};
+
+const idParam = (req) => {
+	const id = Number.parseInt(req.params.id, 10);
+	if (!(id > 0) || String(id) !== req.params.id) throw new errs.ValidationError("Invalid id");
+	return id;
+};
+
+const body = (req) => {
+	if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+		throw new errs.ValidationError("Request body must be a JSON object");
+	}
+	return req.body;
+};
+
+const preflight = (_, res) => res.sendStatus(204);
+
+// ---------------------------------------------------------------- security
+const security = newRouter();
+security.use(jwtdecode());
+security.options(/.*/, preflight);
+security.get(
+	"/bans",
+	h((req, res) =>
+		internalSecurity.list(res.locals.access, {
+			query: typeof req.query.query === "string" ? req.query.query.slice(0, 100) : null,
+		}),
+	),
+);
+security.post(
+	"/bans",
+	h((req, res) => internalSecurity.create(res.locals.access, body(req), req.ip), 201),
+);
+security.delete(
+	"/bans/:id",
+	h((req, res) => internalSecurity.delete(res.locals.access, idParam(req))),
+);
+security.get(
+	"/settings",
+	h((_, res) => internalSecurity.getSettings(res.locals.access)),
+);
+security.put(
+	"/settings",
+	h((req, res) => internalSecurity.updateSettings(res.locals.access, body(req))),
+);
+security.get(
+	"/stats",
+	h((_, res) => internalSecurity.stats(res.locals.access)),
+);
+
+// ---------------------------------------------------------------- monitors
+const monitors = newRouter();
+monitors.use(jwtdecode());
+monitors.options(/.*/, preflight);
+monitors.get(
+	"/",
+	h((_, res) => internalMonitor.getAll(res.locals.access)),
+);
+monitors.post(
+	"/",
+	h((req, res) => internalMonitor.create(res.locals.access, body(req)), 201),
+);
+monitors.post(
+	"/sync-proxy-hosts",
+	h((_, res) => internalMonitor.syncProxyHosts(res.locals.access)),
+);
+monitors.get(
+	"/:id",
+	h((req, res) => internalMonitor.get(res.locals.access, idParam(req))),
+);
+monitors.put(
+	"/:id",
+	h((req, res) => internalMonitor.update(res.locals.access, idParam(req), body(req))),
+);
+monitors.delete(
+	"/:id",
+	h((req, res) => internalMonitor.delete(res.locals.access, idParam(req))),
+);
+monitors.get(
+	"/:id/checks",
+	h((req, res) => {
+		const hours = Math.min(720, Math.max(1, Number.parseInt(req.query.hours, 10) || 24));
+		return internalMonitor.getChecks(res.locals.access, idParam(req), hours);
+	}),
+);
+monitors.post(
+	"/:id/check",
+	h((req, res) => internalMonitor.checkNow(res.locals.access, idParam(req))),
+);
+
+// ---------------------------------------------------------------- notifications
+const notifications = newRouter();
+notifications.use(jwtdecode());
+notifications.options(/.*/, preflight);
+notifications.get(
+	"/channels",
+	h((_, res) => internalNotification.getAll(res.locals.access)),
+);
+notifications.post(
+	"/channels",
+	h((req, res) => internalNotification.create(res.locals.access, body(req)), 201),
+);
+notifications.post(
+	"/channels/test",
+	h((req, res) => internalNotification.test(res.locals.access, null, body(req))),
+);
+notifications.put(
+	"/channels/:id",
+	h((req, res) => internalNotification.update(res.locals.access, idParam(req), body(req))),
+);
+notifications.delete(
+	"/channels/:id",
+	h((req, res) => internalNotification.delete(res.locals.access, idParam(req))),
+);
+notifications.post(
+	"/channels/:id/test",
+	h((req, res) => {
+		const data = req.body && Object.keys(req.body).length ? body(req) : null;
+		return internalNotification.test(res.locals.access, idParam(req), data);
+	}),
+);
+notifications.get(
+	"/settings",
+	h((_, res) => internalNotification.getSettings(res.locals.access)),
+);
+notifications.put(
+	"/settings",
+	h((req, res) => internalNotification.updateSettings(res.locals.access, body(req))),
+);
+
+// ---------------------------------------------------------------- traffic
+const traffic = newRouter();
+traffic.use(jwtdecode());
+traffic.options(/.*/, preflight);
+traffic.get(
+	"/live",
+	h((req, res) => {
+		const allowed = [60, 300, 900, 1800, 3600];
+		const w = Number.parseInt(req.query.window, 10);
+		const host = typeof req.query.host === "string" && req.query.host ? req.query.host.slice(0, 255) : null;
+		return internalTraffic.getLive(
+			res.locals.access,
+			{ window: allowed.includes(w) ? w : 300, host },
+			internalSecurity.isBanned,
+		);
+	}),
+);
+traffic.get(
+	"/overview",
+	h(async (_, res) => {
+		await res.locals.access.can("traffic:view");
+		return { monitors: await internalMonitor.summary() };
+	}),
+);
+
+export { security, monitors, notifications, traffic };
