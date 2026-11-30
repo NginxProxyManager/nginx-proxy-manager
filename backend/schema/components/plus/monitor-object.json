@@ -1,0 +1,236 @@
+{
+	"type": "object",
+	"description": "Uptime monitor. List and single responses add uptime statistics and recent heartbeats.",
+	"required": [
+		"id",
+		"created_on",
+		"modified_on",
+		"name",
+		"type",
+		"proxy_host_id",
+		"target",
+		"interval_seconds",
+		"timeout_seconds",
+		"failure_threshold",
+		"expected_status",
+		"enabled",
+		"status",
+		"consecutive_failures",
+		"last_latency_ms",
+		"last_error",
+		"last_checked_on",
+		"last_change_on",
+		"meta"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"id": {
+			"$ref": "../../common.json#/properties/id"
+		},
+		"created_on": {
+			"$ref": "../../common.json#/properties/created_on"
+		},
+		"modified_on": {
+			"$ref": "../../common.json#/properties/modified_on"
+		},
+		"name": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 100,
+			"example": "Website"
+		},
+		"type": {
+			"type": "string",
+			"enum": [
+				"http",
+				"tcp",
+				"proxy_host"
+			],
+			"example": "http"
+		},
+		"proxy_host_id": {
+			"type": "integer",
+			"minimum": 0,
+			"description": "Required for proxy_host monitors",
+			"example": 0
+		},
+		"target": {
+			"type": "string",
+			"maxLength": 500,
+			"description": "http(s) URL for http monitors, host:port for tcp monitors, empty for proxy_host",
+			"example": "https://app.example.com/"
+		},
+		"interval_seconds": {
+			"type": "integer",
+			"minimum": 10,
+			"maximum": 86400,
+			"example": 60
+		},
+		"timeout_seconds": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 120,
+			"example": 10
+		},
+		"failure_threshold": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 100,
+			"example": 2
+		},
+		"expected_status": {
+			"type": "string",
+			"maxLength": 50,
+			"description": "Accepted status codes, e.g. 200-399 or 200,301",
+			"example": "200-399"
+		},
+		"enabled": {
+			"type": "boolean",
+			"example": true
+		},
+		"meta": {
+			"type": "object",
+			"properties": {
+				"check_mode": {
+					"type": "string",
+					"enum": [
+						"upstream",
+						"public"
+					],
+					"description": "proxy_host monitors: check the upstream or the public URL",
+					"example": "upstream"
+				},
+				"ignore_tls": {
+					"type": "boolean",
+					"example": true
+				},
+				"keyword": {
+					"type": "string",
+					"maxLength": 200,
+					"description": "Text the response must contain",
+					"example": ""
+				}
+			}
+		},
+		"status": {
+			"type": "string",
+			"enum": [
+				"pending",
+				"up",
+				"down",
+				"paused"
+			],
+			"example": "up"
+		},
+		"consecutive_failures": {
+			"type": "integer",
+			"minimum": 0,
+			"example": 0
+		},
+		"last_latency_ms": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"example": 42
+		},
+		"last_error": {
+			"type": "string",
+			"example": ""
+		},
+		"last_checked_on": {
+			"type": [
+				"string",
+				"null"
+			],
+			"format": "date-time",
+			"example": "2026-11-30T13:00:00.000Z"
+		},
+		"last_change_on": {
+			"type": [
+				"string",
+				"null"
+			],
+			"format": "date-time",
+			"example": "2026-11-30T13:00:00.000Z"
+		},
+		"uptime_24h": {
+			"type": [
+				"number",
+				"null"
+			],
+			"description": "Percent, null without checks",
+			"example": 99.93
+		},
+		"uptime_7d": {
+			"type": [
+				"number",
+				"null"
+			],
+			"example": 99.98
+		},
+		"uptime_30d": {
+			"type": [
+				"number",
+				"null"
+			],
+			"example": 99.99
+		},
+		"avg_latency_24h": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"example": 45
+		},
+		"heartbeats": {
+			"type": "array",
+			"description": "Most recent checks, oldest first (up to 40)",
+			"items": {
+				"type": "object",
+				"properties": {
+					"up": {
+						"type": "boolean",
+						"example": true
+					},
+					"latency_ms": {
+						"type": [
+							"integer",
+							"null"
+						],
+						"example": 42
+					},
+					"checked_on": {
+						"type": "string",
+						"format": "date-time",
+						"example": "2026-11-30T12:00:00.000Z"
+					},
+					"status_code": {
+						"type": [
+							"integer",
+							"null"
+						],
+						"example": 200
+					},
+					"error": {
+						"type": "string",
+						"example": ""
+					}
+				}
+			}
+		},
+		"proxy_host_domains": {
+			"type": [
+				"array",
+				"null"
+			],
+			"description": "Only in the list response",
+			"items": {
+				"type": "string"
+			},
+			"example": [
+				"app.example.com"
+			]
+		}
+	}
+}

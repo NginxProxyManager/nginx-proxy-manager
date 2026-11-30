@@ -1,0 +1,69 @@
+{
+	"operationId": "updateNotificationSettings",
+	"summary": "Update notification settings",
+	"tags": [
+		"notifications"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"description": "Settings payload",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"required": [
+						"cert_expiry_days"
+					],
+					"properties": {
+						"cert_expiry_days": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 90,
+							"example": 14
+						}
+					}
+				},
+				"example": {
+					"cert_expiry_days": 14
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"cert_expiry_days": 14
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"required": [
+							"cert_expiry_days"
+						],
+						"properties": {
+							"cert_expiry_days": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 90,
+								"example": 14
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

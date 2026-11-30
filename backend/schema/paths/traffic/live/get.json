@@ -1,0 +1,55 @@
+{
+	"operationId": "getTrafficLive",
+	"summary": "Get live traffic statistics",
+	"tags": [
+		"traffic"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "query",
+			"name": "window",
+			"description": "Seconds to cover; other values fall back to 300",
+			"schema": {
+				"type": "integer",
+				"enum": [
+					60,
+					300,
+					900,
+					1800,
+					3600
+				],
+				"default": 300
+			},
+			"example": 300
+		},
+		{
+			"in": "query",
+			"name": "host",
+			"description": "Only include this host",
+			"schema": {
+				"type": "string",
+				"maxLength": 255
+			},
+			"example": "app.example.com"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/traffic-live-object.json"
+					}
+				}
+			}
+		}
+	}
+}

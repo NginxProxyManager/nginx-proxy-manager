@@ -94,6 +94,10 @@ All endpoints need an admin token (`Authorization: Bearer …`).
 | POST | `/api/notifications/channels/:id/test`, `/api/notifications/channels/test` | send a test message |
 | GET/PUT | `/api/notifications/settings` | `{ cert_expiry_days }` |
 | GET | `/api/traffic/live?window=300&host=` | live statistics (window: 60, 300, 900, 1800, 3600) |
+| GET | `/api/traffic/overview` | monitor summary for the dashboard |
+
+The endpoints are described in the OpenAPI schema (`backend/schema`, tags `security`, `monitors`,
+`notifications` and `traffic`), served at `/api/schema`.
 
 ## Building and running
 
@@ -143,5 +147,4 @@ Each change there is only a few lines.
   regeneration), because generated host configs reference `$npm_banned` and the `npm_traffic` log format.
 - New UI strings are translated into English, Estonian, Vietnamese, Portuguese and Brazilian Portuguese. Other
   languages show English for now.
-- The new endpoints are not yet in the OpenAPI schema (`backend/schema`).
 - Ideas: GeoIP country blocking, per-host rate limits, a public status page, CrowdSec bouncer integration.

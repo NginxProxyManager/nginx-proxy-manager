@@ -1,0 +1,29 @@
+{
+	"operationId": "getMonitors",
+	"summary": "List monitors",
+	"tags": [
+		"monitors"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "array",
+						"items": {
+							"$ref": "../../components/plus/monitor-object.json"
+						}
+					}
+				}
+			}
+		}
+	}
+}

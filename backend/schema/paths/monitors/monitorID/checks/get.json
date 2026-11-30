@@ -1,0 +1,104 @@
+{
+	"operationId": "getMonitorChecks",
+	"summary": "Get monitor history",
+	"tags": [
+		"monitors"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "monitorID",
+			"description": "Monitor ID",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 1
+		},
+		{
+			"in": "query",
+			"name": "hours",
+			"description": "Period in hours (1 to 720)",
+			"schema": {
+				"type": "integer",
+				"minimum": 1,
+				"maximum": 720,
+				"default": 24
+			},
+			"example": 24
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"required": [
+							"hours",
+							"total",
+							"up",
+							"points",
+							"failures"
+						],
+						"properties": {
+							"hours": {
+								"type": "integer",
+								"example": 24
+							},
+							"total": {
+								"type": "integer",
+								"description": "Checks in the period"
+							},
+							"up": {
+								"type": "integer",
+								"description": "Successful checks in the period"
+							},
+							"points": {
+								"type": "array",
+								"description": "Up to 300 time buckets for charting",
+								"items": {
+									"type": "object",
+									"properties": {
+										"t": {
+											"type": "integer",
+											"description": "Bucket start, epoch milliseconds"
+										},
+										"checks": {
+											"type": "integer"
+										},
+										"up": {
+											"type": "integer"
+										},
+										"avg_latency_ms": {
+											"type": [
+												"integer",
+												"null"
+											]
+										}
+									}
+								}
+							},
+							"failures": {
+								"type": "array",
+								"description": "Most recent failed checks (up to 100)",
+								"items": {
+									"$ref": "../../../../components/plus/monitor-check-object.json"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
