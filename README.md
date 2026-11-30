@@ -23,15 +23,15 @@ It runs in the same single container and data volume, and it's a drop-in replace
 
 ### Highlights
 
-| | Feature | What you get |
-| --- | --- | --- |
-| 📈 | [**Live traffic dashboard**](#live-traffic) | Requests/sec by status code, response times, bandwidth, top hosts, IPs and paths, live request feed |
-| 🟢 | [**Uptime monitors**](#uptime-monitors-down-detector) | Down detection for proxy hosts, URLs and TCP ports, with uptime % and response-time history |
-| 🔔 | [**Notifications**](#notifications) | Alerts by email, Telegram, Teams, Slack, Discord, ntfy, Gotify, Pushover or webhook |
-| 🛡️ | [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans plus fail2ban-style blocking of scanners and brute force, enforced by nginx |
-| 📝 | [**Access list rule comments**](#access-list-rule-comments) | A note on every allow/deny line, so you know why each address is there |
-| 📊 | [**Dashboard overview**](#dashboard-overview) | Monitor health, traffic, error rate and active bans at a glance |
-| 🔄 | **Own releases** | NPM Plus has its own version numbers; the app's "Update available" notice follows [this repo's releases](https://github.com/arvage/nginx-proxy-manager/releases) |
+| Feature | What you get |
+| --- | --- |
+| [**Live traffic dashboard**](#live-traffic) | Requests/sec by status code, response times, bandwidth, top hosts, IPs and paths, live request feed |
+| [**Uptime monitors**](#uptime-monitors-down-detector) | Down detection for proxy hosts, URLs and TCP ports, with uptime % and response-time history |
+| [**Notifications**](#notifications) | Alerts by email, Telegram, Teams, Slack, Discord, ntfy, Gotify, Pushover or webhook |
+| [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans plus fail2ban-style blocking of scanners and brute force, enforced by nginx |
+| [**Access list rule comments**](#access-list-rule-comments) | A note on every allow/deny line, so you know why each address is there |
+| [**Dashboard overview**](#dashboard-overview) | Monitor health, traffic, error rate and active bans at a glance |
+| **Own releases** | NPM Plus has its own version numbers; the app's "Update available" notice follows [this repo's releases](https://github.com/arvage/nginx-proxy-manager/releases) |
 
 - [What's new in NPM Plus](#whats-new-in-npm-plus)
 - [Quick Setup](#quick-setup)
@@ -402,16 +402,20 @@ footer comes from the release, and the "Update available" notice compares it wit
 
 ### Making a release
 
+Day-to-day work lands in **`develop`**. **`main`** is production: it only moves forward when a release is cut,
+and every release is published from it.
+
 1. **Merge everything you want to ship into `develop`** and wait for the GitHub Action to go green.
-2. **Bump `.version`** to the new number (for example `1.1.0`) in a small pull request and merge it. Use
+2. **Bump `.version`** on `develop` to the new number (for example `1.1.0`). Use
    [semantic versioning](https://semver.org): `1.0.1` for fixes, `1.1.0` for new features, `2.0.0` for changes
    that need manual steps on upgrade.
-3. On GitHub go to **Releases → Draft a new release**:
+3. **Open a pull request from `develop` into `main`** and merge it.
+4. On GitHub go to **Releases → Draft a new release**:
    - **Choose a tag:** type `v1.1.0` (with the `v`, matching `.version`) and pick **Create new tag on publish**
-   - **Target:** `develop`
+   - **Target:** `main`
    - **Title:** `v1.1.0`, then click **Generate release notes** to list the merged pull requests
    - Leave **Set as a pre-release** unticked for a normal release
-4. Click **Publish release**.
+5. Click **Publish release**.
 
 Publishing starts the **NPM Plus image** action, which runs the tests and pushes
 `ghcr.io/arvage/nginx-proxy-manager:1.1.0`, `:1.1`, `:1` and `:latest` (pre-releases skip `latest`). It takes
