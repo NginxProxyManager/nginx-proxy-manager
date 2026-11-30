@@ -3,6 +3,8 @@ import https from "node:https";
 import { ProxyAgent } from "proxy-agent";
 
 const MAX_BODY = 64 * 1024;
+// When searching for a keyword, keep reading (without storing) up to this much
+const FIND_LIMIT_BYTES = 4 * 1024 * 1024;
 
 /**
  * Minimal HTTP client used by monitors and notification channels.
@@ -15,10 +17,20 @@ const MAX_BODY = 64 * 1024;
  * @param   {Number}  [opts.timeout]            ms
  * @param   {Boolean} [opts.insecure]           skip TLS verification (monitors of self-signed upstreams)
  * @param   {Boolean} [opts.useProxy]           honour HTTP(S)_PROXY env (outbound notifications)
- * @returns {Promise<{status: Number, body: String, latency: Number}>}
+ * @param   {String}  [opts.find]               text to look for anywhere in the body (streamed, not stored)
+ * @returns {Promise<{status: Number, body: String, latency: Number, found?: Boolean, truncated?: Boolean}>}
  */
 const request = (url, opts = {}) => {
-	const { method = "GET", headers = {}, body = null, timeout = 10000, insecure = false, useProxy = false } = opts;
+	const {
+		method = "GET",
+		headers = {},
+		body = null,
+		timeout = 10000,
+		insecure = false,
+		useProxy = false,
+		find = null,
+	} = opts;
+	const needle = find ? Buffer.from(find, "utf8") : null;
 
 	return new Promise((resolve, reject) => {
 		let parsed;
@@ -60,25 +72,47 @@ const request = (url, opts = {}) => {
 
 		const req = lib.request(parsed, reqOpts, (res) => {
 			let size = 0;
+			let stored = 0;
+			let found = false;
+			let tail = Buffer.alloc(0);
 			const chunks = [];
-			const done = () =>
+			const done = (truncated = false) =>
 				finish(resolve, {
 					status: res.statusCode || 0,
 					body: Buffer.concat(chunks).toString("utf8"),
 					latency: latency(),
+					...(needle ? { found, truncated } : {}),
 				});
 			res.on("data", (chunk) => {
 				size += chunk.length;
-				if (size <= MAX_BODY) {
-					chunks.push(chunk);
+				if (stored < MAX_BODY) {
+					const part = chunk.subarray(0, MAX_BODY - stored);
+					chunks.push(part);
+					stored += part.length;
+				}
+				if (needle) {
+					// Search across chunk boundaries by keeping the last needle-1 bytes
+					const window = Buffer.concat([tail, chunk]);
+					if (window.indexOf(needle) !== -1) {
+						found = true;
+						done();
+						req.destroy();
+						return;
+					}
+					tail = window.subarray(Math.max(0, window.length - (needle.length - 1)));
+					if (size >= FIND_LIMIT_BYTES) {
+						done(true);
+						req.destroy();
+					}
 					return;
 				}
-				// Enough to judge the response; don't keep reading an endless/huge body
-				chunks.push(chunk.subarray(0, Math.max(0, MAX_BODY - (size - chunk.length))));
-				done();
-				req.destroy();
+				if (size > MAX_BODY) {
+					// Enough to judge the response; don't keep reading an endless/huge body
+					done(true);
+					req.destroy();
+				}
 			});
-			res.on("end", done);
+			res.on("end", () => done());
 			res.on("error", (err) => finish(reject, err));
 		});
 
@@ -98,4 +132,4 @@ const request = (url, opts = {}) => {
 	});
 };
 
-export { request };
+export { FIND_LIMIT_BYTES, request };

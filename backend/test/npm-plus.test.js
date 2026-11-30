@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import { describe, it } from "node:test";
+import Ajv from "ajv/dist/2020.js";
+import { COMMENT_MAX, cleanComment } from "../lib/plus/comment.js";
 import { request } from "../lib/plus/http.js";
 import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
 import { parseExpected, parseHostPort } from "../lib/plus/monitor-utils.js";
@@ -104,6 +106,71 @@ describe("http request limits", () => {
 		assert.equal(res.status, 200);
 		assert.ok(res.body.length <= 64 * 1024);
 		srv.close();
+	});
+
+	it("finds a keyword far past the stored body, even across chunk boundaries", async () => {
+		const srv = await listen((_, res) => {
+			res.writeHead(200);
+			res.write(Buffer.alloc(300 * 1024, 97));
+			res.write("...NEEDLE-");
+			res.end("HERE...");
+		});
+		const res = await request(`http://127.0.0.1:${srv.address().port}/`, { timeout: 5000, find: "NEEDLE-HERE" });
+		assert.equal(res.found, true);
+		assert.ok(res.body.length <= 64 * 1024);
+		srv.close();
+	});
+
+	it("reports a missing keyword on an endless body as truncated, not as a plain miss", async () => {
+		const chunk = Buffer.alloc(64 * 1024, 97);
+		const srv = await listen((_, res) => {
+			res.writeHead(200);
+			const tick = setInterval(() => res.write(chunk), 1);
+			res.on("close", () => clearInterval(tick));
+		});
+		const res = await request(`http://127.0.0.1:${srv.address().port}/`, { timeout: 10000, find: "zzz" });
+		assert.equal(res.found, false);
+		assert.equal(res.truncated, true);
+		srv.close();
+	});
+
+	it("reports a missing keyword on a complete body as not truncated", async () => {
+		const srv = await listen((_, res) => res.end("hello world"));
+		const res = await request(`http://127.0.0.1:${srv.address().port}/`, { timeout: 5000, find: "zzz" });
+		assert.deepEqual([res.found, res.truncated], [false, false]);
+		srv.close();
+	});
+});
+
+describe("access rule comments", () => {
+	it("collapses line breaks and tabs, trims, and caps the length", () => {
+		assert.equal(cleanComment("  Office\r\nVPN\tgateway  "), "Office VPN gateway");
+		assert.equal(cleanComment("x".repeat(400)).length, COMMENT_MAX);
+		assert.equal(cleanComment(undefined), "");
+		assert.equal(cleanComment(42), "");
+	});
+
+	it("is rejected by the API schema above 255 characters", () => {
+		const common = JSON.parse(fs.readFileSync(new URL("../schema/common.json", import.meta.url), "utf8"));
+		const ajv = new Ajv({ strict: false });
+		ajv.addSchema(common, "common");
+		const validate = ajv.compile({ $ref: "common#/properties/access_clients" });
+		assert.equal(validate([{ directive: "allow", address: "10.0.0.0/8", comment: "LAN" }]), true);
+		assert.equal(validate([{ directive: "allow", address: "10.0.0.0/8", comment: "x".repeat(256) }]), false);
+	});
+
+	it("never reaches the generated nginx config", async () => {
+		const tpl = fs.readFileSync(new URL("../templates/_access.conf", import.meta.url), "utf8");
+		const out = await utils.getRenderEngine().parseAndRender(tpl, {
+			access_list_id: 3,
+			access_list: {
+				items: [],
+				satisfy_any: false,
+				clients: [{ directive: "allow", address: "10.0.0.0/8", comment: "SECRET-NOTE; deny all" }],
+			},
+		});
+		assert.match(out, /allow 10\.0\.0\.0\/8;/);
+		assert.doesNotMatch(out, /SECRET-NOTE/);
 	});
 });
 

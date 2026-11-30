@@ -54,7 +54,7 @@ export function SiteFooter() {
 							{versionData?.updateAvailable && versionData?.latest && (
 								<li className="list-inline-item">
 									<a
-										href={`${REPO_URL}/releases/tag/${versionData.latest}`}
+										href={versionData.releaseUrl || `${REPO_URL}/releases/tag/${versionData.latest}`}
 										className="link-warning fw-bold"
 										target="_blank"
 										rel="noopener"
