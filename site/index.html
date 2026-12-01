@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NPM Plus: Nginx Proxy Manager with monitoring, alerts and auto-ban</title>
+<meta name="description" content="A drop-in fork of Nginx Proxy Manager that adds live traffic, uptime monitoring, alerts and fail2ban-style IP banning. Same container, same data volume.">
+<meta property="og:title" content="NPM Plus">
+<meta property="og:description" content="Nginx Proxy Manager with live traffic, uptime monitoring, alerts and automatic IP banning.">
+<meta property="og:image" content="assets/npm-plus/dashboard.png">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f6f8fb; --panel: #fff; --border: #e3e8ef; --text: #1d273b; --muted: #616876;
+    --accent: #f15833; --accent-2: #e5352b; --blue: #206bc4; --green: #2fb344; --code-bg: #182433; --code-text: #e6edf6;
+    --radius: 12px; --shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 32px -12px rgba(16,24,40,.18);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  a { color: var(--blue); }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .feature > *, .setup > * { min-width: 0; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+  nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; margin-right: auto; }
+  .brand img { width: 30px; height: 30px; }
+  .brand .plus { color: var(--accent); }
+  nav a.link { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav a.link:hover { color: var(--text); }
+  @media (max-width: 640px) { nav a.link.opt { display: none; } }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid transparent; transition: transform .12s, box-shadow .12s, background .12s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 6px 16px -6px rgba(241,88,51,.6); }
+  .btn-primary:hover { background: var(--accent-2); }
+  .btn-ghost { background: var(--panel); color: var(--text); border-color: var(--border); }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* hero */
+  .hero { padding: 80px 0 40px; text-align: center; }
+  .pill { display: inline-flex; gap: 8px; align-items: center; padding: 5px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); font-size: 13px; color: var(--muted); text-decoration: none; }
+  .pill b { color: var(--accent); font-weight: 600; }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -.025em; margin: 22px auto 18px; max-width: 820px; }
+  .hero h1 span { background: linear-gradient(90deg, var(--accent), #f59f00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.lead { font-size: 19px; color: var(--muted); max-width: 680px; margin: 0 auto 32px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .hero-shot { margin: 56px auto 0; max-width: 1040px; }
+
+  /* browser frame */
+  .frame { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .frame .bar { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fbfcfe; }
+  .frame .bar i { width: 10px; height: 10px; border-radius: 50%; background: #dfe3ea; }
+  .frame img { width: 100%; height: auto; }
+  .frame.crop img { max-height: 520px; object-fit: cover; object-position: top; }
+
+  /* stats strip */
+  .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin: 64px 0 0; }
+  .strip div { background: var(--panel); padding: 22px 20px; }
+  .strip b { display: block; font-size: 17px; }
+  .strip span { color: var(--muted); font-size: 14px; }
+  @media (max-width: 800px) { .strip { grid-template-columns: 1fr 1fr; } }
+
+  /* sections */
+  section { padding: 88px 0; }
+  .eyebrow { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 10px; }
+  h2 { font-size: clamp(28px, 4vw, 38px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 14px; }
+  .section-head { text-align: center; max-width: 680px; margin: 0 auto 56px; }
+  .section-head p { color: var(--muted); font-size: 18px; margin: 0; }
+
+  .feature { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; margin-bottom: 96px; }
+  .feature:last-child { margin-bottom: 0; }
+  .feature.flip .copy { order: 2; }
+  .feature h3 { font-size: 26px; letter-spacing: -.015em; margin: 0 0 12px; line-height: 1.2; }
+  .feature p { color: var(--muted); margin: 0 0 18px; }
+  .feature ul { list-style: none; padding: 0; margin: 0; }
+  .feature li { position: relative; padding-left: 28px; margin: 9px 0; }
+  .feature li::before { content: ""; position: absolute; left: 0; top: 5px; width: 16px; height: 16px; border-radius: 50%; background: rgba(47,179,68,.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232fb344' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/10px no-repeat; }
+  code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #eef1f6; padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 860px) { .feature { grid-template-columns: 1fr; gap: 28px; } .feature.flip .copy { order: 0; } }
+
+  .channels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .channels span { font-size: 13px; padding: 4px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border); }
+
+  /* grid of base features */
+  .alt { background: var(--panel); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; background: var(--bg); }
+  .card .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: #fff; margin-bottom: 14px; }
+  .card .ic svg { width: 22px; height: 22px; }
+  .card h4 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  @media (max-width: 860px) { .cards { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .cards { grid-template-columns: 1fr; } }
+
+  /* setup */
+  .setup { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: start; }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  .steps li { counter-increment: s; position: relative; padding: 0 0 22px 48px; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+  .steps b { display: block; }
+  .steps span { color: var(--muted); font-size: 15px; }
+  .code { position: relative; background: var(--code-bg); color: var(--code-text); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .code .head { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; font-size: 13px; color: #9aa7b8; border-bottom: 1px solid #263445; }
+  .code pre { margin: 0; padding: 18px 20px; overflow-x: auto; font: 14px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code .k { color: #79b8ff; } .code .s { color: #f9c784; } .code .c { color: #7d8b9c; }
+  .copy-btn { background: #263445; color: #d5dde8; border: 0; border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .copy-btn:hover { background: #31445a; }
+  .note { margin-top: 18px; padding: 16px 18px; border-radius: 10px; background: #fff4ee; border: 1px solid #fbd6c6; font-size: 15px; }
+  .note b { color: var(--accent-2); }
+  @media (max-width: 860px) { .setup { grid-template-columns: 1fr; } }
+
+  /* final cta */
+  .final { text-align: center; padding: 88px 0; }
+  .final h2 { margin-bottom: 12px; }
+  .final p { color: var(--muted); font-size: 18px; margin: 0 0 28px; }
+
+  footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="logo.svg" alt="">NPM <span class="plus">Plus</span></a>
+    <a class="link opt" href="#features">Features</a>
+    <a class="link opt" href="#setup">Setup</a>
+    <a class="link" href="https://github.com/arvage/nginx-proxy-manager">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <a class="pill" id="release" href="https://github.com/arvage/nginx-proxy-manager/releases/latest"><b>New</b> Releases and changelog</a>
+    <h1>Nginx Proxy Manager, <span>ready for production</span></h1>
+    <p class="lead">Everything you like about Nginx Proxy Manager, plus a live traffic dashboard, uptime monitoring, alerts, and automatic banning of scanners and brute-force attempts. It runs in the same container and uses the same data volume.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#setup">Get started</a>
+      <a class="btn btn-ghost" href="https://github.com/arvage/nginx-proxy-manager">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+        View on GitHub
+      </a>
+    </div>
+
+    <div class="hero-shot frame">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <img src="assets/npm-plus/dashboard.png" alt="NPM Plus dashboard showing monitor health, requests per second, error rate and banned IPs" width="1440" height="900">
+    </div>
+
+    <div class="strip">
+      <div><b>Drop-in upgrade</b><span>Point your existing install at the new image</span></div>
+      <div><b>One container</b><span>No sidecars, agents or extra databases</span></div>
+      <div><b>Enforced by nginx</b><span>Banned clients get a 403 before reaching your app</span></div>
+      <div><b>amd64 + arm64</b><span>Multi-arch images on ghcr.io</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">What's new</p>
+      <h2>See what your proxy is doing, and act on it</h2>
+      <p>The new pages are visible to admins only. You'll find them under Monitoring and Security in the top menu.</p>
+    </div>
+
+    <div class="feature">
+      <div class="copy">
+        <p class="eyebrow">Live traffic</p>
+        <h3>Every request across every host, as it happens</h3>
+        <p>Nginx streams one line per request to the backend over UDP, so it never slows down your traffic.</p>
+        <ul>
+          <li>Requests per second by status class, plus response time and bandwidth</li>
+          <li>Top hosts, client IPs and paths. Click a host to filter the view</li>
+          <li>Ban an IP in one click from the live request feed</li>
+          <li>Time windows from 1 minute to 1 hour</li>
+        </ul>
+      </div>
+      <div class="frame crop"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/traffic.png" alt="Live traffic page" loading="lazy"></div>
+    </div>
+
+    <div class="feature flip">
+      <div class="copy">
+        <p class="eyebrow">Uptime monitors</p>
+        <h3>Find out a service is down before your users do</h3>
+        <p>Monitor the server behind a proxy host, its public URL, any HTTP(S) address or any TCP port.</p>
+        <ul>
+          <li><b>Monitor all proxy hosts</b> sets up monitoring for every host in one click</li>
+          <li>Uptime over 24 hours and 30 days, a heartbeat bar and response-time history</li>
+          <li>Set the interval, timeout, accepted status codes and a required keyword</li>
+          <li>Choose how many failed checks in a row trigger an alert</li>
+        </ul>
+      </div>
+      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/monitors.png" alt="Uptime monitors list" loading="lazy"></div>
+    </div>
+
+    <div class="feature">
+      <div class="copy">
+        <p class="eyebrow">Security</p>
+        <h3>Ban IPs automatically, the way fail2ban does</h3>
+        <p>Clients that probe for <code>/.env</code>, <code>/.git/</code> or <code>/wp-login.php</code>, or that cause too many errors, are blocked automatically.</p>
+        <ul>
+          <li>Ban single IPs or whole CIDR ranges, for an hour or permanently</li>
+          <li>Each repeat ban lasts longer, up to 7 days</li>
+          <li>A whitelist and a private-network bypass keep you from locking yourself out</li>
+          <li>Bans are applied to stream hosts too</li>
+        </ul>
+      </div>
+      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/security-bans.png" alt="Banned IPs list" loading="lazy"></div>
+    </div>
+
+    <div class="feature flip">
+      <div class="copy">
+        <p class="eyebrow">Notifications</p>
+        <h3>Alerts wherever your team already is</h3>
+        <p>Get alerted when a monitor goes down or comes back up, when an IP is banned, or when a certificate is close to expiring (a sign that Let's Encrypt renewal is failing).</p>
+        <div class="channels">
+          <span>Email (SMTP)</span><span>Telegram</span><span>Microsoft Teams</span><span>Slack</span><span>Discord</span><span>ntfy</span><span>Gotify</span><span>Pushover</span><span>Signed webhook</span>
+        </div>
+      </div>
+      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/notification-channel.png" alt="Notification channel settings" loading="lazy"></div>
+    </div>
+
+    <div class="feature">
+      <div class="copy">
+        <p class="eyebrow">Access lists</p>
+        <h3>Know why every address is on the list</h3>
+        <p>Add a comment to each allow or deny rule, like <i>Office LAN</i>, <i>Admin VPN gateway</i> or <i>Old vendor range</i>. Comments show up in the UI only and are never written to the nginx config.</p>
+      </div>
+      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/access-list-comments.png" alt="Access list rules with comments" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Still all there</p>
+      <h2>Everything from Nginx Proxy Manager</h2>
+      <p>NPM Plus keeps NPM's features and adds to them. Nothing has been removed.</p>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="ic" style="background:#2fb344"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"/></svg></div><h4>Proxy hosts in seconds</h4><p>Set up forwarding domains, redirects, streams and 404 hosts without writing any nginx config.</p></div>
+      <div class="card"><div class="ic" style="background:#206bc4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg></div><h4>Free SSL</h4><p>Let's Encrypt certificates (including DNS challenges) that renew themselves, or bring your own.</p></div>
+      <div class="card"><div class="ic" style="background:#f59f00"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg></div><h4>Access lists</h4><p>IP allow and deny rules plus HTTP basic auth for any host.</p></div>
+      <div class="card"><div class="ic" style="background:#ae3ec9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></div><h4>Users and audit log</h4><p>Multiple users with permissions, and a log of every change, including NPM Plus actions.</p></div>
+      <div class="card"><div class="ic" style="background:#d63939"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg></div><h4>Advanced config</h4><p>Add your own nginx directives to any host when you need more control.</p></div>
+      <div class="card"><div class="ic" style="background:#0ca678"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6a8 3 0 0 0 16 0v-6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></svg></div><h4>Your choice of database</h4><p>SQLite built in, or MySQL/MariaDB and Postgres if you prefer.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="setup">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Quick setup</p>
+      <h2>Up and running in a couple of minutes</h2>
+      <p>One container with a built-in SQLite database. Back up the <code>data</code> folder and you've backed up everything.</p>
+    </div>
+    <div class="setup">
+      <ol class="steps">
+        <li><b>Install Docker</b><span>Any Linux host, amd64 or arm64.</span></li>
+        <li><b>Create <code>docker-compose.yml</code></b><span>Copy the file on the right.</span></li>
+        <li><b>Start it</b><span><code>docker compose up -d</code></span></li>
+        <li><b>Log in on port 81</b><span>The first start takes a little longer while keys are generated.</span></li>
+      </ol>
+      <div>
+        <div class="code">
+          <div class="head">docker-compose.yml <button class="copy-btn" data-copy="compose">Copy</button></div>
+<pre id="compose"><span class="k">services</span>:
+  <span class="k">app</span>:
+    <span class="k">image</span>: <span class="s">'ghcr.io/arvage/nginx-proxy-manager:latest'</span>
+    <span class="k">restart</span>: unless-stopped
+    <span class="k">ports</span>:
+      - <span class="s">'80:80'</span>
+      - <span class="s">'81:81'</span>   <span class="c"># admin UI</span>
+      - <span class="s">'443:443'</span>
+    <span class="k">volumes</span>:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt</pre>
+        </div>
+        <div class="note"><b>Already running NPM?</b> Back up your <code>data</code> folder, change <code>image:</code> to <code>ghcr.io/arvage/nginx-proxy-manager:latest</code>, and recreate the container. The database is upgraded in place, and your hosts, certificates and users are kept. <a href="https://github.com/arvage/nginx-proxy-manager#upgrading-an-existing-npm-install">Full upgrade guide</a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="final alt">
+  <div class="wrap">
+    <h2>Run your proxy with your eyes open</h2>
+    <p>Free and open source under the MIT license.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#setup">Get started</a>
+      <a class="btn btn-ghost" href="https://github.com/arvage/nginx-proxy-manager/blob/develop/NPM-PLUS.md">How it works</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>NPM Plus is a fork of <a href="https://github.com/NginxProxyManager/nginx-proxy-manager">Nginx Proxy Manager</a>. MIT licensed.</span>
+    <span><a href="https://github.com/arvage/nginx-proxy-manager/releases">Releases</a> · <a href="https://github.com/arvage/nginx-proxy-manager/issues">Issues</a> · <a href="https://github.com/arvage/nginx-proxy-manager">GitHub</a></span>
+  </div>
+</footer>
+
+<script>
+  // Show the latest release in the hero pill (falls back to the static text)
+  fetch("https://api.github.com/repos/arvage/nginx-proxy-manager/releases/latest")
+    .then(r => r.ok ? r.json() : null)
+    .then(rel => { if (rel && rel.tag_name) document.getElementById("release").innerHTML = "<b>" + rel.tag_name.replace(/[^\w.\-]/g, "") + "</b> Latest release &rarr;"; })
+    .catch(() => {});
+
+  document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", () => {
+    navigator.clipboard.writeText(document.getElementById(btn.dataset.copy).innerText).then(() => {
+      btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+    });
+  }));
+</script>
+</body>
+</html>
