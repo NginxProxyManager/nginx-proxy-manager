@@ -1,5 +1,5 @@
 <p align="center">
-	<img src="https://nginxproxymanager.com/github.png">
+	<img src="frontend/public/images/logo-text-horizontal.svg" alt="NPM Plus" width="320">
 	<br><br>
 	<a href="https://github.com/arvage/nginx-proxy-manager/actions/workflows/npm-plus-image.yml">
 		<img src="https://img.shields.io/github/actions/workflow/status/arvage/nginx-proxy-manager/npm-plus-image.yml?branch=develop&style=for-the-badge&label=build">
@@ -14,12 +14,12 @@
 
 # Nginx Proxy Manager — NPM Plus
 
-This is a fork of [Nginx Proxy Manager](https://github.com/NginxProxyManager/nginx-proxy-manager). It keeps
-everything NPM does (easy reverse proxying with free SSL, no nginx knowledge needed) and adds what you need to
-**run** a proxy in production: a live traffic dashboard, uptime monitoring with down detection, alerts, and IP
-banning with automatic blocking of scanners and brute-force attempts.
+NPM Plus keeps everything Nginx Proxy Manager does (easy reverse proxying with free SSL, no nginx knowledge
+needed) and adds what you need to **run** a proxy in production: a live traffic dashboard, uptime monitoring with
+down detection, alerts, and IP banning with automatic blocking of scanners and brute-force attempts.
 
 It runs in the same single container and data volume, and it's a drop-in replacement for an existing NPM install.
+See the feature tour on the [NPM Plus website](https://arvage.github.io/nginx-proxy-manager/).
 
 ### Highlights
 
@@ -305,7 +305,7 @@ Exploit / scanner paths**, or your own login attempts may count against you.
 **Running a test copy next to production?** Certificate renewals will fail on the copy (Let's Encrypt reaches the
 production server), and monitors/notifications configured on both will send duplicate alerts.
 
-### Going back to upstream
+### Going back to the stock image
 
 Restore the backups from step 1 (the `data` folder and, for MySQL/MariaDB, the SQL dump), then switch `image:` back.
 Host configs written by NPM Plus use nginx settings that only exist in this image, so the stock image can't load
@@ -313,7 +313,7 @@ them as-is.
 
 ## Moving from `jc21/mariadb-aria` to the official MariaDB image
 
-Many NPM installs use `jc21/mariadb-aria`, a MariaDB image maintained by the NPM author. You can switch to the
+Many NPM installs use the `jc21/mariadb-aria` database image. You can switch to the
 official `mariadb` image without losing data by exporting the database and importing it into a fresh one. Your old
 database folder isn't touched, so you can switch back at any time.
 
@@ -390,13 +390,13 @@ See [NPM-PLUS.md](NPM-PLUS.md) for how it works, the API endpoints and the files
 2. Add port forwarding for ports 80 and 443 to the server hosting this project
 3. Configure your domain name details to point to your home, either with a static ip or a service like
    - DuckDNS
-   - [Amazon Route53](https://github.com/jc21/route53-ddns)
-   - [Cloudflare](https://github.com/jc21/cloudflare-ddns)
+   - Amazon Route53
+   - Cloudflare
 4. Use Nginx Proxy Manager as your gateway to forward to your other web-based services
 
 ## Releases
 
-NPM Plus has its own version numbers, separate from upstream Nginx Proxy Manager. The version shown in the app
+NPM Plus has its own version numbers. The version shown in the app
 footer comes from the release, and the "Update available" notice compares it with the newest release on
 [this repo's Releases page](https://github.com/arvage/nginx-proxy-manager/releases).
 
@@ -441,12 +441,6 @@ docker build -f docker/Dockerfile -t npm-plus .
 - Work on a branch and open a pull request into `develop`.
 - Every push runs the **NPM Plus image** GitHub Action: lint, tests, frontend build, then a multi-arch image
   published to GHCR.
-- To pull in upstream releases:
-
-```bash
-git remote add upstream https://github.com/NginxProxyManager/nginx-proxy-manager.git
-git fetch upstream && git merge upstream/develop
-```
 
 ## Credits and support
 

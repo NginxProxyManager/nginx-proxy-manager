@@ -2,8 +2,8 @@
 
 Screenshots and a feature tour are in the [README](README.md#whats-new-in-npm-plus).
 
-This fork of [Nginx Proxy Manager](https://github.com/NginxProxyManager/nginx-proxy-manager) adds security,
-monitoring and alerting to the standard proxy features. The new pages are visible to admins only.
+NPM Plus adds security, monitoring and alerting to the standard Nginx Proxy Manager features. The new pages are
+visible to admins only.
 
 | Page | What it does |
 | --- | --- |
@@ -116,7 +116,7 @@ services:
       - ./letsencrypt:/etc/letsencrypt
 ```
 
-Existing NPM installs: point the `image:` at this fork and recreate the container. Your data volume is
+Existing NPM installs: point the `image:` at NPM Plus and recreate the container. Your data volume is
 migrated in place.
 
 Local build:
@@ -126,24 +126,10 @@ cd frontend && yarn install && yarn locale-compile && yarn build && cd ..
 docker build -f docker/Dockerfile -t npm-plus .
 ```
 
-## Staying in sync with upstream
-
-The changes are additive and kept in separate files where possible, so upstream releases merge cleanly:
-
-```bash
-git remote add upstream https://github.com/NginxProxyManager/nginx-proxy-manager.git
-git fetch upstream
-git merge upstream/develop
-```
-
-Files where conflicts can happen: `backend/index.js`, `backend/routes/main.js`, `backend/logger.js`, the three host
-templates, `nginx.conf`, `SiteMenu.tsx`, `Router.tsx`, `EventFormatter.tsx` and the locale JSON files.
-Each change there is only a few lines.
-
 ## Known limits / next steps
 
 - Traffic statistics reset when the backend restarts (they are kept in memory by design).
-- Rolling back to the stock upstream image needs a restore of the pre-upgrade `data` backup (or a config
+- Rolling back to the stock image needs a restore of the pre-upgrade `data` backup (or a config
   regeneration), because generated host configs reference `$npm_banned` and the `npm_traffic` log format.
 - New UI strings are translated into English, Estonian, Vietnamese, Portuguese and Brazilian Portuguese. Other
   languages show English for now.

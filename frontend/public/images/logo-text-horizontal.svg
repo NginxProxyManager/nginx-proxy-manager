@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 252 64" width="252" height="64">
+	<title>NPM Plus</title>
+	<defs>
+		<linearGradient id="npmplus-g" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+			<stop offset="0" stop-color="#f59f00"/>
+			<stop offset="0.55" stop-color="#f15833"/>
+			<stop offset="1" stop-color="#e03131"/>
+		</linearGradient>
+	</defs>
+	<path d="M32 5.5 55 18.75v26.5L32 58.5 9 45.25v-26.5Z" fill="url(#npmplus-g)" stroke="url(#npmplus-g)" stroke-width="7" stroke-linejoin="round"/>
+	<g fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M28 20v24"/>
+		<path d="M16 32h29"/>
+		<path d="M38.5 24.5 46 32l-7.5 7.5"/>
+	</g>
+	<text x="72" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="700" letter-spacing="-0.5"><tspan fill="#6b7789">NPM</tspan><tspan fill="#f15833" dx="8">Plus</tspan></text>
+</svg>
