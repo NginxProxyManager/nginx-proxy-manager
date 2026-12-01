@@ -108,10 +108,16 @@ const internalIpRanges = {
 					});
 
 					return internalIpRanges.generateConfig(clean_ip_ranges).then(() => {
-						if (internalIpRanges.iteration_count) {
-							// Reload nginx
-							return internalNginx.reload();
-						}
+						// Reload nginx so the updated IP ranges take effect immediately,
+						// including on initial startup when nginx may have already started
+						// with an empty ip_ranges.conf.
+						return internalNginx.reload().catch((err) => {
+							if (!internalIpRanges.iteration_count) {
+								logger.warn("Nginx reload skipped on initial IP ranges fetch:", err.message);
+								return;
+							}
+							throw err;
+						});
 					});
 				})
 				.then(() => {
