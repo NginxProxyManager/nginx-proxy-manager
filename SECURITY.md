@@ -2,24 +2,24 @@
 
 ## Supported Versions
 
-Only the latest stable release receives security updates.
+Only the latest NPM Plus release receives security updates.
 Older versions are not actively maintained.
 
 | Version | Supported |
 | ------- | --------- |
-| 2.16.x (latest) | :white_check_mark: |
-| < 2.16.0 | :x: |
+| latest release | :white_check_mark: |
+| older releases | :x: |
 
-Docker images: `jc21/nginx-proxy-manager:latest`, `jc21/nginx-proxy-manager:2`
+Docker images: `ghcr.io/arvage/nginx-proxy-manager:latest`, or a specific `X.Y.Z` tag
 
-See all releases: https://github.com/NginxProxyManager/nginx-proxy-manager/releases
+See all releases: https://github.com/arvage/nginx-proxy-manager/releases
 
 ## Reporting a Vulnerability
 
 **Do NOT open a public GitHub Issue to report a security vulnerability.**
 
 Use GitHub's private vulnerability reporting:
-https://github.com/NginxProxyManager/nginx-proxy-manager/security/advisories/new
+https://github.com/arvage/nginx-proxy-manager/security/advisories/new
 
 Please include:
 - Affected version (Docker image tag or release)
