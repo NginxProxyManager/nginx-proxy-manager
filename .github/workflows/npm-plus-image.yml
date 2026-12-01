@@ -12,7 +12,7 @@ name: NPM Plus image
 on:
   push:
     branches: ["**"]
-    paths-ignore: ["docs/**", "**.md"]
+    paths-ignore: ["docs/**", "site/**", "**.md"]
   pull_request:
   release:
     types: [published]
