@@ -36,7 +36,7 @@ export function SiteHeader() {
 								alt="Logo"
 							/>
 						</div>
-						Nginx Proxy Manager
+						NPM Plus
 					</NavLink>
 				</div>
 				<div className="navbar-nav flex-row order-md-last">

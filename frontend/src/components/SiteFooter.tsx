@@ -1,6 +1,6 @@
 import { useCheckVersion, useHealth } from "src/hooks";
 import { T } from "src/locale";
-import { REPO_URL } from "src/modules/Repo";
+import { REPO_URL, SITE_URL } from "src/modules/Repo";
 
 export function SiteFooter() {
 	const health = useHealth();
@@ -30,7 +30,7 @@ export function SiteFooter() {
 					<div className="col-12 col-lg-auto mt-3 mt-lg-0">
 						<ul className="list-inline list-inline-dots mb-0">
 							<li className="list-inline-item">
-								<a href={REPO_URL} rel="noreferrer" target="_blank" className="link-secondary">
+								<a href={SITE_URL} rel="noreferrer" target="_blank" className="link-secondary">
 									NPM Plus
 								</a>
 							</li>

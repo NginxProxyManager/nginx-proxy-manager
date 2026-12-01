@@ -12,6 +12,7 @@ on:
     paths:
       - "site/**"
       - "assets/npm-plus/**"
+      - "frontend/public/images/logo-no-text.svg"
       - ".github/workflows/npm-plus-pages.yml"
   workflow_dispatch:
 

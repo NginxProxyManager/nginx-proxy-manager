@@ -18,7 +18,25 @@ rest of this file (written for upstream) disagrees, this section wins.
 - Fork features, file map and API: [NPM-PLUS.md](NPM-PLUS.md). Keep changes to upstream files small and
   isolated so upstream merges stay easy, and don't let Biome reformat upstream files you didn't change.
 - New UI strings go into `en`, `et`, `vi`, `pt` and `pt-br`.
-- The app UI must not mention jc21; credits stay in the README.
+- Don't mention the original project (jc21, `NginxProxyManager/*` links, "fork of") in the app UI, the
+  landing page (`site/`) or user-facing docs. It is credited only in the README's "Credits and support"
+  section. Functional references stay, e.g. the `nginxproxymanager/nginx-full` base image or the
+  `jc21/mariadb-aria` migration guide.
+- The landing page is `site/` (GitHub Pages, deployed from `main`). Logos live in `frontend/public/images/`.
+
+### Staying in sync with upstream
+
+The changes are additive and kept in separate files where possible, so upstream releases merge cleanly:
+
+```bash
+git remote add upstream https://github.com/NginxProxyManager/nginx-proxy-manager.git
+git fetch upstream
+git merge upstream/develop
+```
+
+Files where conflicts can happen: `backend/index.js`, `backend/routes/main.js`, `backend/logger.js`, the three host
+templates, `nginx.conf`, `SiteMenu.tsx`, `Router.tsx`, `EventFormatter.tsx` and the locale JSON files.
+Each change there is only a few lines.
 
 ## Project goal
 
