@@ -29,6 +29,14 @@ class Timestamped extends Model {
 	$beforeUpdate() {
 		this.modified_on = now();
 	}
+
+	// created_on/modified_on come from the database without a time zone (SQLite writes the server's
+	// local time as "YYYY-MM-DD HH:mm:ss"). Browsers read such strings in the viewer's time zone, so
+	// "banned just now" showed as hours away. Node reads them in the server's time zone, which is the
+	// one the database used, so convert them to ISO here.
+	$parseDatabaseJson(json) {
+		return isoFields(super.$parseDatabaseJson(json), ["created_on", "modified_on"]);
+	}
 }
 
 class PlusSetting extends Model {
