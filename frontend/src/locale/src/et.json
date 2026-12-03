@@ -749,6 +749,12 @@
 	"plus.event.security.ban": {
 		"defaultMessage": "IP keelatud"
 	},
+	"plus.host-cert.delete": {
+		"defaultMessage": "Kustuta ka selle SSL-sertifikaat:"
+	},
+	"plus.host-cert.kept": {
+		"defaultMessage": "Host kustutati, kuid selle SSL-sertifikaat jäeti alles: {error}"
+	},
 	"plus.menu.monitoring": {
 		"defaultMessage": "Jälgimine"
 	},

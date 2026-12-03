@@ -7,6 +7,7 @@ import { Button, HasPermission, LoadingPage } from "src/components";
 import { useStreams } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showStreamModal } from "src/modals";
+import { certificateDeleteOption, deleteHostCertificate } from "src/modules/HostCertificate";
 import { MANAGE, STREAMS } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
 import Table from "./Table";
@@ -97,14 +98,21 @@ export default function TableWrapper() {
 					isFetching={isFetching}
 					isFiltered={!!filtered}
 					onEdit={(id: number) => showStreamModal(id)}
-					onDelete={(id: number) =>
+					onDelete={(id: number) => {
+						const host = data?.find((h) => h.id === id);
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "stream" }} />,
-							onConfirm: () => handleDelete(id),
+							option: certificateDeleteOption(host, data),
+							onConfirm: async (withCertificate) => {
+								await handleDelete(id);
+								if (withCertificate && host?.certificateId) {
+									await deleteHostCertificate(host.certificateId, queryClient);
+								}
+							},
 							invalidations: [["streams"], ["stream", id]],
 							children: <T id="object.delete.content" tData={{ object: "stream" }} />,
-						})
-					}
+						});
+					}}
 					onDisableToggle={handleDisableToggle}
 					onNew={() => showStreamModal("new")}
 				/>

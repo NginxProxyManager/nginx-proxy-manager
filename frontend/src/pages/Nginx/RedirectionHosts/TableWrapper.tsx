@@ -7,6 +7,7 @@ import { Button, HasPermission, LoadingPage } from "src/components";
 import { useRedirectionHosts } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showRedirectionHostModal } from "src/modals";
+import { certificateDeleteOption, deleteHostCertificate } from "src/modules/HostCertificate";
 import { MANAGE, REDIRECTION_HOSTS } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
 import Table from "./Table";
@@ -99,14 +100,21 @@ export default function TableWrapper() {
 					isFiltered={!!search}
 					isFetching={isFetching}
 					onEdit={(id: number) => showRedirectionHostModal(id)}
-					onDelete={(id: number) =>
+					onDelete={(id: number) => {
+						const host = data?.find((h) => h.id === id);
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "redirection-host" }} />,
-							onConfirm: () => handleDelete(id),
+							option: certificateDeleteOption(host, data),
+							onConfirm: async (withCertificate) => {
+								await handleDelete(id);
+								if (withCertificate && host?.certificateId) {
+									await deleteHostCertificate(host.certificateId, queryClient);
+								}
+							},
 							invalidations: [["redirection-hosts"], ["redirection-host", id]],
 							children: <T id="object.delete.content" tData={{ object: "redirection-host" }} />,
-						})
-					}
+						});
+					}}
 					onDisableToggle={handleDisableToggle}
 					onNew={() => showRedirectionHostModal("new")}
 				/>
