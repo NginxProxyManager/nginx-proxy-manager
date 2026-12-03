@@ -6,6 +6,7 @@ import {
 	IconBolt,
 	IconBoltOff,
 	IconDisc,
+	IconFilterOff,
 	IconLock,
 	IconShield,
 	IconShieldLock,
@@ -34,6 +35,8 @@ const getEventValue = (event: AuditLog) => {
 			return event.meta?.ip || "N/A";
 		case "security-settings":
 			return event.meta?.autoBanEnabled ? "auto-ban on" : "auto-ban off";
+		case "traffic-settings":
+			return `${(event.meta?.excludeIps || 0) + (event.meta?.excludeHosts || 0) + (event.meta?.excludePaths || 0)}`;
 		case "monitor":
 			return event.meta?.name || (event.meta?.syncedProxyHosts ? `+${event.meta.syncedProxyHosts}` : "N/A");
 		case "notification-channel":
@@ -84,6 +87,9 @@ const getIcon = (row: AuditLog) => {
 			break;
 		case "security-settings":
 			ico = <IconShieldLock size={16} className={c} />;
+			break;
+		case "traffic-settings":
+			ico = <IconFilterOff size={16} className={c} />;
 			break;
 		case "monitor":
 			ico = <IconActivityHeartbeat size={16} className={c} />;

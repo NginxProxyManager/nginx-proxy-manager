@@ -487,6 +487,14 @@
 				"$ref": "./paths/traffic/live/get.json"
 			}
 		},
+		"/traffic/settings": {
+			"get": {
+				"$ref": "./paths/traffic/settings/get.json"
+			},
+			"put": {
+				"$ref": "./paths/traffic/settings/put.json"
+			}
+		},
 		"/traffic/overview": {
 			"get": {
 				"$ref": "./paths/traffic/overview/get.json"

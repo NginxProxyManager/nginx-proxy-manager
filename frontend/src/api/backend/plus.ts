@@ -243,6 +243,7 @@ export interface TrafficLive {
 		port: number;
 		received: number;
 		dropped: number;
+		excluded: number;
 		uptimeSeconds: number;
 		bufferedEvents: number;
 	};
@@ -269,6 +270,17 @@ export interface TrafficLive {
 
 export const getTrafficLive = (window: number, host?: string): Promise<TrafficLive> =>
 	api.get({ url: "/traffic/live", params: { window, ...(host ? { host } : {}) } });
+
+export interface TrafficSettings {
+	excludeIps: string[];
+	excludeHosts: string[];
+	excludePaths: string[];
+}
+
+export const getTrafficSettings = (): Promise<TrafficSettings> => api.get({ url: "/traffic/settings" });
+
+export const updateTrafficSettings = (data: Partial<TrafficSettings>): Promise<TrafficSettings> =>
+	api.put({ url: "/traffic/settings", data });
 
 export const getPlusOverview = (): Promise<{
 	monitors: { total: number; up: number; down: number; pending: number; paused: number };

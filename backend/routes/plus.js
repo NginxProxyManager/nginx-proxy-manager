@@ -12,7 +12,7 @@ import { debug, express as logger } from "../logger.js";
  *   /api/security/...       ban list, auto-ban settings
  *   /api/monitors/...       uptime monitors
  *   /api/notifications/...  notification channels
- *   /api/traffic/...        live traffic statistics
+ *   /api/traffic/...        live traffic statistics, exclusion list
  *
  * All endpoints are admin-only (enforced in internal/* via access.can()).
  */
@@ -181,6 +181,14 @@ traffic.get(
 			internalSecurity.isBanned,
 		);
 	}),
+);
+traffic.get(
+	"/settings",
+	h((_, res) => internalTraffic.getSettings(res.locals.access)),
+);
+traffic.put(
+	"/settings",
+	h((req, res) => internalTraffic.updateSettings(res.locals.access, body(req))),
 );
 traffic.get(
 	"/overview",

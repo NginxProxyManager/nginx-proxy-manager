@@ -1262,8 +1262,41 @@
 	"plus.traffic.collector-down": {
 		"defaultMessage": "Liikluse koguja ei kuula. Kontrolli taustateenuse logist UDP-pordi 5140 vigu."
 	},
+	"plus.traffic.exclude-hosts": {
+		"defaultMessage": "Domeenid"
+	},
+	"plus.traffic.exclude-hosts-help": {
+		"defaultMessage": "Üks rea kohta. *.example.com hõlmab kõiki example.com alamdomeene."
+	},
+	"plus.traffic.exclude-ips": {
+		"defaultMessage": "Kliendi IP-aadressid ja võrgud"
+	},
+	"plus.traffic.exclude-ips-help": {
+		"defaultMessage": "Üks rea kohta, näiteks 192.168.1.20 või 10.0.0.0/8."
+	},
+	"plus.traffic.exclude-paths": {
+		"defaultMessage": "Teed"
+	},
+	"plus.traffic.exclude-paths-help": {
+		"defaultMessage": "Üks rea kohta, võrreldakse tee algusest, näiteks /api/heartbeat. Päringustringe ei arvestata."
+	},
+	"plus.traffic.exclusions": {
+		"defaultMessage": "Välistused"
+	},
+	"plus.traffic.exclusions-intro": {
+		"defaultMessage": "Päringud, mis vastavad mõnele allolevale kirjele, jäetakse sellelt töölaualt välja: graafikutest, edetabelitest ja reaalajas voost. Automaatne blokeerimine kontrollib neid siiski, nii et välistusega ei saa blokeeringust mööda hiilida."
+	},
+	"plus.traffic.exclusions-title": {
+		"defaultMessage": "Liikluse välistused"
+	},
 	"plus.traffic.footer": {
 		"defaultMessage": "Taustateenuse käivitumisest saadud {received} päringut · mälus hoitakse {buffered}"
+	},
+	"plus.traffic.footer-excluded": {
+		"defaultMessage": "välistustega peidetud {excluded}"
+	},
+	"plus.traffic.hover-paused": {
+		"defaultMessage": "Peatatud, kuni kursor on tabeli kohal"
 	},
 	"plus.traffic.kpi.bandwidth": {
 		"defaultMessage": "Andmemaht"
@@ -1459,6 +1492,9 @@
 	},
 	"test": {
 		"defaultMessage": "Testi"
+	},
+	"traffic-settings": {
+		"defaultMessage": "Liikluse välistused"
 	},
 	"update-available": {
 		"defaultMessage": "Uuendus saadaval: {latestVersion}"

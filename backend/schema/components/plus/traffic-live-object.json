@@ -56,6 +56,10 @@
 				"dropped": {
 					"type": "integer"
 				},
+				"excluded": {
+					"type": "integer",
+					"description": "Requests left out by the exclusion list"
+				},
 				"uptime_seconds": {
 					"type": "integer"
 				},
