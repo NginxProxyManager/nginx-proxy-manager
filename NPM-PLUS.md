@@ -7,7 +7,7 @@ visible to admins only.
 
 | Page | What it does |
 | --- | --- |
-| **Monitoring → Live Traffic** | Real-time requests/sec by status class, response time, error rate, bandwidth, top hosts / client IPs / paths, and a live request feed with one-click IP banning. Windows: 1m to 1h. |
+| **Monitoring → Live Traffic** | Real-time requests/sec by status class, response time, error rate, bandwidth, top hosts / client IPs / paths, and a live request feed with one-click IP banning (the tables freeze while the pointer is over them). Windows: 1m to 1h. **Exclusions** hide internal traffic such as heartbeats by client IP/network, domain or path; auto-ban still checks it. |
 | **Monitoring → Uptime Monitors** | Checks proxy-host upstreams (or their public URL), any HTTP(S) URL, or a TCP port. Shows status, recent checks, 24h/30d uptime and latency, plus history charts. **Monitor all proxy hosts** creates a monitor for every proxy host in one click. |
 | **Monitoring → Notifications** | Alert channels: Email (SMTP), Telegram, Discord, Slack, Microsoft Teams (Workflows), ntfy, Gotify, Pushover, or a signed JSON webhook. Events: monitor down, monitor recovered, IP banned, certificate expiring. |
 | **Security** | Manual IP/CIDR ban list with expiry, plus fail2ban-style **auto-ban**: banned when there are too many error responses or exploit-path probes (`/.env`, `/wp-login.php`, `/.git/` …) in a time window. Repeat offenders get longer bans. Whitelist and private-network bypass are included. |
@@ -94,6 +94,7 @@ All endpoints need an admin token (`Authorization: Bearer …`).
 | POST | `/api/notifications/channels/:id/test`, `/api/notifications/channels/test` | send a test message |
 | GET/PUT | `/api/notifications/settings` | `{ cert_expiry_days }` |
 | GET | `/api/traffic/live?window=300&host=` | live statistics (window: 60, 300, 900, 1800, 3600) |
+| GET/PUT | `/api/traffic/settings` | exclusion list `{ exclude_ips, exclude_hosts, exclude_paths }` |
 | GET | `/api/traffic/overview` | monitor summary for the dashboard |
 
 The endpoints are described in the OpenAPI schema (`backend/schema`, tags `security`, `monitors`,

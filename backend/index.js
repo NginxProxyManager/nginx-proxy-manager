@@ -37,7 +37,7 @@ async function appStart() {
 			try {
 				await internalNotification.init();
 				await internalSecurity.init();
-				internalTraffic.init();
+				await internalTraffic.init();
 				internalMonitor.initTimer();
 				await regenerateHostsIfNeeded();
 			} catch (err) {

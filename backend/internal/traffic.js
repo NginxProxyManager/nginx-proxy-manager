@@ -1,7 +1,10 @@
 import dgram from "node:dgram";
 import { bus } from "../lib/plus/events.js";
+import { DEFAULT_EXCLUSIONS, makeExclusionMatcher, sanitizeExclusions } from "../lib/plus/traffic-filter.js";
 import { parseDatagram } from "../lib/plus/traffic-parse.js";
 import { traffic as logger } from "../logger.js";
+import internalAuditLog from "./audit-log.js";
+import internalPlusSetting from "./plus-setting.js";
 
 /**
  * Live traffic collector.
@@ -13,6 +16,10 @@ import { traffic as logger } from "../logger.js";
  *
  * Everything is kept in memory: per-second buckets for charts plus a bounded
  * ring buffer of recent requests for the "top N" tables.
+ *
+ * Requests matching the exclusion list (e.g. internal heartbeats) are left out of
+ * the dashboard but still passed to the auto-ban checks, so an exclusion can never
+ * be used to dodge a ban.
  */
 
 // Must match the syslog target in templates/_npm_plus.conf and conf.d/include/assets.conf
@@ -21,12 +28,16 @@ const ENABLED = process.env.NPM_TRAFFIC_ENABLED !== "false";
 const KEEP_SECONDS = 60 * 60; // per-second buckets kept for 1 hour
 const MAX_EVENTS = 50000; // ring buffer for top-N tables
 const RECENT = 100;
+const SETTINGS_ID = "traffic";
 
 const state = {
 	socket: null,
 	listening: false,
 	received: 0,
 	dropped: 0,
+	excluded: 0,
+	settings: { ...DEFAULT_EXCLUSIONS },
+	isExcluded: () => false,
 	started: Date.now(),
 	buckets: new Map(), // second -> bucket
 	events: new Array(MAX_EVENTS),
@@ -97,7 +108,12 @@ const bump = (map, key, entry) => {
 const internalTraffic = {
 	PORT,
 
-	init: () => {
+	init: async () => {
+		try {
+			internalTraffic._applySettings(await internalPlusSetting.get(SETTINGS_ID, DEFAULT_EXCLUSIONS));
+		} catch (err) {
+			logger.error(`Could not load traffic exclusions, showing all traffic: ${err.message}`);
+		}
 		if (!ENABLED) {
 			logger.info("Live traffic collector disabled by NPM_TRAFFIC_ENABLED=false");
 			return;
@@ -110,7 +126,8 @@ const internalTraffic = {
 				return;
 			}
 			state.received++;
-			record(entry);
+			if (state.isExcluded(entry)) state.excluded++;
+			else record(entry);
 			bus.emit("traffic", entry);
 		});
 		socket.on("error", (err) => {
@@ -202,6 +219,7 @@ const internalTraffic = {
 				port: PORT,
 				received: state.received,
 				dropped: state.dropped,
+				excluded: state.excluded,
 				uptime_seconds: Math.round((nowMs - state.started) / 1000),
 				buffered_events: state.eventCount,
 			},
@@ -227,6 +245,35 @@ const internalTraffic = {
 			top_user_agents: topN(agents, 5),
 			recent: recent.map((e) => ({ ...e, banned: isBanned(e.ip) })),
 		};
+	},
+
+	_applySettings: (input) => {
+		state.settings = sanitizeExclusions(input);
+		state.isExcluded = makeExclusionMatcher(state.settings);
+		return state.settings;
+	},
+
+	getSettings: async (access) => {
+		await access.can("traffic:view");
+		return state.settings;
+	},
+
+	updateSettings: async (access, data) => {
+		await access.can("traffic:manage");
+		const clean = sanitizeExclusions({ ...state.settings, ...data });
+		await internalPlusSetting.set(SETTINGS_ID, clean);
+		internalTraffic._applySettings(clean);
+		await internalAuditLog.add(access, {
+			action: "updated",
+			object_type: "traffic-settings",
+			object_id: 0,
+			meta: {
+				exclude_ips: clean.exclude_ips.length,
+				exclude_hosts: clean.exclude_hosts.length,
+				exclude_paths: clean.exclude_paths.length,
+			},
+		});
+		return clean;
 	},
 
 	_buildSeries: (buckets, startSec, nowSec, step, series, totals) => {

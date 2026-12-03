@@ -1262,8 +1262,41 @@
 	"plus.traffic.collector-down": {
 		"defaultMessage": "Bộ thu lưu lượng không hoạt động. Hãy kiểm tra nhật ký backend để tìm lỗi trên cổng UDP 5140."
 	},
+	"plus.traffic.exclude-hosts": {
+		"defaultMessage": "Tên miền"
+	},
+	"plus.traffic.exclude-hosts-help": {
+		"defaultMessage": "Mỗi dòng một mục. *.example.com khớp với mọi tên miền con của example.com."
+	},
+	"plus.traffic.exclude-ips": {
+		"defaultMessage": "IP và mạng của máy khách"
+	},
+	"plus.traffic.exclude-ips-help": {
+		"defaultMessage": "Mỗi dòng một mục, ví dụ 192.168.1.20 hoặc 10.0.0.0/8."
+	},
+	"plus.traffic.exclude-paths": {
+		"defaultMessage": "Đường dẫn"
+	},
+	"plus.traffic.exclude-paths-help": {
+		"defaultMessage": "Mỗi dòng một mục, so khớp từ đầu đường dẫn, ví dụ /api/heartbeat. Chuỗi truy vấn được bỏ qua."
+	},
+	"plus.traffic.exclusions": {
+		"defaultMessage": "Loại trừ"
+	},
+	"plus.traffic.exclusions-intro": {
+		"defaultMessage": "Các yêu cầu khớp với bất kỳ mục nào bên dưới sẽ không hiển thị trên bảng điều khiển này: biểu đồ, danh sách hàng đầu và luồng trực tiếp. Tự động cấm vẫn kiểm tra chúng, nên không thể dùng loại trừ để tránh bị cấm."
+	},
+	"plus.traffic.exclusions-title": {
+		"defaultMessage": "Loại trừ lưu lượng"
+	},
 	"plus.traffic.footer": {
 		"defaultMessage": "Đã nhận {received} yêu cầu từ khi backend khởi động · đang giữ {buffered} trong bộ nhớ"
+	},
+	"plus.traffic.footer-excluded": {
+		"defaultMessage": "{excluded} bị ẩn do loại trừ"
+	},
+	"plus.traffic.hover-paused": {
+		"defaultMessage": "Tạm dừng khi con trỏ ở trên bảng"
 	},
 	"plus.traffic.kpi.bandwidth": {
 		"defaultMessage": "Băng thông"
@@ -1459,6 +1492,9 @@
 	},
 	"test": {
 		"defaultMessage": "Kiểm tra"
+	},
+	"traffic-settings": {
+		"defaultMessage": "Loại trừ lưu lượng"
 	},
 	"update-available": {
 		"defaultMessage": "Đã có bản cập nhật: {latestVersion}"

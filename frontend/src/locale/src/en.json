@@ -1262,8 +1262,41 @@
 	"plus.traffic.collector-down": {
 		"defaultMessage": "The traffic collector is not listening. Check the backend log for errors on UDP port 5140."
 	},
+	"plus.traffic.exclude-hosts": {
+		"defaultMessage": "Domains"
+	},
+	"plus.traffic.exclude-hosts-help": {
+		"defaultMessage": "One per line. *.example.com matches every subdomain of example.com."
+	},
+	"plus.traffic.exclude-ips": {
+		"defaultMessage": "Client IPs and networks"
+	},
+	"plus.traffic.exclude-ips-help": {
+		"defaultMessage": "One per line, for example 192.168.1.20 or 10.0.0.0/8."
+	},
+	"plus.traffic.exclude-paths": {
+		"defaultMessage": "Paths"
+	},
+	"plus.traffic.exclude-paths-help": {
+		"defaultMessage": "One per line, matched from the start of the path, for example /api/heartbeat. Query strings are ignored."
+	},
+	"plus.traffic.exclusions": {
+		"defaultMessage": "Exclusions"
+	},
+	"plus.traffic.exclusions-intro": {
+		"defaultMessage": "Requests that match any entry below are left out of this dashboard: the charts, the top lists and the live feed. Auto-ban still checks them, so an exclusion can't be used to avoid a ban."
+	},
+	"plus.traffic.exclusions-title": {
+		"defaultMessage": "Traffic exclusions"
+	},
 	"plus.traffic.footer": {
 		"defaultMessage": "{received} requests received since the backend started · {buffered} kept in memory"
+	},
+	"plus.traffic.footer-excluded": {
+		"defaultMessage": "{excluded} hidden by exclusions"
+	},
+	"plus.traffic.hover-paused": {
+		"defaultMessage": "Paused while the pointer is over the table"
 	},
 	"plus.traffic.kpi.bandwidth": {
 		"defaultMessage": "Bandwidth"
@@ -1459,6 +1492,9 @@
 	},
 	"test": {
 		"defaultMessage": "Test"
+	},
+	"traffic-settings": {
+		"defaultMessage": "Traffic Exclusions"
 	},
 	"update-available": {
 		"defaultMessage": "Update Available: {latestVersion}"

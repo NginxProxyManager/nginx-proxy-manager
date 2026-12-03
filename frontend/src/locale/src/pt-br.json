@@ -1262,8 +1262,41 @@
 	"plus.traffic.collector-down": {
 		"defaultMessage": "The traffic collector is not listening. Check the backend log for errors on UDP port 5140."
 	},
+	"plus.traffic.exclude-hosts": {
+		"defaultMessage": "Domínios"
+	},
+	"plus.traffic.exclude-hosts-help": {
+		"defaultMessage": "Um por linha. *.example.com corresponde a todos os subdomínios de example.com."
+	},
+	"plus.traffic.exclude-ips": {
+		"defaultMessage": "IPs e redes de clientes"
+	},
+	"plus.traffic.exclude-ips-help": {
+		"defaultMessage": "Um por linha, por exemplo 192.168.1.20 ou 10.0.0.0/8."
+	},
+	"plus.traffic.exclude-paths": {
+		"defaultMessage": "Caminhos"
+	},
+	"plus.traffic.exclude-paths-help": {
+		"defaultMessage": "Um por linha, comparado a partir do início do caminho, por exemplo /api/heartbeat. A query string é ignorada."
+	},
+	"plus.traffic.exclusions": {
+		"defaultMessage": "Exclusões"
+	},
+	"plus.traffic.exclusions-intro": {
+		"defaultMessage": "As requisições que corresponderem a qualquer item abaixo ficam fora deste painel: gráficos, listas de mais acessados e feed ao vivo. O banimento automático continua verificando essas requisições, então uma exclusão não pode ser usada para escapar de um banimento."
+	},
+	"plus.traffic.exclusions-title": {
+		"defaultMessage": "Exclusões de tráfego"
+	},
 	"plus.traffic.footer": {
 		"defaultMessage": "{received} requests received since the backend started · {buffered} kept in memory"
+	},
+	"plus.traffic.footer-excluded": {
+		"defaultMessage": "{excluded} ocultadas por exclusões"
+	},
+	"plus.traffic.hover-paused": {
+		"defaultMessage": "Pausado enquanto o ponteiro está sobre a tabela"
 	},
 	"plus.traffic.kpi.bandwidth": {
 		"defaultMessage": "Bandwidth"
@@ -1459,6 +1492,9 @@
 	},
 	"test": {
 		"defaultMessage": "Testar"
+	},
+	"traffic-settings": {
+		"defaultMessage": "Exclusões de tráfego"
 	},
 	"update-available": {
 		"defaultMessage": "Atualização Disponível: {latestVersion}"

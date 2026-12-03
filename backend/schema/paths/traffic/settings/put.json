@@ -1,0 +1,91 @@
+{
+	"operationId": "updateTrafficSettings",
+	"summary": "Update the live traffic exclusion list",
+	"tags": [
+		"traffic"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"description": "Any subset of the lists. Each list given replaces the stored one; invalid entries are dropped.",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"exclude_ips": {
+							"type": "array",
+							"maxItems": 500,
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 255
+							},
+							"description": "Client IP addresses or CIDR networks",
+							"example": [
+								"10.0.0.0/8",
+								"192.168.1.20"
+							]
+						},
+						"exclude_hosts": {
+							"type": "array",
+							"maxItems": 500,
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 255
+							},
+							"description": "Domains; *.example.com matches every subdomain",
+							"example": [
+								"rustdesk.example.com"
+							]
+						},
+						"exclude_paths": {
+							"type": "array",
+							"maxItems": 500,
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 255
+							},
+							"description": "Path prefixes, case-insensitive, query string ignored",
+							"example": [
+								"/api/heartbeat"
+							]
+						}
+					}
+				},
+				"example": {
+					"exclude_ips": [
+						"10.0.0.0/8"
+					],
+					"exclude_hosts": [
+						"rustdesk.example.com"
+					],
+					"exclude_paths": [
+						"/api/heartbeat"
+					]
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/traffic-settings-object.json"
+					}
+				}
+			}
+		}
+	}
+}
