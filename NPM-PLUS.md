@@ -12,6 +12,7 @@ visible to admins only.
 | **Monitoring → Notifications** | Alert channels: Email (SMTP), Telegram, Discord, Slack, Microsoft Teams (Workflows), ntfy, Gotify, Pushover, or a signed JSON webhook. Events: monitor down, monitor recovered, IP banned, certificate expiring. |
 | **Security** | Manual IP/CIDR ban list with expiry, plus fail2ban-style **auto-ban**: banned when there are too many error responses or exploit-path probes (`/.env`, `/wp-login.php`, `/.git/` …) in a time window. Repeat offenders get longer bans. Whitelist and private-network bypass are included. |
 | **Access Lists → Rules** | A comment on every allow/deny line (stored in `access_list_client.comment`, shown in the UI only, never written to nginx config). |
+| **Hosts → Delete** | The delete dialog for proxy, redirection and 404 hosts and streams offers to delete the host's SSL certificate too (`src/modules/HostCertificate.tsx`). The backend keeps a certificate that another host still uses. |
 | **Dashboard** | Shows monitor health, req/s, error rate, active bans and a 15-minute traffic chart. |
 
 ## How it works

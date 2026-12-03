@@ -41,7 +41,8 @@ git merge upstream/develop
 ```
 
 Files where conflicts can happen: `backend/index.js`, `backend/routes/main.js`, `backend/logger.js`, the three host
-templates, `nginx.conf`, `SiteMenu.tsx`, `Router.tsx`, `EventFormatter.tsx` and the locale JSON files.
+templates, `nginx.conf`, `SiteMenu.tsx`, `Router.tsx`, `EventFormatter.tsx`, `DeleteConfirmModal.tsx`, the four host `TableWrapper.tsx` files and the
+locale JSON files.
 Each change there is only a few lines.
 
 ## Project goal

@@ -749,6 +749,12 @@
 	"plus.event.security.ban": {
 		"defaultMessage": "IP bị chặn"
 	},
+	"plus.host-cert.delete": {
+		"defaultMessage": "Xóa luôn chứng chỉ SSL của nó:"
+	},
+	"plus.host-cert.kept": {
+		"defaultMessage": "Đã xóa host, nhưng chứng chỉ SSL của nó được giữ lại: {error}"
+	},
 	"plus.menu.monitoring": {
 		"defaultMessage": "Giám sát"
 	},

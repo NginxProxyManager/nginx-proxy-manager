@@ -581,6 +581,12 @@
 	"plus.event.security.ban": {
 		"defaultMessage": "IP banned"
 	},
+	"plus.host-cert.delete": {
+		"defaultMessage": "Also delete its SSL certificate:"
+	},
+	"plus.host-cert.kept": {
+		"defaultMessage": "The host was deleted, but its SSL certificate was kept: {error}"
+	},
 	"plus.menu.monitoring": {
 		"defaultMessage": "Monitoring"
 	},
