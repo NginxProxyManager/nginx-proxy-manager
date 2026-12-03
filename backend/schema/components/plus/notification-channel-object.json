@@ -67,7 +67,7 @@
 		},
 		"config": {
 			"type": "object",
-			"description": "Settings for the channel type. Secret values (password, bot_token, webhook_url, token, api_token, secret) are returned as ******** and can be sent back unchanged to keep the stored value.\n\n- email: host, port, secure, username, password, from, to (required: host, port, from, to)\n- telegram: bot_token, chat_id\n- discord, slack, teams: webhook_url\n- ntfy: server_url, topic, token (required: topic)\n- gotify: server_url, token\n- pushover: user_key, api_token\n- webhook: url, secret (required: url)",
+			"description": "Settings for the channel type. Secret values (password, bot_token, webhook_url, token, api_token, secret) are returned as ******** and can be sent back unchanged to keep the stored value.\n\n- email: host, port, secure, username, password, from, to (required: host, port, from, to)\n- telegram: bot_token, chat_id\n- discord, slack, teams: webhook_url\n- ntfy: server_url, topic, token (required: topic)\n- gotify: server_url, token\n- pushover: user_key, api_token\n- webhook: url, secret (required: url)\n\nOptional formatting, with placeholders {{title}}, {{message}}, {{event}}, {{severity}}, {{time}}, {{details}} and {{data.<key>}}:\n- email: format (html or text, default html), subject (default \"[NPM] {{title}}\"), body (HTML for html format; empty uses the built-in layout)\n- every other type: title, message (empty keeps the default text)",
 			"example": {
 				"webhook_url": "********"
 			}

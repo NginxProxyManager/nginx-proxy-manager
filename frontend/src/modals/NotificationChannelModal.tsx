@@ -62,6 +62,13 @@ export const CHANNEL_FIELDS: Record<NotificationType, Field[]> = {
 };
 
 export const CHANNEL_TYPES = Object.keys(CHANNEL_FIELDS) as NotificationType[];
+
+const TEMPLATE_KEYS: Record<"email" | "other", string[]> = {
+	email: ["format", "subject", "body"],
+	other: ["title", "message"],
+};
+const PLACEHOLDERS = ["title", "message", "event", "severity", "time", "details", "data.ip", "data.name"];
+const DEFAULT_SUBJECT = "[NPM] {{title}}";
 export const EVENTS: NotificationEvent[] = ["monitor.down", "monitor.up", "security.ban", "certificate.expiring"];
 
 interface ShowProps {
@@ -89,6 +96,11 @@ const NotificationChannelModal = EasyModal.create(({ channel, visible, remove }:
 	const [error, setError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [testing, setTesting] = useState(false);
+	const [showFormat, setShowFormat] = useState(() =>
+		Object.values(TEMPLATE_KEYS)
+			.flat()
+			.some((k) => k !== "format" && !!channel?.config?.[k]),
+	);
 
 	const type = form.type as NotificationType;
 	const setCfg = (k: string, v: any) => setForm((f) => ({ ...f, config: { ...f.config, [k]: v } }));
@@ -215,6 +227,109 @@ const NotificationChannelModal = EasyModal.create(({ channel, visible, remove }:
 						)}
 					</div>
 					<div className="form-hint mb-3">{t(`plus.notify.help.${type}`)}</div>
+
+					<div className="mb-3">
+						<button
+							type="button"
+							className="btn btn-link p-0"
+							aria-expanded={showFormat}
+							onClick={() => setShowFormat((v) => !v)}
+						>
+							{showFormat ? "▾" : "▸"} {t("plus.notify.format.toggle")}
+						</button>
+						{showFormat ? (
+							<div className="card card-body mt-2">
+								{type === "email" ? (
+									<div className="row g-3">
+										<div className="col-md-4">
+											<label className="form-label" htmlFor="n-format">
+												{t("plus.notify.format.format")}
+											</label>
+											<select
+												id="n-format"
+												className="form-select"
+												value={form.config?.format || "html"}
+												onChange={(e) => setCfg("format", e.target.value)}
+											>
+												<option value="html">{t("plus.notify.format.html")}</option>
+												<option value="text">{t("plus.notify.format.text")}</option>
+											</select>
+										</div>
+										<div className="col-md-8">
+											<label className="form-label" htmlFor="n-subject">
+												{t("plus.notify.format.subject")}
+											</label>
+											<input
+												id="n-subject"
+												className="form-control"
+												maxLength={300}
+												value={form.config?.subject ?? ""}
+												placeholder={DEFAULT_SUBJECT}
+												onChange={(e) => setCfg("subject", e.target.value)}
+											/>
+										</div>
+										<div className="col-12">
+											<label className="form-label" htmlFor="n-body">
+												{t("plus.notify.format.body")}
+											</label>
+											<textarea
+												id="n-body"
+												className="form-control font-monospace"
+												rows={8}
+												maxLength={20000}
+												value={form.config?.body ?? ""}
+												placeholder={
+													(form.config?.format || "html") === "html"
+														? t("plus.notify.format.body-html-placeholder")
+														: t("plus.notify.format.body-text-placeholder")
+												}
+												onChange={(e) => setCfg("body", e.target.value)}
+											/>
+										</div>
+									</div>
+								) : (
+									<div className="row g-3">
+										<div className="col-12">
+											<label className="form-label" htmlFor="n-title">
+												{t("plus.notify.format.title")}
+											</label>
+											<input
+												id="n-title"
+												className="form-control"
+												maxLength={300}
+												value={form.config?.title ?? ""}
+												placeholder="{{title}}"
+												onChange={(e) => setCfg("title", e.target.value)}
+											/>
+										</div>
+										<div className="col-12">
+											<label className="form-label" htmlFor="n-message">
+												{t("plus.notify.format.message")}
+											</label>
+											<textarea
+												id="n-message"
+												className="form-control font-monospace"
+												rows={5}
+												maxLength={4000}
+												value={form.config?.message ?? ""}
+												placeholder="{{message}}"
+												onChange={(e) => setCfg("message", e.target.value)}
+											/>
+										</div>
+									</div>
+								)}
+								<div className="form-hint mt-2">
+									{t("plus.notify.format.placeholders")}{" "}
+									{PLACEHOLDERS.map((p) => (
+										<code key={p} className="me-1">{`{{${p}}}`}</code>
+									))}
+								</div>
+								<div className="form-hint">
+									{t(type === "email" ? "plus.notify.format.help-email" : "plus.notify.format.help")}
+								</div>
+							</div>
+						) : null}
+					</div>
 
 					<span className="form-label">{t("plus.notify.events")}</span>
 					<div className="form-selectgroup form-selectgroup-pills mb-3">

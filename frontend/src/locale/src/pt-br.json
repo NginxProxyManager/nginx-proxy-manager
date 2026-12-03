@@ -749,6 +749,12 @@
 	"plus.event.security.ban": {
 		"defaultMessage": "IP banned"
 	},
+	"plus.host-cert.delete": {
+		"defaultMessage": "Also delete its SSL certificate:"
+	},
+	"plus.host-cert.kept": {
+		"defaultMessage": "The host was deleted, but its SSL certificate was kept: {error}"
+	},
 	"plus.menu.monitoring": {
 		"defaultMessage": "Monitoring"
 	},
@@ -976,6 +982,45 @@
 	},
 	"plus.notify.field.webhookUrl": {
 		"defaultMessage": "Webhook URL"
+	},
+	"plus.notify.format.body": {
+		"defaultMessage": "Body"
+	},
+	"plus.notify.format.body-html-placeholder": {
+		"defaultMessage": "Leave empty to use the built-in layout. HTML is allowed."
+	},
+	"plus.notify.format.body-text-placeholder": {
+		"defaultMessage": "Leave empty for the default text."
+	},
+	"plus.notify.format.format": {
+		"defaultMessage": "Format"
+	},
+	"plus.notify.format.help": {
+		"defaultMessage": "Leave a field empty to keep the default text. The data placeholders show event details, such as the banned IP or the monitor name."
+	},
+	"plus.notify.format.help-email": {
+		"defaultMessage": "HTML emails also include a plain-text version. Values are escaped, so event data can't add markup. Use Send test to see the result."
+	},
+	"plus.notify.format.html": {
+		"defaultMessage": "HTML"
+	},
+	"plus.notify.format.message": {
+		"defaultMessage": "Message"
+	},
+	"plus.notify.format.placeholders": {
+		"defaultMessage": "Placeholders:"
+	},
+	"plus.notify.format.subject": {
+		"defaultMessage": "Subject"
+	},
+	"plus.notify.format.text": {
+		"defaultMessage": "Plain text"
+	},
+	"plus.notify.format.title": {
+		"defaultMessage": "Title"
+	},
+	"plus.notify.format.toggle": {
+		"defaultMessage": "Customize message format"
 	},
 	"plus.notify.help.discord": {
 		"defaultMessage": "Server Settings → Integrations → Webhooks → New Webhook → Copy URL."

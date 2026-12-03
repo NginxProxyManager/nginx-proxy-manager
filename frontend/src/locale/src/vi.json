@@ -749,6 +749,12 @@
 	"plus.event.security.ban": {
 		"defaultMessage": "IP bị chặn"
 	},
+	"plus.host-cert.delete": {
+		"defaultMessage": "Xóa luôn chứng chỉ SSL của nó:"
+	},
+	"plus.host-cert.kept": {
+		"defaultMessage": "Đã xóa host, nhưng chứng chỉ SSL của nó được giữ lại: {error}"
+	},
 	"plus.menu.monitoring": {
 		"defaultMessage": "Giám sát"
 	},
@@ -976,6 +982,45 @@
 	},
 	"plus.notify.field.webhookUrl": {
 		"defaultMessage": "Địa chỉ webhook"
+	},
+	"plus.notify.format.body": {
+		"defaultMessage": "Nội dung"
+	},
+	"plus.notify.format.body-html-placeholder": {
+		"defaultMessage": "Để trống để dùng bố cục mặc định. Có thể dùng HTML."
+	},
+	"plus.notify.format.body-text-placeholder": {
+		"defaultMessage": "Để trống để dùng văn bản mặc định."
+	},
+	"plus.notify.format.format": {
+		"defaultMessage": "Định dạng"
+	},
+	"plus.notify.format.help": {
+		"defaultMessage": "Để trống một trường để giữ văn bản mặc định. Các biến data hiển thị chi tiết sự kiện, như IP bị chặn hoặc tên monitor."
+	},
+	"plus.notify.format.help-email": {
+		"defaultMessage": "Email HTML cũng kèm phiên bản văn bản thuần. Các giá trị được thoát ký tự, nên dữ liệu sự kiện không thể chèn mã. Dùng Gửi thử để xem kết quả."
+	},
+	"plus.notify.format.html": {
+		"defaultMessage": "HTML"
+	},
+	"plus.notify.format.message": {
+		"defaultMessage": "Tin nhắn"
+	},
+	"plus.notify.format.placeholders": {
+		"defaultMessage": "Biến thay thế:"
+	},
+	"plus.notify.format.subject": {
+		"defaultMessage": "Tiêu đề email"
+	},
+	"plus.notify.format.text": {
+		"defaultMessage": "Văn bản thuần"
+	},
+	"plus.notify.format.title": {
+		"defaultMessage": "Tiêu đề"
+	},
+	"plus.notify.format.toggle": {
+		"defaultMessage": "Tùy chỉnh định dạng tin nhắn"
 	},
 	"plus.notify.help.discord": {
 		"defaultMessage": "Cài đặt máy chủ → Tích hợp → Webhook → Webhook mới → Sao chép URL."

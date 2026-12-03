@@ -7,6 +7,7 @@ import { Button, HasPermission, LoadingPage } from "src/components";
 import { useDeadHosts } from "src/hooks";
 import { T } from "src/locale";
 import { showDeadHostModal, showDeleteConfirmModal, showHelpModal } from "src/modals";
+import { certificateDeleteOption, deleteHostCertificate } from "src/modules/HostCertificate";
 import { DEAD_HOSTS, MANAGE } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
 import Table from "./Table";
@@ -93,14 +94,21 @@ export default function TableWrapper() {
 					isFiltered={!!search}
 					isFetching={isFetching}
 					onEdit={(id: number) => showDeadHostModal(id)}
-					onDelete={(id: number) =>
+					onDelete={(id: number) => {
+						const host = data?.find((h) => h.id === id);
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "dead-host" }} />,
-							onConfirm: () => handleDelete(id),
+							option: certificateDeleteOption(host, data),
+							onConfirm: async (withCertificate) => {
+								await handleDelete(id);
+								if (withCertificate && host?.certificateId) {
+									await deleteHostCertificate(host.certificateId, queryClient);
+								}
+							},
 							invalidations: [["dead-hosts"], ["dead-host", id]],
 							children: <T id="object.delete.content" tData={{ object: "dead-host" }} />,
-						})
-					}
+						});
+					}}
 					onDisableToggle={handleDisableToggle}
 					onNew={() => showDeadHostModal("new")}
 				/>
