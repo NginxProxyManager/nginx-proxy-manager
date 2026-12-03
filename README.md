@@ -345,10 +345,64 @@ official image, so you can skip this.
 sed -e 's/ENGINE=Aria/ENGINE=InnoDB/g' -e 's/ PAGE_CHECKSUM=1//g' -e 's/ TRANSACTIONAL=[01]//g' npm-db.sql > npm-db-innodb.sql
 ```
 
-**4. Change the `db` service** to the official image with a **new** data folder, as in
-[Option B](#option-b-mariadb-two-containers): `image: 'mariadb:10.11'`, `MARIADB_*` variables, the `healthcheck`,
-and `./mariadb:/var/lib/mysql` in place of your old folder (often `./mysql`). Keep the same database name, user and
-password as before, so the `app` service's `DB_MYSQL_*` settings stay unchanged.
+**4. Edit the `db` section of your `docker-compose.yml`.** Your compose file has two services: `app` (NPM Plus) and
+`db` (the database). Only `db` changes, in three places:
+
+- `image:` becomes `mariadb:10.11`, MariaDB's own image on Docker Hub
+- the volume points at a **new, empty** folder, `./mariadb`, so your old `./mysql` folder stays as a backup
+- a `healthcheck` is added, so Docker can tell when the database is ready
+
+Keep your passwords, database name and user exactly as they are. The `app` service and its `DB_MYSQL_*` settings
+don't change at all.
+
+Before (typical `jc21/mariadb-aria` setup; your passwords will differ):
+
+```yml
+  db:
+    image: 'jc21/mariadb-aria:latest'
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: 'npm'
+      MYSQL_DATABASE: 'npm'
+      MYSQL_USER: 'npm'
+      MYSQL_PASSWORD: 'npm'
+      MARIADB_AUTO_UPGRADE: '1'
+    volumes:
+      - ./mysql:/var/lib/mysql
+```
+
+After:
+
+```yml
+  db:
+    image: 'mariadb:10.11'                # was jc21/mariadb-aria
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: 'npm'        # same values as before, new MARIADB_ names
+      MARIADB_DATABASE: 'npm'
+      MARIADB_USER: 'npm'
+      MARIADB_PASSWORD: 'npm'
+      MARIADB_AUTO_UPGRADE: '1'
+    volumes:
+      - ./mariadb:/var/lib/mysql          # new folder; was ./mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+```
+
+If your passwords come from secret files (`MYSQL_ROOT_PASSWORD__FILE: /run/secrets/...`), keep those lines and the
+`secrets:` section, and rename the variables the same way (`MARIADB_ROOT_PASSWORD_FILE`, `MARIADB_PASSWORD_FILE`;
+note the official image uses a single underscore before `FILE`).
+
+Optionally, make the `app` service wait until the database is healthy by changing its `depends_on` to:
+
+```yml
+    depends_on:
+      db:
+        condition: service_healthy
+```
 
 **5. Start only the new database and import:**
 
@@ -358,6 +412,8 @@ sudo docker compose up -d db
 sudo docker compose ps db                   # wait until it shows "healthy"
 sudo docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD"' < npm-db.sql   # or npm-db-innodb.sql
 ```
+
+Using secret files? Use `-p"$(cat "$MARIADB_ROOT_PASSWORD_FILE")"` in place of `-p"$MARIADB_ROOT_PASSWORD"`.
 
 **6. Start NPM and check:**
 
