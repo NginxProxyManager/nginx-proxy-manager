@@ -8,6 +8,7 @@ import {
 	getSecuritySettings,
 	getSecurityStats,
 	getTrafficLive,
+	getTrafficSettings,
 	type Monitor,
 	type NotificationChannel,
 	type NotificationSettings,
@@ -15,6 +16,7 @@ import {
 	type SecuritySettings,
 	type SecurityStats,
 	type TrafficLive,
+	type TrafficSettings,
 } from "src/api/backend";
 
 export const useSecurityBans = (query?: string) =>
@@ -62,6 +64,12 @@ export const useTrafficLive = (window: number, host?: string, paused = false) =>
 		queryFn: () => getTrafficLive(window, host),
 		refetchInterval: paused ? false : 2000,
 		placeholderData: (prev) => prev,
+	});
+
+export const useTrafficSettings = () =>
+	useQuery<TrafficSettings, Error>({
+		queryKey: ["traffic-settings"],
+		queryFn: getTrafficSettings,
 	});
 
 export const usePlusOverview = () =>

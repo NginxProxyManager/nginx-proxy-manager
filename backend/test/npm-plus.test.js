@@ -1,6 +1,6 @@
 /**
  * NPM Plus unit tests: IP/CIDR handling (values written into nginx config),
- * traffic datagram parsing, monitor target parsing and the template snippet.
+ * traffic datagram parsing and exclusions, monitor target parsing and the template snippet.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,6 +11,7 @@ import { COMMENT_MAX, cleanComment } from "../lib/plus/comment.js";
 import { request } from "../lib/plus/http.js";
 import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
 import { parseExpected, parseHostPort } from "../lib/plus/monitor-utils.js";
+import { makeExclusionMatcher, sanitizeExclusions } from "../lib/plus/traffic-filter.js";
 import { parseDatagram } from "../lib/plus/traffic-parse.js";
 import utils from "../lib/utils.js";
 
@@ -187,6 +188,56 @@ describe("traffic datagram parsing", () => {
 	it("drops garbage", () => {
 		assert.equal(parseDatagram("<190>hello"), null);
 		assert.equal(parseDatagram("<190>x: {broken"), null);
+	});
+});
+
+describe("traffic exclusions", () => {
+	const req = (ip, host, uri) => ({ ip, host, uri });
+
+	it("keeps valid entries and drops invalid ones", () => {
+		const s = sanitizeExclusions({
+			exclude_ips: [" 10.0.0.0/8 ", "192.168.1.20", "not-an-ip", "10.0.0.0/8"],
+			exclude_hosts: ["RustDesk.Example.com.", "*.lan.example.com", "bad host", "a;b", ""],
+			exclude_paths: ["/API/Heartbeat", "no-slash", "/with space"],
+			unknown: ["x"],
+		});
+		assert.deepEqual(s, {
+			exclude_ips: ["10.0.0.0/8", "192.168.1.20"],
+			exclude_hosts: ["rustdesk.example.com", "*.lan.example.com"],
+			exclude_paths: ["/api/heartbeat"],
+		});
+		assert.deepEqual(sanitizeExclusions({}), { exclude_ips: [], exclude_hosts: [], exclude_paths: [] });
+	});
+
+	it("matches by client IP or network", () => {
+		const m = makeExclusionMatcher(sanitizeExclusions({ exclude_ips: ["10.0.0.0/8", "2001:db8::/32"] }));
+		assert.equal(m(req("10.1.2.3", "a.example.com", "/")), true);
+		assert.equal(m(req("2001:db8::5", "a.example.com", "/")), true);
+		assert.equal(m(req("11.1.2.3", "a.example.com", "/")), false);
+	});
+
+	it("matches exact domains and wildcard subdomains", () => {
+		const m = makeExclusionMatcher(
+			sanitizeExclusions({ exclude_hosts: ["rustdesk.example.com", "*.lan.example.com"] }),
+		);
+		assert.equal(m(req("1.2.3.4", "RustDesk.example.com", "/")), true);
+		assert.equal(m(req("1.2.3.4", "nas.lan.example.com", "/")), true);
+		assert.equal(m(req("1.2.3.4", "lan.example.com", "/")), false);
+		assert.equal(m(req("1.2.3.4", "evil-lan.example.com", "/")), false);
+		assert.equal(m(req("1.2.3.4", "other.example.com", "/")), false);
+	});
+
+	it("matches path prefixes, ignoring case and the query string", () => {
+		const m = makeExclusionMatcher(sanitizeExclusions({ exclude_paths: ["/api/heartbeat"] }));
+		assert.equal(m(req("1.2.3.4", "a.example.com", "/api/heartbeat")), true);
+		assert.equal(m(req("1.2.3.4", "a.example.com", "/API/Heartbeat?id=5")), true);
+		assert.equal(m(req("1.2.3.4", "a.example.com", "/x?next=/api/heartbeat")), false);
+		assert.equal(m(req("1.2.3.4", "a.example.com", "/api/login")), false);
+	});
+
+	it("excludes nothing when the lists are empty", () => {
+		const m = makeExclusionMatcher(sanitizeExclusions({}));
+		assert.equal(m(req("10.1.2.3", "a.example.com", "/api/heartbeat")), false);
 	});
 });
 

@@ -1,10 +1,11 @@
-import { IconBan, IconPlayerPause, IconPlayerPlay, IconX } from "@tabler/icons-react";
+import { IconBan, IconFilterOff, IconPlayerPause, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { HasPermission, LoadingPage, TimeChart } from "src/components";
-import { useTrafficLive } from "src/hooks";
+import { useTrafficLive, useTrafficSettings } from "src/hooks";
 import { showBanModal } from "src/modals/BanModal";
+import { showTrafficExclusionsModal } from "src/modals/TrafficExclusionsModal";
 import { ADMIN, VIEW } from "src/modules/Permissions";
 import { formatBytes, formatNumber, statusColor, t } from "src/modules/Plus";
 import type { TrafficTopRow } from "src/api/backend";
@@ -128,8 +129,20 @@ function TrafficDashboard() {
 	const [window, setWindow] = useState(300);
 	const [host, setHost] = useState<string | undefined>(undefined);
 	const [paused, setPaused] = useState(false);
+	// Freeze the tables while the pointer is over them, so rows don't move under the Ban button
+	const [hoverPaused, setHoverPaused] = useState(false);
 	const queryClient = useQueryClient();
-	const { data, isLoading, isError, error } = useTrafficLive(window, host, paused);
+	const { data, isLoading, isError, error } = useTrafficLive(window, host, paused || hoverPaused);
+	const { data: exclusions } = useTrafficSettings();
+	const exclusionCount = exclusions
+		? exclusions.excludeIps.length + exclusions.excludeHosts.length + exclusions.excludePaths.length
+		: 0;
+	const freeze = {
+		onMouseEnter: () => setHoverPaused(true),
+		onMouseLeave: () => setHoverPaused(false),
+		onFocus: () => setHoverPaused(true),
+		onBlur: () => setHoverPaused(false),
+	};
 
 	const chart = useMemo(() => {
 		if (!data) return null;
@@ -172,11 +185,17 @@ function TrafficDashboard() {
 			<div className="d-flex flex-wrap align-items-center gap-2 mb-3">
 				<h2 className="mb-0 me-auto">
 					{t("plus.traffic.title")}
-					{!paused && data.collector.listening && (
+					{!paused && !hoverPaused && data.collector.listening && (
 						<span
 							className="status-dot status-green status-dot-animated ms-2"
 							title={t("plus.traffic.live")}
 						/>
+					)}
+					{!paused && hoverPaused && (
+						<span className="badge bg-yellow-lt ms-2 fs-5 fw-normal align-middle">
+							<IconPlayerPause size={12} className="me-1" />
+							{t("plus.traffic.hover-paused")}
+						</span>
 					)}
 				</h2>
 				{host && (
@@ -203,6 +222,16 @@ function TrafficDashboard() {
 						</button>
 					))}
 				</div>
+				<button
+					type="button"
+					className="btn btn-sm btn-outline-secondary"
+					onClick={showTrafficExclusionsModal}
+					title={t("plus.traffic.exclusions-title")}
+				>
+					<IconFilterOff size={16} className="me-1" />
+					{t("plus.traffic.exclusions")}
+					{exclusionCount > 0 && <span className="badge bg-blue-lt ms-2">{exclusionCount}</span>}
+				</button>
 				<button
 					type="button"
 					className="btn btn-sm btn-outline-secondary"
@@ -300,7 +329,7 @@ function TrafficDashboard() {
 				</div>
 			</div>
 
-			<div className="row row-cards mb-3">
+			<div className="row row-cards mb-3" {...freeze}>
 				<div className="col-lg-4">
 					<TopTable title={t("plus.traffic.top-hosts")} rows={data.topHosts} onPick={setHost} />
 				</div>
@@ -312,7 +341,7 @@ function TrafficDashboard() {
 				</div>
 			</div>
 
-			<div className="card">
+			<div className="card" {...freeze}>
 				<div className="card-header">
 					<h3 className="card-title">{t("plus.traffic.recent")}</h3>
 				</div>
@@ -383,6 +412,8 @@ function TrafficDashboard() {
 					received: formatNumber(data.collector.received),
 					buffered: formatNumber(data.collector.bufferedEvents),
 				})}
+				{data.collector.excluded > 0 &&
+					` · ${t("plus.traffic.footer-excluded", { excluded: formatNumber(data.collector.excluded) })}`}
 				{host && (
 					<button type="button" className="btn btn-link btn-sm p-0 ms-2" onClick={() => setHost(undefined)}>
 						<IconX size={12} /> {t("plus.traffic.clear-filter")}

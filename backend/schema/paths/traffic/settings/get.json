@@ -1,0 +1,26 @@
+{
+	"operationId": "getTrafficSettings",
+	"summary": "Get the live traffic exclusion list",
+	"tags": [
+		"traffic"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/traffic-settings-object.json"
+					}
+				}
+			}
+		}
+	}
+}

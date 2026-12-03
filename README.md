@@ -56,7 +56,10 @@ Watch requests as they happen across every proxy host:
 - Requests per second split by status code (2xx / 3xx / 4xx / 5xx), plus average response time
 - Bandwidth, error rate and unique visitors
 - Top hosts, top client IPs and top paths. Click a host to filter, or ban an IP in one click
-- A live feed of recent requests
+- A live feed of recent requests. The tables freeze while your pointer is over them, so you can ban an IP without
+  chasing it
+- **Exclusions** keep internal traffic (for example RustDesk heartbeats) off the dashboard, matched by client
+  IP/network, domain or path. Auto-ban still checks excluded requests
 - Time windows from 1 minute to 1 hour
 
 ![Live traffic](assets/npm-plus/traffic.png)
