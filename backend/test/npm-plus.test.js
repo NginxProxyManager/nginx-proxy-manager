@@ -1,6 +1,7 @@
 /**
  * NPM Plus unit tests: IP/CIDR handling (values written into nginx config),
- * traffic datagram parsing and exclusions, monitor target parsing and the template snippet.
+ * traffic datagram parsing and exclusions, monitor target parsing, notification templates and the
+ * template snippet.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,6 +12,7 @@ import { COMMENT_MAX, cleanComment } from "../lib/plus/comment.js";
 import { request } from "../lib/plus/http.js";
 import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
 import { parseExpected, parseHostPort } from "../lib/plus/monitor-utils.js";
+import { applyTemplates, buildEmail, render } from "../lib/plus/notification-template.js";
 import { makeExclusionMatcher, sanitizeExclusions } from "../lib/plus/traffic-filter.js";
 import { parseDatagram } from "../lib/plus/traffic-parse.js";
 import utils from "../lib/utils.js";
@@ -271,5 +273,58 @@ describe("_npm_plus.conf template", () => {
 			const src = fs.readFileSync(new URL(`../templates/${t}.conf`, import.meta.url), "utf8");
 			assert.match(src, /\{% include "_npm_plus\.conf" %\}/, t);
 		}
+	});
+});
+
+describe("notification templates", () => {
+	const event = {
+		type: "security.ban",
+		severity: "warning",
+		title: "IP banned: 1.2.3.4",
+		message: "1.2.3.4 was banned.\nHost: <script>x</script>.example.com",
+		data: { ip: "1.2.3.4", minutes: 60, offences: ["a", "b"] },
+		at: "2026-12-03T17:29:52.123Z",
+	};
+
+	it("fills placeholders and ignores unknown ones", () => {
+		assert.equal(
+			render("{{ title }} | {{event}} | {{severity}} | {{time}} | {{data.ip}} | {{data.offences}} | {{nope}}", event),
+			"IP banned: 1.2.3.4 | security.ban | warning | 2026-12-03 17:29:52 UTC | 1.2.3.4 | a, b | ",
+		);
+		assert.equal(render("{{data.constructor}}{{data}}", event), "");
+		assert.equal(render("{{details}}", event), "Ip: 1.2.3.4\nMinutes: 60\nOffences: a, b");
+	});
+
+	it("escapes values in HTML", () => {
+		const out = render("<p>{{message}}</p>", event, true);
+		assert.equal(out, "<p>1.2.3.4 was banned.<br>Host: &lt;script&gt;x&lt;/script&gt;.example.com</p>");
+	});
+
+	it("builds the default HTML email with a text part", () => {
+		const mail = buildEmail({}, event);
+		assert.equal(mail.subject, "[NPM] IP banned: 1.2.3.4");
+		assert.match(mail.html, /<h1[^>]*>IP banned: 1\.2\.3\.4<\/h1>/);
+		assert.doesNotMatch(mail.html, /<script>/);
+		assert.match(mail.text, /^1\.2\.3\.4 was banned\./);
+	});
+
+	it("uses custom subject and bodies", () => {
+		const html = buildEmail({ subject: "Alert:\n{{title}}", body: "<b>{{data.ip}}</b><br>{{severity}}" }, event);
+		assert.equal(html.subject, "Alert: IP banned: 1.2.3.4");
+		assert.equal(html.html, "<b>1.2.3.4</b><br>warning");
+		assert.equal(html.text, "1.2.3.4\nwarning");
+
+		const text = buildEmail({ format: "text", body: "{{title}} <{{data.ip}}>" }, event);
+		assert.equal(text.html, undefined);
+		assert.equal(text.text, "IP banned: 1.2.3.4 <1.2.3.4>");
+	});
+
+	it("applies title and message templates for other channels", () => {
+		const out = applyTemplates({ title: "Ban {{data.ip}}", message: "Banned for {{data.minutes}} min" }, event);
+		assert.equal(out.title, "Ban 1.2.3.4");
+		assert.equal(out.message, "Banned for 60 min");
+		assert.equal(out.type, "security.ban");
+		assert.deepEqual(applyTemplates({}, event), event);
+		assert.equal(applyTemplates({ title: "{{nope}}" }, event).title, event.title);
 	});
 });

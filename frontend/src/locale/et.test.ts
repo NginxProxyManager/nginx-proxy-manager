@@ -15,6 +15,7 @@ const allowedIdentical = new Set([
 	"streams.tcp",
 	"streams.udp",
 	// NPM Plus: brand names and units
+	"plus.notify.format.html",
 	"plus.notify.field.port",
 	"plus.notify.type.discord",
 	"plus.notify.type.gotify",

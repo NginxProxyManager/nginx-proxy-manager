@@ -977,6 +977,45 @@
 	"plus.notify.field.webhookUrl": {
 		"defaultMessage": "Veebikonksu URL"
 	},
+	"plus.notify.format.body": {
+		"defaultMessage": "Sisu"
+	},
+	"plus.notify.format.body-html-placeholder": {
+		"defaultMessage": "Jäta tühjaks, et kasutada sisseehitatud kujundust. HTML on lubatud."
+	},
+	"plus.notify.format.body-text-placeholder": {
+		"defaultMessage": "Jäta tühjaks vaiketeksti jaoks."
+	},
+	"plus.notify.format.format": {
+		"defaultMessage": "Vorming"
+	},
+	"plus.notify.format.help": {
+		"defaultMessage": "Jäta väli tühjaks, et säilitada vaiketekst. Data-kohatäited näitavad sündmuse üksikasju, näiteks blokeeritud IP-d või monitori nime."
+	},
+	"plus.notify.format.help-email": {
+		"defaultMessage": "HTML-kirjad sisaldavad ka lihtteksti versiooni. Väärtused on varjestatud, nii et sündmuse andmed ei saa märgendust lisada. Tulemuse nägemiseks kasuta testi saatmist."
+	},
+	"plus.notify.format.html": {
+		"defaultMessage": "HTML"
+	},
+	"plus.notify.format.message": {
+		"defaultMessage": "Sõnum"
+	},
+	"plus.notify.format.placeholders": {
+		"defaultMessage": "Kohatäited:"
+	},
+	"plus.notify.format.subject": {
+		"defaultMessage": "Teema"
+	},
+	"plus.notify.format.text": {
+		"defaultMessage": "Lihttekst"
+	},
+	"plus.notify.format.title": {
+		"defaultMessage": "Pealkiri"
+	},
+	"plus.notify.format.toggle": {
+		"defaultMessage": "Kohanda sõnumi vormingut"
+	},
 	"plus.notify.help.discord": {
 		"defaultMessage": "Serveri seaded → Integratsioonid → Veebikonksud → Uus veebikonks → Kopeeri URL."
 	},

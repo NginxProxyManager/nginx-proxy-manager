@@ -107,6 +107,22 @@ expire (which usually means Let's Encrypt renewal is failing).
 
 Each channel picks which events it receives, and every channel has a **Send test** button.
 
+**Custom message format.** Open **Customize message format** on a channel to change what it sends:
+
+- **Email:** choose HTML (a styled layout by default) or plain text, and set your own subject and body. An HTML
+  body can be your own markup. Emails always include a plain-text version as well.
+- **Other channels:** set your own title and message.
+
+Templates use placeholders: `{{title}}`, `{{message}}`, `{{event}}`, `{{severity}}`, `{{time}}`, `{{details}}`
+(all event details, one per line) and `{{data.<key>}}` for a single detail, such as `{{data.ip}}`,
+`{{data.reason}}` or `{{data.name}}`. Leave a field empty to keep the default. Values are escaped in HTML
+emails, so request data such as a hostname can't add markup.
+
+```text
+Subject: [{{severity}}] {{title}}
+Body:    <h2>{{title}}</h2><p>{{message}}</p><p style="color:#888">{{time}}</p>
+```
+
 ![Notification channel](assets/npm-plus/notification-channel.png)
 
 ### Access list rule comments

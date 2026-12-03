@@ -4,6 +4,14 @@ import nodemailer from "nodemailer";
 import errs from "../lib/error.js";
 import { bus, NOTIFY_EVENTS, notify } from "../lib/plus/events.js";
 import { request } from "../lib/plus/http.js";
+import {
+	applyTemplates,
+	BODY_MAX,
+	buildEmail,
+	FORMATS,
+	MESSAGE_MAX,
+	SUBJECT_MAX,
+} from "../lib/plus/notification-template.js";
 import { notifier as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
 import { NotificationChannel } from "../models/plus.js";
@@ -18,10 +26,12 @@ const DEFAULT_SETTINGS = { cert_expiry_days: 14 };
 
 /**
  * Channel types: which config keys they take, which are required and which are secret.
+ * Every type also takes optional formatting templates: format, subject and body for email,
+ * title and message for the rest (see lib/plus/notification-template.js).
  */
 const TYPES = {
 	email: {
-		fields: ["host", "port", "secure", "username", "password", "from", "to"],
+		fields: ["host", "port", "secure", "username", "password", "from", "to", "format", "subject", "body"],
 		required: ["host", "port", "from", "to"],
 		secret: ["password"],
 	},
@@ -34,6 +44,10 @@ const TYPES = {
 	pushover: { fields: ["user_key", "api_token"], required: ["user_key", "api_token"], secret: ["api_token"] },
 	webhook: { fields: ["url", "secret"], required: ["url"], secret: ["secret"] },
 };
+for (const [type, def] of Object.entries(TYPES)) {
+	if (type !== "email") def.fields.push("title", "message");
+}
+const FIELD_MAX = { subject: SUBJECT_MAX, title: SUBJECT_MAX, body: BODY_MAX, message: MESSAGE_MAX };
 
 const state = {
 	sent: new Map(), // channel id -> [timestamps]
@@ -80,7 +94,7 @@ const sanitize = (data, existing = null) => {
 	for (const k of def.fields) {
 		let v = input[k];
 		if (v === MASK && existing?.config?.[k]) v = existing.config[k];
-		if (typeof v === "string") v = v.trim().slice(0, 2000);
+		if (typeof v === "string") v = v.trim().slice(0, FIELD_MAX[k] || 2000);
 		if (v !== undefined && v !== null && v !== "") config[k] = v;
 	}
 	for (const k of def.required) {
@@ -95,6 +109,9 @@ const sanitize = (data, existing = null) => {
 		config.port = Number.parseInt(config.port, 10);
 		if (!(config.port > 0 && config.port < 65536)) throw new errs.ValidationError("Invalid SMTP port");
 		config.secure = config.secure === true || config.secure === "true";
+		if (config.format !== undefined && !FORMATS.includes(config.format)) {
+			throw new errs.ValidationError(`"format" must be one of: ${FORMATS.join(", ")}`);
+		}
 	}
 
 	const events = (data.events ?? existing?.events ?? NOTIFY_EVENTS).filter((e) => NOTIFY_EVENTS.includes(e));
@@ -136,8 +153,9 @@ const postJson = async (url, payload, what, headers = {}) => {
  * @param {Object} channel  full (unmasked) channel row
  * @param {Object} event    {type, title, message, severity, data, at}
  */
-const deliver = async (channel, event) => {
+const deliver = async (channel, rawEvent) => {
 	const c = channel.config;
+	const event = channel.type === "email" ? rawEvent : applyTemplates(c, rawEvent);
 	const text = `${event.title}\n\n${event.message}`;
 
 	switch (channel.type) {
@@ -149,12 +167,7 @@ const deliver = async (channel, event) => {
 				auth: c.username ? { user: c.username, pass: c.password || "" } : undefined,
 				connectionTimeout: 15000,
 			});
-			await transport.sendMail({
-				from: c.from,
-				to: c.to,
-				subject: `[NPM] ${event.title}`,
-				text: `${event.message}\n\nEvent: ${event.type}\nTime: ${event.at}`,
-			});
+			await transport.sendMail({ from: c.from, to: c.to, ...buildEmail(c, event) });
 			return;
 		}
 		case "telegram":
@@ -167,7 +180,7 @@ const deliver = async (channel, event) => {
 			return postJson(
 				c.webhook_url,
 				{
-					username: "Nginx Proxy Manager",
+					username: "NPM Plus",
 					embeds: [
 						{
 							title: event.title,
@@ -394,7 +407,7 @@ const internalNotification = {
 				type: "test",
 				severity: "info",
 				title: "Test notification",
-				message: "If you can read this, Nginx Proxy Manager notifications are working.",
+				message: "If you can read this, NPM Plus notifications are working.",
 				data: {},
 				at: new Date().toISOString(),
 			});
