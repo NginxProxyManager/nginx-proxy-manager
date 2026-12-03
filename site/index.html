@@ -178,7 +178,8 @@
         <ul>
           <li>Requests per second by status class, plus response time and bandwidth</li>
           <li>Top hosts, client IPs and paths. Click a host to filter the view</li>
-          <li>Ban an IP in one click from the live request feed</li>
+          <li>Ban an IP in one click from the live request feed. The tables hold still while your pointer is over them</li>
+          <li><b>Exclusions</b> hide internal noise, such as client heartbeats, by IP, network, domain or path</li>
           <li>Time windows from 1 minute to 1 hour</li>
         </ul>
       </div>
@@ -220,6 +221,11 @@
         <p class="eyebrow">Notifications</p>
         <h3>Alerts wherever your team already is</h3>
         <p>Get alerted when a monitor goes down or comes back up, when an IP is banned, or when a certificate is close to expiring (a sign that Let's Encrypt renewal is failing).</p>
+        <ul>
+          <li>Styled HTML emails, or plain text if you prefer</li>
+          <li>Write your own subject, title and message for each channel</li>
+          <li>Placeholders like <code>{{title}}</code>, <code>{{severity}}</code> and <code>{{data.ip}}</code> fill in the details</li>
+        </ul>
         <div class="channels">
           <span>Email (SMTP)</span><span>Telegram</span><span>Microsoft Teams</span><span>Slack</span><span>Discord</span><span>ntfy</span><span>Gotify</span><span>Pushover</span><span>Signed webhook</span>
         </div>
@@ -247,7 +253,7 @@
     </div>
     <div class="cards">
       <div class="card"><div class="ic" style="background:#2fb344"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"/></svg></div><h4>Proxy hosts in seconds</h4><p>Set up forwarding domains, redirects, streams and 404 hosts without writing any nginx config.</p></div>
-      <div class="card"><div class="ic" style="background:#206bc4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg></div><h4>Free SSL</h4><p>Let's Encrypt certificates (including DNS challenges) that renew themselves, or bring your own.</p></div>
+      <div class="card"><div class="ic" style="background:#206bc4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg></div><h4>Free SSL</h4><p>Let's Encrypt certificates (including DNS challenges) that renew themselves, or bring your own. Delete a host and its certificate in one step.</p></div>
       <div class="card"><div class="ic" style="background:#f59f00"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg></div><h4>Access lists</h4><p>IP allow and deny rules plus HTTP basic auth for any host.</p></div>
       <div class="card"><div class="ic" style="background:#ae3ec9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></div><h4>Users and audit log</h4><p>Multiple users with permissions, and a log of every change, including NPM Plus actions.</p></div>
       <div class="card"><div class="ic" style="background:#d63939"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg></div><h4>Advanced config</h4><p>Add your own nginx directives to any host when you need more control.</p></div>
