@@ -13,8 +13,10 @@ rest of this file (written for upstream) disagrees, this section wins.
   only to the fork's remote (check `git remote -v`).
 - **CI is GitHub Actions** (`.github/workflows/npm-plus-image.yml`), not Jenkins. It runs the backend and
   frontend checks and publishes `ghcr.io/arvage/nginx-proxy-manager`.
-- `main` is production and only moves when a release is cut. Bumping `.version` is part of the release
-  process (README → "Making a release").
+- `main` is production and the GitHub default branch; `develop` is staging (image tag `:develop`, README →
+  "Staging server"). `main` is protected: it only changes through a PR with passing checks, and only moves
+  when a release is cut. Because `main` is the default, always pass `--base develop` when opening a PR.
+  Bumping `.version` is part of the release process (README → "Making a release").
 - **Every release gets written release notes**, not only GitHub's generated PR list. Publish with
   `gh release create vX.Y.Z -R arvage/nginx-proxy-manager --target main --title vX.Y.Z --notes-file <file>`,
   where the notes cover, in plain language: what's new, fixes, API changes, upgrade steps (or "no manual

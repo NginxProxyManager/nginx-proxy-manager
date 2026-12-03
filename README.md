@@ -2,7 +2,7 @@
 	<img src="frontend/public/images/logo-text-horizontal.svg" alt="NPM Plus" width="320">
 	<br><br>
 	<a href="https://github.com/arvage/nginx-proxy-manager/actions/workflows/npm-plus-image.yml">
-		<img src="https://img.shields.io/github/actions/workflow/status/arvage/nginx-proxy-manager/npm-plus-image.yml?branch=develop&style=for-the-badge&label=build">
+		<img src="https://img.shields.io/github/actions/workflow/status/arvage/nginx-proxy-manager/npm-plus-image.yml?branch=main&style=for-the-badge&label=build">
 	</a>
 	<a href="https://github.com/arvage/nginx-proxy-manager/releases/latest">
 		<img src="https://img.shields.io/github/v/release/arvage/nginx-proxy-manager?style=for-the-badge&label=release">
@@ -207,7 +207,7 @@ services:
 | --- | --- |
 | `latest` | the newest [release](https://github.com/arvage/nginx-proxy-manager/releases). **Use this in production.** |
 | `1.2.3`, `1.2`, `1` | a specific release, or the newest release in that minor/major series |
-| `develop` | the latest commit on the `develop` branch, for testing changes before they're released |
+| `develop` | the latest commit on the `develop` branch. **Staging only**: see [Staging server](#staging-server) |
 | `<branch-name>` | the latest commit on another branch, e.g. `feature-access-list-comments` |
 | `sha-<commit>` | one specific commit |
 
@@ -461,20 +461,25 @@ footer comes from the release, and the "Update available" notice compares it wit
 
 ### Making a release
 
-Day-to-day work lands in **`develop`**. **`main`** is production: it only moves forward when a release is cut,
-and every release is published from it.
+Day-to-day work lands in **`develop`**, which is staging. **`main`** is production and the repo's default branch:
+it only moves forward when a release is cut, every release is published from it, and it only accepts changes
+through a pull request with passing checks.
 
 1. **Merge everything you want to ship into `develop`** and wait for the GitHub Action to go green.
-2. **Bump `.version`** on `develop` to the new number (for example `1.1.0`). Use
+2. **Test it on staging**: on your [staging server](#staging-server), run `docker compose pull && docker compose up -d`
+   and check the changes.
+3. **Bump `.version`** on `develop` to the new number (for example `1.1.0`). Use
    [semantic versioning](https://semver.org): `1.0.1` for fixes, `1.1.0` for new features, `2.0.0` for changes
    that need manual steps on upgrade.
-3. **Open a pull request from `develop` into `main`** and merge it.
-4. On GitHub go to **Releases → Draft a new release**:
+4. **Open a pull request from `develop` into `main`** and merge it once the checks pass.
+5. On GitHub go to **Releases → Draft a new release**:
    - **Choose a tag:** type `v1.1.0` (with the `v`, matching `.version`) and pick **Create new tag on publish**
    - **Target:** `main`
-   - **Title:** `v1.1.0`, then click **Generate release notes** to list the merged pull requests
+   - **Title:** `v1.1.0`
+   - **Release notes:** write what's new, fixes, API changes and upgrade steps (or "no manual steps") in
+     plain language, then click **Generate release notes** to add the list of merged pull requests below them
    - Leave **Set as a pre-release** unticked for a normal release
-5. Click **Publish release**.
+6. Click **Publish release**.
 
 Publishing starts the **NPM Plus image** action, which runs the tests and pushes
 `ghcr.io/arvage/nginx-proxy-manager:1.1.0`, `:1.1`, `:1` and `:latest` (pre-releases skip `latest`). It takes
@@ -483,6 +488,39 @@ install sees "Update available: v1.1.0" in its footer within 15 minutes.
 
 The release tag must look like `v1.2.3`, or the build stops. If it doesn't match `.version`, the build still
 uses the tag's version and shows a warning, so bump `.version` in your next pull request.
+
+### Staging server
+
+Run a second NPM Plus on a separate test server or VM to try what's on `develop` before it's released. It uses
+the `develop` image, which is rebuilt about 5 minutes after every merge into `develop`.
+
+```yml
+services:
+  app:
+    image: 'ghcr.io/arvage/nginx-proxy-manager:develop'
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '81:81'
+      - '443:443'
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt
+```
+
+To update staging after a merge: `docker compose pull && docker compose up -d`.
+
+- **Use test domains** such as `app.staging.example.com`, pointed at the staging server. Never point production
+  domains at it.
+- **Certificates:** staging's Let's Encrypt certificates count toward the same weekly limits as production's for
+  the same registered domain, so keep the number of staging hosts small.
+- **Alerts:** send staging's notifications to a separate channel, so a staging monitor going down isn't mistaken for
+  production.
+- **Testing an upgrade on real data:** restore a copy of production's `data` folder (and its database dump, for
+  MariaDB). On that copy, certificate renewals will fail because the domains point at production, and its monitors
+  and notifications will duplicate production's, so pause them first.
+- The footer shows the version from `.version` on `develop`, so staging can show a version that hasn't been
+  released yet.
 
 ## Development
 
