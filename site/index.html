@@ -9,6 +9,7 @@
 <meta property="og:description" content="Nginx Proxy Manager with live traffic, uptime monitoring, alerts and automatic IP banning.">
 <meta property="og:image" content="assets/npm-plus/dashboard.png">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add("js");</script>
 <style>
   :root {
     --bg: #f6f8fb; --panel: #fff; --border: #e3e8ef; --text: #1d273b; --muted: #616876;
@@ -122,11 +123,94 @@
   footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 14px; }
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
   footer a { color: var(--muted); }
+
+  /* ---------- motion ---------- */
+  nav { position: sticky; }
+  nav .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); background: linear-gradient(90deg, var(--accent), #f59f00); }
+  nav a.link.active { color: var(--text); }
+
+  /* hero glow */
+  .hero { position: relative; overflow: hidden; }
+  .hero .wrap { position: relative; }
+  .glow { position: absolute; inset: -20% -10% auto; height: 760px; pointer-events: none; z-index: 0; }
+  .glow i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; animation: drift 18s ease-in-out infinite alternate; }
+  .glow i:nth-child(1) { width: 520px; height: 520px; left: 8%; top: 6%; background: #ffd3c2; }
+  .glow i:nth-child(2) { width: 460px; height: 460px; right: 6%; top: 0; background: #ffe7b3; animation-duration: 22s; animation-delay: -6s; }
+  .glow i:nth-child(3) { width: 380px; height: 380px; left: 42%; top: 30%; background: #d6e6fb; animation-duration: 26s; animation-delay: -12s; }
+  @keyframes drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(40px, 30px) scale(1.08); } 100% { transform: translate(-30px, 50px) scale(.95); } }
+
+  /* hero screenshot tilts back and flattens as you scroll */
+  .hero-stage { perspective: 1600px; }
+  .hero-shot { transform-origin: 50% 0; transform: rotateX(var(--tilt, 0deg)) scale(var(--zoom, 1)); will-change: transform; }
+
+  /* scroll reveal: only hidden when JS runs, so the page still works without it */
+  html.js [data-reveal] { opacity: 0; translate: 0 32px; transition: opacity .8s ease, translate .8s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--d, 0ms); }
+  html.js [data-reveal="left"] { translate: -48px 0; }
+  html.js [data-reveal="right"] { translate: 48px 0; }
+  html.js [data-reveal="zoom"] { translate: none; scale: .94; transition-property: opacity, scale; }
+  html.js [data-reveal].in { opacity: 1; translate: none; scale: none; }
+
+  /* interactive screenshots */
+  .frame { position: relative; transition: transform .25s ease, box-shadow .25s ease; }
+  .feature .frame { transform-style: preserve-3d; }
+  .feature .frame:hover { box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 28px 60px -18px rgba(16,24,40,.35); }
+  .frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.35), transparent 45%); }
+  .frame:hover::after { opacity: 1; }
+  .frame img { cursor: zoom-in; }
+  .frame .bar { align-items: center; }
+  .frame .hint { margin-left: auto; font-size: 11px; color: var(--muted); opacity: 0; transition: opacity .2s; }
+  .frame:hover .hint { opacity: 1; }
+
+  /* the live traffic shot scrolls through the whole page on hover */
+  .frame.crop img { transition: object-position 5s ease-in-out; }
+  .frame.crop:hover img { object-position: bottom; }
+
+  /* tabbed screenshots */
+  .tabs { display: flex; gap: 4px; margin-left: 10px; }
+  .tabs button { position: relative; overflow: hidden; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 6px; cursor: pointer; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.on { background: #eef1f6; color: var(--text); font-weight: 600; }
+  .tabs button.on::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); }
+  .tabs.auto button.on::after { animation: tabtime 5s linear forwards; }
+  @keyframes tabtime { to { transform: scaleX(1); } }
+  .stack { display: grid; aspect-ratio: 16 / 10; }
+  .stack img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; scale: 1.02; transition: opacity .5s ease, scale .6s ease; }
+  .stack img.on { opacity: 1; scale: 1; }
+  .stack img:not(.on) { pointer-events: none; }
+
+  /* channel chips and cards */
+  .channels span { transition: transform .15s, border-color .15s; }
+  .channels span:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .card { transition: transform .2s ease, box-shadow .2s ease; }
+  .card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+  .card:hover .ic { animation: pop .45s ease; }
+  @keyframes pop { 40% { transform: scale(1.15) rotate(-6deg); } }
+
+  /* lightbox */
+  dialog.lightbox { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; overflow: visible; }
+  dialog.lightbox::backdrop { background: rgba(15,22,34,.82); backdrop-filter: blur(4px); }
+  dialog.lightbox[open] { animation: lbin .25s ease; }
+  @keyframes lbin { from { opacity: 0; scale: .96; } }
+  .lightbox figure { margin: 0; }
+  .lightbox img { max-width: 92vw; max-height: 84vh; width: auto; height: auto; border-radius: 10px; box-shadow: 0 30px 80px rgba(0,0,0,.5); background: #fff; }
+  .lightbox figcaption { color: #e6edf6; text-align: center; font-size: 14px; margin-top: 12px; }
+  .lightbox button { position: fixed; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 22px; cursor: pointer; }
+  .lightbox button:hover { background: rgba(255,255,255,.28); }
+  .lightbox .prev { left: 18px; } .lightbox .next { right: 18px; }
+  .lightbox .close { top: 30px; right: 18px; translate: none; font-size: 20px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html.js [data-reveal] { opacity: 1; translate: none; scale: none; }
+    .hero-shot { transform: none; }
+  }
 </style>
 </head>
 <body>
 
 <nav>
+  <div class="progress" aria-hidden="true"></div>
   <div class="wrap">
     <a class="brand" href="#top"><img src="logo.svg" alt="">NPM <span class="plus">Plus</span></a>
     <a class="link opt" href="#features">Features</a>
@@ -136,11 +220,12 @@
 </nav>
 
 <header class="hero" id="top">
+  <div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="wrap">
-    <a class="pill" id="release" href="https://github.com/arvage/nginx-proxy-manager/releases/latest"><b>New</b> Releases and changelog</a>
-    <h1>Nginx Proxy Manager, <span>ready for production</span></h1>
-    <p class="lead">Everything you like about Nginx Proxy Manager, plus a live traffic dashboard, uptime monitoring, alerts, and automatic banning of scanners and brute-force attempts. It runs in the same container and uses the same data volume.</p>
-    <div class="cta">
+    <a class="pill" data-reveal id="release" href="https://github.com/arvage/nginx-proxy-manager/releases/latest"><b>New</b> Releases and changelog</a>
+    <h1 data-reveal style="--d:80ms">Nginx Proxy Manager, <span>ready for production</span></h1>
+    <p class="lead" data-reveal style="--d:160ms">Everything you like about Nginx Proxy Manager, plus a live traffic dashboard, uptime monitoring, alerts, and automatic banning of scanners and brute-force attempts. It runs in the same container and uses the same data volume.</p>
+    <div class="cta" data-reveal style="--d:240ms">
       <a class="btn btn-primary" href="#setup">Get started</a>
       <a class="btn btn-ghost" href="https://github.com/arvage/nginx-proxy-manager">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
@@ -148,30 +233,32 @@
       </a>
     </div>
 
-    <div class="hero-shot frame">
-      <div class="bar"><i></i><i></i><i></i></div>
-      <img src="assets/npm-plus/dashboard.png" alt="NPM Plus dashboard showing monitor health, requests per second, error rate and banned IPs" width="1440" height="900">
+    <div class="hero-stage" data-reveal="zoom" style="--d:320ms">
+      <div class="hero-shot frame">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <img src="assets/npm-plus/dashboard.png" alt="NPM Plus dashboard showing monitor health, requests per second, error rate and banned IPs" width="1440" height="900">
+      </div>
     </div>
 
     <div class="strip">
-      <div><b>Drop-in upgrade</b><span>Point your existing install at the new image</span></div>
-      <div><b>One container</b><span>No sidecars, agents or extra databases</span></div>
-      <div><b>Enforced by nginx</b><span>Banned clients get a 403 before reaching your app</span></div>
-      <div><b>amd64 + arm64</b><span>Multi-arch images on ghcr.io</span></div>
+      <div data-reveal style="--d:0ms"><b>Drop-in upgrade</b><span>Point your existing install at the new image</span></div>
+      <div data-reveal style="--d:90ms"><b>One container</b><span>No sidecars, agents or extra databases</span></div>
+      <div data-reveal style="--d:180ms"><b>Enforced by nginx</b><span>Banned clients get a 403 before reaching your app</span></div>
+      <div data-reveal style="--d:270ms"><b>amd64 + arm64</b><span>Multi-arch images on ghcr.io</span></div>
     </div>
   </div>
 </header>
 
 <section id="features">
   <div class="wrap">
-    <div class="section-head">
+    <div class="section-head" data-reveal>
       <p class="eyebrow">What's new</p>
       <h2>See what your proxy is doing, and act on it</h2>
       <p>The new pages are visible to admins only. You'll find them under Monitoring and Security in the top menu.</p>
     </div>
 
     <div class="feature">
-      <div class="copy">
+      <div class="copy" data-reveal="left">
         <p class="eyebrow">Live traffic</p>
         <h3>Every request across every host, as it happens</h3>
         <p>Nginx streams one line per request to the backend over UDP, so it never slows down your traffic.</p>
@@ -183,11 +270,11 @@
           <li>Time windows from 1 minute to 1 hour</li>
         </ul>
       </div>
-      <div class="frame crop"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/traffic.png" alt="Live traffic page" loading="lazy"></div>
+      <div class="frame crop" data-reveal="zoom" style="--d:120ms"><div class="bar"><i></i><i></i><i></i><span class="hint">Hover to scroll · click to enlarge</span></div><img src="assets/npm-plus/traffic.png" alt="Live traffic page" loading="lazy"></div>
     </div>
 
     <div class="feature flip">
-      <div class="copy">
+      <div class="copy" data-reveal="right">
         <p class="eyebrow">Uptime monitors</p>
         <h3>Find out a service is down before your users do</h3>
         <p>Monitor the server behind a proxy host, its public URL, any HTTP(S) address or any TCP port.</p>
@@ -198,11 +285,11 @@
           <li>Choose how many failed checks in a row trigger an alert</li>
         </ul>
       </div>
-      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/monitors.png" alt="Uptime monitors list" loading="lazy"></div>
+      <div class="frame" data-reveal="zoom" style="--d:120ms"><div class="bar"><i></i><i></i><i></i><div class="tabs" role="tablist"><button type="button" role="tab" class="on">Monitors</button><button type="button" role="tab">History</button></div></div><div class="stack"><img class="on" src="assets/npm-plus/monitors.png" alt="Uptime monitors list" loading="lazy"><img src="assets/npm-plus/monitor-history.png" alt="Monitor response-time and uptime history" loading="lazy"></div></div>
     </div>
 
     <div class="feature">
-      <div class="copy">
+      <div class="copy" data-reveal="left">
         <p class="eyebrow">Security</p>
         <h3>Ban IPs automatically, the way fail2ban does</h3>
         <p>Clients that probe for <code>/.env</code>, <code>/.git/</code> or <code>/wp-login.php</code>, or that cause too many errors, are blocked automatically.</p>
@@ -213,11 +300,11 @@
           <li>Bans are applied to stream hosts too</li>
         </ul>
       </div>
-      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/security-bans.png" alt="Banned IPs list" loading="lazy"></div>
+      <div class="frame" data-reveal="zoom" style="--d:120ms"><div class="bar"><i></i><i></i><i></i><div class="tabs" role="tablist"><button type="button" role="tab" class="on">Banned IPs</button><button type="button" role="tab">Auto-ban settings</button></div></div><div class="stack"><img class="on" src="assets/npm-plus/security-bans.png" alt="Banned IPs list" loading="lazy"><img src="assets/npm-plus/security-settings.png" alt="Auto-ban settings" loading="lazy"></div></div>
     </div>
 
     <div class="feature flip">
-      <div class="copy">
+      <div class="copy" data-reveal="right">
         <p class="eyebrow">Notifications</p>
         <h3>Alerts wherever your team already is</h3>
         <p>Get alerted when a monitor goes down or comes back up, when an IP is banned, or when a certificate is close to expiring (a sign that Let's Encrypt renewal is failing).</p>
@@ -230,53 +317,53 @@
           <span>Email (SMTP)</span><span>Telegram</span><span>Microsoft Teams</span><span>Slack</span><span>Discord</span><span>ntfy</span><span>Gotify</span><span>Pushover</span><span>Signed webhook</span>
         </div>
       </div>
-      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/notification-channel.png" alt="Notification channel settings" loading="lazy"></div>
+      <div class="frame" data-reveal="zoom" style="--d:120ms"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/notification-channel.png" alt="Notification channel settings" loading="lazy"></div>
     </div>
 
     <div class="feature">
-      <div class="copy">
+      <div class="copy" data-reveal="left">
         <p class="eyebrow">Access lists</p>
         <h3>Know why every address is on the list</h3>
         <p>Add a comment to each allow or deny rule, like <i>Office LAN</i>, <i>Admin VPN gateway</i> or <i>Old vendor range</i>. Comments show up in the UI only and are never written to the nginx config.</p>
       </div>
-      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/access-list-comments.png" alt="Access list rules with comments" loading="lazy"></div>
+      <div class="frame" data-reveal="zoom" style="--d:120ms"><div class="bar"><i></i><i></i><i></i></div><img src="assets/npm-plus/access-list-comments.png" alt="Access list rules with comments" loading="lazy"></div>
     </div>
   </div>
 </section>
 
 <section class="alt">
   <div class="wrap">
-    <div class="section-head">
+    <div class="section-head" data-reveal>
       <p class="eyebrow">Still all there</p>
       <h2>Everything from Nginx Proxy Manager</h2>
       <p>NPM Plus keeps NPM's features and adds to them. Nothing has been removed.</p>
     </div>
     <div class="cards">
-      <div class="card"><div class="ic" style="background:#2fb344"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"/></svg></div><h4>Proxy hosts in seconds</h4><p>Set up forwarding domains, redirects, streams and 404 hosts without writing any nginx config.</p></div>
-      <div class="card"><div class="ic" style="background:#206bc4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg></div><h4>Free SSL</h4><p>Let's Encrypt certificates (including DNS challenges) that renew themselves, or bring your own. Delete a host and its certificate in one step.</p></div>
-      <div class="card"><div class="ic" style="background:#f59f00"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg></div><h4>Access lists</h4><p>IP allow and deny rules plus HTTP basic auth for any host.</p></div>
-      <div class="card"><div class="ic" style="background:#ae3ec9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></div><h4>Users and audit log</h4><p>Multiple users with permissions, and a log of every change, including NPM Plus actions.</p></div>
-      <div class="card"><div class="ic" style="background:#d63939"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg></div><h4>Advanced config</h4><p>Add your own nginx directives to any host when you need more control.</p></div>
-      <div class="card"><div class="ic" style="background:#0ca678"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6a8 3 0 0 0 16 0v-6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></svg></div><h4>Your choice of database</h4><p>SQLite built in, or MySQL/MariaDB and Postgres if you prefer.</p></div>
+      <div class="card" data-reveal style="--d:0ms"><div class="ic" style="background:#2fb344"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"/></svg></div><h4>Proxy hosts in seconds</h4><p>Set up forwarding domains, redirects, streams and 404 hosts without writing any nginx config.</p></div>
+      <div class="card" data-reveal style="--d:90ms"><div class="ic" style="background:#206bc4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg></div><h4>Free SSL</h4><p>Let's Encrypt certificates (including DNS challenges) that renew themselves, or bring your own. Delete a host and its certificate in one step.</p></div>
+      <div class="card" data-reveal style="--d:180ms"><div class="ic" style="background:#f59f00"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg></div><h4>Access lists</h4><p>IP allow and deny rules plus HTTP basic auth for any host.</p></div>
+      <div class="card" data-reveal style="--d:0ms"><div class="ic" style="background:#ae3ec9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></div><h4>Users and audit log</h4><p>Multiple users with permissions, and a log of every change, including NPM Plus actions.</p></div>
+      <div class="card" data-reveal style="--d:90ms"><div class="ic" style="background:#d63939"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg></div><h4>Advanced config</h4><p>Add your own nginx directives to any host when you need more control.</p></div>
+      <div class="card" data-reveal style="--d:180ms"><div class="ic" style="background:#0ca678"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6a8 3 0 0 0 16 0v-6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></svg></div><h4>Your choice of database</h4><p>SQLite built in, or MySQL/MariaDB and Postgres if you prefer.</p></div>
     </div>
   </div>
 </section>
 
 <section id="setup">
   <div class="wrap">
-    <div class="section-head">
+    <div class="section-head" data-reveal>
       <p class="eyebrow">Quick setup</p>
       <h2>Up and running in a couple of minutes</h2>
       <p>One container with a built-in SQLite database. Back up the <code>data</code> folder and you've backed up everything.</p>
     </div>
     <div class="setup">
-      <ol class="steps">
+      <ol class="steps" data-reveal="left">
         <li><b>Install Docker</b><span>Any Linux host, amd64 or arm64.</span></li>
         <li><b>Create <code>docker-compose.yml</code></b><span>Copy the file on the right.</span></li>
         <li><b>Start it</b><span><code>docker compose up -d</code></span></li>
         <li><b>Log in on port 81</b><span>The first start takes a little longer while keys are generated.</span></li>
       </ol>
-      <div>
+      <div data-reveal="right" style="--d:120ms">
         <div class="code">
           <div class="head">docker-compose.yml <button class="copy-btn" data-copy="compose">Copy</button></div>
 <pre id="compose"><span class="k">services</span>:
@@ -299,7 +386,7 @@
 
 <section class="final alt">
   <div class="wrap">
-    <h2>Run your proxy with your eyes open</h2>
+    <h2 data-reveal>Run your proxy with your eyes open</h2>
     <p>Free and open source under the MIT license.</p>
     <div class="cta">
       <a class="btn btn-primary" href="#setup">Get started</a>
@@ -315,6 +402,13 @@
   </div>
 </footer>
 
+<dialog class="lightbox" aria-label="Screenshot">
+  <figure><img alt=""><figcaption></figcaption></figure>
+  <button type="button" class="prev" aria-label="Previous screenshot">&#8249;</button>
+  <button type="button" class="next" aria-label="Next screenshot">&#8250;</button>
+  <button type="button" class="close" aria-label="Close">&#10005;</button>
+</dialog>
+
 <script>
   // Show the latest release in the hero pill (falls back to the static text)
   fetch("https://api.github.com/repos/arvage/nginx-proxy-manager/releases/latest")
@@ -327,6 +421,99 @@
       btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy"; }, 1500);
     });
   }));
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  // Scroll reveal
+  const reveal = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add("in"); reveal.unobserve(e.target); }
+  }), { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll("[data-reveal]").forEach((el) => reveal.observe(el));
+
+  // Scroll progress bar, and the hero screenshot flattening out as you scroll
+  const nav = document.querySelector("nav");
+  const hero = document.querySelector(".hero-shot");
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    nav.style.setProperty("--p", max > 0 ? (scrollY / max).toFixed(4) : 0);
+    if (!still) {
+      const top = hero.getBoundingClientRect().top;
+      const t = Math.min(1, Math.max(0, (innerHeight - top) / (innerHeight * 0.75))); // 0 below the fold, 1 when well in view
+      hero.style.setProperty("--tilt", (18 * (1 - t)).toFixed(2) + "deg");
+      hero.style.setProperty("--zoom", (0.92 + 0.08 * t).toFixed(3));
+    }
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  addEventListener("resize", onScroll);
+  onScroll();
+
+  // Highlight the nav link of the section in view
+  const links = [...document.querySelectorAll("nav a.link[href^='#']")];
+  const spy = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (e.isIntersecting) links.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
+  }), { rootMargin: "-45% 0px -50% 0px" });
+  document.querySelectorAll("section[id]").forEach((sec) => spy.observe(sec));
+
+  // Feature screenshots tilt toward the pointer, with a soft glare
+  if (fine && !still) {
+    document.querySelectorAll(".feature .frame").forEach((frame) => {
+      frame.addEventListener("pointermove", (e) => {
+        const r = frame.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        frame.style.transform = `perspective(1100px) rotateX(${((0.5 - y) * 6).toFixed(2)}deg) rotateY(${((x - 0.5) * 8).toFixed(2)}deg) scale(1.015)`;
+        frame.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+        frame.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+      });
+      frame.addEventListener("pointerleave", () => { frame.style.transform = ""; });
+    });
+  }
+
+  // Tabbed screenshots: switch on click, and cycle by themselves while in view until clicked
+  document.querySelectorAll(".tabs").forEach((tabs) => {
+    const buttons = [...tabs.children];
+    const imgs = [...tabs.closest(".frame").querySelectorAll(".stack img")];
+    let current = 0, timer = null;
+    const show = (i) => {
+      current = i;
+      buttons.forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-selected", j === i); });
+      imgs.forEach((img, j) => img.classList.toggle("on", j === i));
+      if (timer) { tabs.classList.remove("auto"); void tabs.offsetWidth; tabs.classList.add("auto"); }
+    };
+    const stop = () => { clearInterval(timer); timer = null; tabs.classList.remove("auto"); };
+    show(0);
+    buttons.forEach((b, i) => b.addEventListener("click", () => { stop(); show(i); }));
+    if (still) return;
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !timer && !tabs.dataset.clicked) {
+        timer = setInterval(() => show((current + 1) % imgs.length), 5000);
+        tabs.classList.add("auto");
+      } else if (!e.isIntersecting && timer) stop();
+    }, { threshold: 0.5 }).observe(tabs.closest(".frame"));
+    buttons.forEach((b) => b.addEventListener("click", () => { tabs.dataset.clicked = "1"; }));
+  });
+
+  // Lightbox: click any screenshot to see it full size; arrow keys move between them
+  const box = document.querySelector(".lightbox");
+  const boxImg = box.querySelector("img"), boxCap = box.querySelector("figcaption");
+  const shots = [...document.querySelectorAll(".frame img")];
+  let at = 0;
+  const open = (i) => {
+    at = (i + shots.length) % shots.length;
+    boxImg.src = shots[at].src; boxImg.alt = shots[at].alt; boxCap.textContent = shots[at].alt;
+    if (!box.open) box.showModal();
+  };
+  shots.forEach((img, i) => img.addEventListener("click", () => open(i)));
+  box.querySelector(".prev").addEventListener("click", () => open(at - 1));
+  box.querySelector(".next").addEventListener("click", () => open(at + 1));
+  box.querySelector(".close").addEventListener("click", () => box.close());
+  box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") open(at - 1);
+    if (e.key === "ArrowRight") open(at + 1);
+  });
 </script>
 </body>
 </html>
