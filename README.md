@@ -16,7 +16,8 @@
 
 NPM Plus keeps everything Nginx Proxy Manager does (easy reverse proxying with free SSL, no nginx knowledge
 needed) and adds what you need to **run** a proxy in production: a live traffic dashboard, uptime monitoring with
-down detection, alerts, and IP banning with automatic blocking of scanners and brute-force attempts.
+down detection, alerts, IP banning with automatic blocking of scanners and brute-force attempts, and GeoIP with
+country blocking.
 
 It runs in the same single container and data volume, and it's a drop-in replacement for an existing NPM install.
 See the feature tour on the [NPM Plus website](https://arvage.github.io/nginx-proxy-manager/).
@@ -28,7 +29,8 @@ See the feature tour on the [NPM Plus website](https://arvage.github.io/nginx-pr
 | [**Live traffic dashboard**](#live-traffic) | Requests/sec by status code, response times, bandwidth, top hosts, IPs and paths, live request feed |
 | [**Uptime monitors**](#uptime-monitors-down-detector) | Down detection for proxy hosts, URLs and TCP ports, with uptime % and response-time history |
 | [**Notifications**](#notifications) | Alerts by email, Telegram, Teams, Slack, Discord, ntfy, Gotify, Pushover or webhook |
-| [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans plus fail2ban-style blocking of scanners and brute force, enforced by nginx |
+| [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans (403 or drop the connection, on every host or chosen ones) plus fail2ban-style blocking of ~90 known scanner paths and brute force, enforced by nginx |
+| [**GeoIP and country blocking**](#security-ip-banning-and-auto-ban) | Country, city and network owner for every banned and live IP; block or allow whole countries |
 | [**Access list rule comments**](#access-list-rule-comments) | A note on every allow/deny line, so you know why each address is there |
 | [**Dashboard overview**](#dashboard-overview) | Monitor health, traffic, error rate and active bans at a glance |
 | **Own releases** | NPM Plus has its own version numbers; the app's "Update available" notice follows [this repo's releases](https://github.com/arvage/nginx-proxy-manager/releases) |
@@ -60,6 +62,7 @@ Watch requests as they happen across every proxy host:
   chasing it
 - **Exclusions** keep internal traffic (for example RustDesk heartbeats) off the dashboard, matched by client
   IP/network, domain or path. Auto-ban still checks excluded requests
+- With GeoIP on, every client IP shows its country flag (hover for city and network owner)
 - Time windows from 1 minute to 1 hour
 
 ![Live traffic](assets/npm-plus/traffic.png)
@@ -88,7 +91,8 @@ Watch requests as they happen across every proxy host:
   router and VPN exploits …), checked against the decoded URI too. Bans last a day by default
 - Repeat offenders get longer bans automatically
 - **Whitelist**, plus a switch that never auto-bans private networks, so you can't lock yourself out from the LAN
-- Bans are enforced by nginx itself: banned clients get `403` before they reach your app, and streams are covered too
+- Bans are enforced by nginx itself: banned clients get `403` (or a dropped connection) before they reach your app,
+  and streams are covered too
 - **GeoIP** (optional, **Security → GeoIP**): every banned IP and every client on Live Traffic shows its country,
   city and network owner, the ban dialog shows where an address is before you ban it, and ban notifications include
   the location (`{{data.location}}`, `{{data.country}}` …). Uses the free [DB-IP Lite](https://db-ip.com) databases
@@ -102,6 +106,8 @@ Watch requests as they happen across every proxy host:
 ![Banned IPs](assets/npm-plus/security-bans.png)
 
 ![Auto-ban settings](assets/npm-plus/security-settings.png)
+
+![GeoIP and country blocking](assets/npm-plus/security-geoip.png)
 
 ### Notifications
 

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NPM Plus: Nginx Proxy Manager with monitoring, alerts and auto-ban</title>
-<meta name="description" content="A drop-in upgrade for Nginx Proxy Manager that adds live traffic, uptime monitoring, alerts and fail2ban-style IP banning. Same container, same data volume.">
+<meta name="description" content="A drop-in upgrade for Nginx Proxy Manager that adds live traffic, uptime monitoring, alerts, fail2ban-style IP banning and GeoIP country blocking. Same container, same data volume.">
 <meta property="og:title" content="NPM Plus">
-<meta property="og:description" content="Nginx Proxy Manager with live traffic, uptime monitoring, alerts and automatic IP banning.">
+<meta property="og:description" content="Nginx Proxy Manager with live traffic, uptime monitoring, alerts, automatic IP banning and country blocking.">
 <meta property="og:image" content="assets/npm-plus/dashboard.png">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <script>document.documentElement.classList.add("js");</script>
@@ -224,7 +224,7 @@
   <div class="wrap">
     <a class="pill" data-reveal id="release" href="https://github.com/arvage/nginx-proxy-manager/releases/latest"><b>New</b> Releases and changelog</a>
     <h1 data-reveal style="--d:80ms">Nginx Proxy Manager, <span>ready for production</span></h1>
-    <p class="lead" data-reveal style="--d:160ms">Everything you like about Nginx Proxy Manager, plus a live traffic dashboard, uptime monitoring, alerts, and automatic banning of scanners and brute-force attempts. It runs in the same container and uses the same data volume.</p>
+    <p class="lead" data-reveal style="--d:160ms">Everything you like about Nginx Proxy Manager, plus a live traffic dashboard, uptime monitoring, alerts, automatic banning of scanners and brute-force attempts, and country blocking. It runs in the same container and uses the same data volume.</p>
     <div class="cta" data-reveal style="--d:240ms">
       <a class="btn btn-primary" href="#setup">Get started</a>
       <a class="btn btn-ghost" href="https://github.com/arvage/nginx-proxy-manager">
@@ -267,6 +267,7 @@
           <li>Top hosts, client IPs and paths. Click a host to filter the view</li>
           <li>Ban an IP in one click from the live request feed. The tables hold still while your pointer is over them</li>
           <li><b>Exclusions</b> hide internal noise, such as client heartbeats, by IP, network, domain or path</li>
+          <li>A country flag next to every client IP, with the city and network owner on hover</li>
           <li>Time windows from 1 minute to 1 hour</li>
         </ul>
       </div>
@@ -291,16 +292,18 @@
     <div class="feature">
       <div class="copy" data-reveal="left">
         <p class="eyebrow">Security</p>
-        <h3>Ban IPs automatically, the way fail2ban does</h3>
-        <p>Clients that probe for <code>/.env</code>, <code>/.git/</code> or <code>/wp-login.php</code>, or that cause too many errors, are blocked automatically.</p>
+        <h3>Ban scanners automatically and block whole countries</h3>
+        <p>Clients that probe any of about 90 known exploit paths, such as <code>/.env</code>, <code>/.git/</code>, <code>/wp-login.php</code> or Log4Shell, or that cause too many errors, are banned for a day.</p>
         <ul>
-          <li>Ban single IPs or whole CIDR ranges, for an hour or permanently</li>
-          <li>Each repeat ban lasts longer, up to 7 days</li>
-          <li>A whitelist and a private-network bypass keep you from locking yourself out</li>
-          <li>Bans are applied to stream hosts too</li>
+          <li>Ban single IPs or whole CIDR ranges for an hour, a day, a month, permanently or any length you like</li>
+          <li>Answer with a 403 page, or drop the connection so scanners get nothing back</li>
+          <li>Ban on every host, or only on the proxy hosts you choose</li>
+          <li><b>GeoIP</b> shows the country, city and network owner of every banned IP</li>
+          <li><b>Country blocking</b>: block the countries you pick, or allow only the ones you pick</li>
+          <li>A whitelist and your LAN always get through, so you can't lock yourself out</li>
         </ul>
       </div>
-      <div class="frame" data-reveal="zoom" style="--d:120ms"><div class="bar"><i></i><i></i><i></i><div class="tabs" role="tablist"><button type="button" role="tab" class="on">Banned IPs</button><button type="button" role="tab">Auto-ban settings</button></div></div><div class="stack"><img class="on" src="assets/npm-plus/security-bans.png" alt="Banned IPs list" loading="lazy"><img src="assets/npm-plus/security-settings.png" alt="Auto-ban settings" loading="lazy"></div></div>
+      <div class="frame" data-reveal="zoom" style="--d:120ms"><div class="bar"><i></i><i></i><i></i><div class="tabs" role="tablist"><button type="button" role="tab" class="on">Banned IPs</button><button type="button" role="tab">Auto-ban</button><button type="button" role="tab">Countries</button></div></div><div class="stack"><img class="on" src="assets/npm-plus/security-bans.png" alt="Banned IPs with their country, city and network owner" loading="lazy"><img src="assets/npm-plus/security-settings.png" alt="Auto-ban settings" loading="lazy"><img src="assets/npm-plus/security-geoip.png" alt="GeoIP and country blocking settings" loading="lazy" style="object-position: bottom"></div></div>
     </div>
 
     <div class="feature flip">
