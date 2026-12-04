@@ -23,6 +23,8 @@ server {
 		proxy_set_header      X-NPM-Peer-Addr    $realip_remote_addr;
 		proxy_set_header      X-NPM-Peer-Secret  "{{NPM_PEER_SECRET}}";
 		proxy_pass            http://127.0.0.1:3000/;
+		# NPM Plus: let a proxy in front of port 81 see this too, so it doesn't buffer the live traffic stream
+		proxy_pass_header     X-Accel-Buffering;
 
 		proxy_read_timeout 15m;
 		proxy_send_timeout 15m;

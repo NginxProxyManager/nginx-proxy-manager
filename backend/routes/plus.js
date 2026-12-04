@@ -171,19 +171,73 @@ notifications.put(
 const traffic = newRouter();
 traffic.use(jwtdecode());
 traffic.options(/.*/, preflight);
+const liveOptions = (req) => {
+	const allowed = [60, 300, 900, 1800, 3600];
+	const w = Number.parseInt(req.query.window, 10);
+	const host = typeof req.query.host === "string" && req.query.host ? req.query.host.slice(0, 255) : null;
+	return { window: allowed.includes(w) ? w : 300, host };
+};
 traffic.get(
 	"/live",
-	h((req, res) => {
-		const allowed = [60, 300, 900, 1800, 3600];
-		const w = Number.parseInt(req.query.window, 10);
-		const host = typeof req.query.host === "string" && req.query.host ? req.query.host.slice(0, 255) : null;
-		return internalTraffic.getLive(
-			res.locals.access,
-			{ window: allowed.includes(w) ? w : 300, host },
-			internalSecurity.isBanned,
-		);
-	}),
+	h((req, res) => internalTraffic.getLive(res.locals.access, liveOptions(req), internalSecurity.isBanned)),
 );
+
+// Server-Sent Events: the /live object once a second, so charts update without polling.
+// The stream ends after a few minutes and the client reconnects, which re-checks the token.
+const STREAM_EVERY_MS = 1000;
+const STREAM_MAX_MS = 5 * 60 * 1000;
+traffic.get("/stream", async (req, res, next) => {
+	const opts = liveOptions(req);
+	const live = () => internalTraffic.getLive(res.locals.access, opts, internalSecurity.isBanned);
+	let first;
+	try {
+		// Checks permission before the stream opens, so errors still get a normal JSON response
+		first = await live();
+	} catch (err) {
+		debug(logger, `GET ${req.baseUrl}${req.path}: ${err}`);
+		return next(err);
+	}
+
+	res.status(200).set({
+		"Content-Type": "text/event-stream; charset=utf-8",
+		// no-transform keeps compression() from buffering the stream
+		"Cache-Control": "no-cache, no-store, no-transform",
+		// nginx: pass events through as they're written
+		"X-Accel-Buffering": "no",
+		Connection: "keep-alive",
+	});
+	res.flushHeaders();
+
+	let timer = null;
+	let maxAge = null;
+	let closed = false;
+	const stop = () => {
+		if (closed) return;
+		closed = true;
+		clearTimeout(timer);
+		clearTimeout(maxAge);
+		res.end();
+	};
+	maxAge = setTimeout(stop, STREAM_MAX_MS);
+	req.on("close", stop);
+
+	const send = (data) => {
+		if (!closed) res.write(`data: ${JSON.stringify(data)}\n\n`);
+	};
+	const tick = async () => {
+		if (closed) return;
+		try {
+			send(await live());
+		} catch (err) {
+			debug(logger, `GET ${req.baseUrl}${req.path}: ${err}`);
+			return stop();
+		}
+		// Aim just after each second boundary, when the previous second's bucket is complete
+		timer = setTimeout(tick, STREAM_EVERY_MS - (Date.now() % 1000) + 50);
+	};
+	send(first);
+	timer = setTimeout(tick, STREAM_EVERY_MS - (Date.now() % 1000) + 50);
+});
 traffic.get(
 	"/settings",
 	h((_, res) => internalTraffic.getSettings(res.locals.access)),

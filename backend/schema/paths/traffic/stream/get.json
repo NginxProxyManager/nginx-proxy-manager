@@ -1,0 +1,57 @@
+{
+	"operationId": "getTrafficStream",
+	"summary": "Stream live traffic statistics",
+	"tags": [
+		"traffic"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "query",
+			"name": "window",
+			"description": "Seconds to cover; other values fall back to 300",
+			"schema": {
+				"type": "integer",
+				"enum": [
+					60,
+					300,
+					900,
+					1800,
+					3600
+				],
+				"default": 300
+			},
+			"example": 300
+		},
+		{
+			"in": "query",
+			"name": "host",
+			"description": "Only include this host",
+			"schema": {
+				"type": "string",
+				"maxLength": 255
+			},
+			"example": "app.example.com"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"text/event-stream": {
+					"schema": {
+						"type": "string",
+						"description": "`data: <traffic-live object as JSON>` events"
+					}
+				}
+			}
+		}
+	},
+	"description": "Server-Sent Events (text/event-stream). Sends one `data:` event per second, each the same object as GET /traffic/live, and closes after 5 minutes so the client reconnects with a current token."
+}
