@@ -158,10 +158,15 @@ const internalTraffic = {
 		const nowSec = Math.floor(nowMs / 1000);
 		const sinceMs = nowMs - window * 1000;
 
-		// Chart series: per-second for short windows, coarser for long ones (max ~300 points)
+		// Chart series: per-second for short windows, coarser for long ones (max ~300 points).
+		// Buckets are aligned to the step and only complete ones are sent, so a point never changes
+		// between polls: the chart can scroll smoothly instead of reshaping every update. A few extra
+		// buckets before the window let the client keep the left edge filled while it scrolls.
 		const step = Math.max(1, Math.ceil(window / 300));
 		const series = [];
 		const startSec = nowSec - window + 1;
+		const lastBucket = Math.floor(nowSec / step) * step - step;
+		const firstBucket = lastBucket - (Math.ceil(window / step) + Math.ceil(8 / step) + 1) * step;
 
 		const totals = emptyBucket();
 		const statusCodes = new Map();
@@ -171,10 +176,11 @@ const internalTraffic = {
 		const agents = new Map();
 		const recent = [];
 
+		let source = state.buckets;
 		if (host) {
 			// Host filter: rebuild series from the event buffer
 			const filtered = new Map();
-			for (const e of eventsSince(sinceMs)) {
+			for (const e of eventsSince(firstBucket * 1000)) {
 				if (e.host !== host) continue;
 				const sec = Math.floor(e.ts / 1000);
 				let b = filtered.get(sec);
@@ -191,10 +197,10 @@ const internalTraffic = {
 					b.rt_count++;
 				}
 			}
-			internalTraffic._buildSeries(filtered, startSec, nowSec, step, series, totals);
-		} else {
-			internalTraffic._buildSeries(state.buckets, startSec, nowSec, step, series, totals);
+			source = filtered;
 		}
+		internalTraffic._buildSeries(source, firstBucket, lastBucket, step, series);
+		internalTraffic._sumBuckets(source, startSec, nowSec, totals);
 
 		for (const e of eventsSince(sinceMs)) {
 			if (host && e.host !== host) continue;
@@ -277,15 +283,24 @@ const internalTraffic = {
 		return clean;
 	},
 
-	_buildSeries: (buckets, startSec, nowSec, step, series, totals) => {
-		for (let s = startSec; s <= nowSec; s += step) {
+	/** Adds every per-second bucket in [fromSec, toSec] to totals (the KPIs cover the window exactly) */
+	_sumBuckets: (buckets, fromSec, toSec, totals) => {
+		for (let s = fromSec; s <= toSec; s++) {
+			const b = buckets.get(s);
+			if (!b) continue;
+			for (const k of Object.keys(totals)) totals[k] += b[k];
+		}
+	},
+
+	/** One point per step-aligned bucket, firstSec..lastSec being bucket starts */
+	_buildSeries: (buckets, firstSec, lastSec, step, series) => {
+		for (let s = firstSec; s <= lastSec; s += step) {
 			const point = { t: s * 1000, ...emptyBucket() };
-			for (let i = 0; i < step && s + i <= nowSec; i++) {
+			for (let i = 0; i < step; i++) {
 				const b = buckets.get(s + i);
 				if (!b) continue;
 				for (const k of Object.keys(b)) point[k] += b[k];
 			}
-			for (const k of Object.keys(totals)) totals[k] += point[k];
 			point.avg_ms = point.rt_count ? Math.round(point.rt_sum / point.rt_count) : null;
 			delete point.rt_sum;
 			delete point.rt_count;

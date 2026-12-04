@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import styles from "./TimeChart.module.css";
 
 export interface TimeSeries {
@@ -8,6 +8,17 @@ export interface TimeSeries {
 	values: number[];
 }
 
+export interface LiveOptions {
+	/** Visible time span */
+	windowMs: number;
+	/** How far behind "now" the right edge runs, so the newest point is already loaded when it scrolls in */
+	delayMs: number;
+	/** Server clock minus browser clock */
+	clockOffsetMs?: number;
+	/** Stop scrolling (e.g. while updates are paused) */
+	paused?: boolean;
+}
+
 interface Props {
 	times: number[]; // ms
 	series: TimeSeries[];
@@ -15,9 +26,15 @@ interface Props {
 	height?: number;
 	formatValue?: (v: number) => string;
 	ariaLabel: string;
+	/** Scroll continuously with time instead of redrawing in steps on each update */
+	live?: LiveOptions;
 }
 
 const PAD = { top: 12, right: 12, bottom: 24, left: 44 };
+const TICK_STEPS = [1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400].map(
+	(s) => s * 1000,
+);
+const EASE_MS = 250;
 
 const niceMax = (v: number) => {
 	if (v <= 0) return 4;
@@ -27,18 +44,50 @@ const niceMax = (v: number) => {
 	return nice * exp;
 };
 
-const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const fmtTimeFull = (ms: number) =>
-	new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const fmtTime = (ms: number, seconds: boolean) =>
+	new Date(ms).toLocaleTimeString([], {
+		hour: "2-digit",
+		minute: "2-digit",
+		...(seconds ? { second: "2-digit" } : {}),
+	});
+const fmtTimeFull = (ms: number) => fmtTime(ms, true);
+
+/**
+ * Live scrolling for the traffic charts. The right edge runs one bucket plus one poll behind the
+ * server clock, so each new point is already loaded when it scrolls into view.
+ */
+export const liveTrafficChart = (data: { window: number; step: number; generatedAt: string }): LiveOptions => ({
+	windowMs: data.window * 1000,
+	delayMs: data.step * 1000 + 3500,
+	clockOffsetMs: Date.parse(data.generatedAt) - Date.now(),
+});
+
+const reducedMotion = () =>
+	typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Small dependency-free SVG time chart: stacked areas or plain lines, one y-axis,
  * recessive grid, crosshair + tooltip on hover, legend above.
+ *
+ * The x-axis is time. Data is drawn once per update in its own coordinates and placed with a
+ * transform, so in live mode the chart scrolls every animation frame without re-rendering, and a
+ * change of scale eases instead of snapping.
  */
-export function TimeChart({ times, series, stacked = false, height = 220, formatValue = String, ariaLabel }: Props) {
+export function TimeChart({
+	times,
+	series,
+	stacked = false,
+	height = 220,
+	formatValue = String,
+	ariaLabel,
+	live,
+}: Props) {
+	const clipId = `tc${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 	const wrapRef = useRef<HTMLDivElement>(null);
+	const plotRef = useRef<SVGGElement>(null);
+	const ticksRef = useRef<SVGGElement>(null);
 	const [width, setWidth] = useState(600);
-	const [hover, setHover] = useState<number | null>(null);
+	const [hover, setHover] = useState<{ i: number; x: number } | null>(null);
 
 	useEffect(() => {
 		const el = wrapRef.current;
@@ -54,6 +103,13 @@ export function TimeChart({ times, series, stacked = false, height = 220, format
 	const n = times.length;
 	const innerW = Math.max(10, width - PAD.left - PAD.right);
 	const innerH = height - PAD.top - PAD.bottom;
+	const t0 = n ? times[0] : 0;
+
+	// Visible time span
+	const staticSpan = n > 1 ? times[n - 1] - times[0] : 1000;
+	const span = Math.max(1, live ? live.windowMs : staticSpan);
+	const pxPerMs = innerW / span;
+	const liveEnd = () => (live ? Date.now() + (live.clockOffsetMs || 0) - live.delayMs : 0);
 
 	const { layers, yMax } = useMemo(() => {
 		const acc = new Array(n).fill(0);
@@ -69,20 +125,91 @@ export function TimeChart({ times, series, stacked = false, height = 220, format
 		return { layers: out, yMax: niceMax(max) };
 	}, [series, stacked, n]);
 
-	const x = (i: number) => PAD.left + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
-	const y = (v: number) => PAD.top + innerH - (v / yMax) * innerH;
+	// Current view: right edge time and y scale, eased toward their targets
+	const view = useRef({ end: live ? liveEnd() : t0 + staticSpan, yMax, last: 0 });
+	const hovering = useRef(false);
 
-	const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * yMax);
-	const xTickEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 90))));
-
-	const onMove = (e: React.MouseEvent<SVGRectElement>) => {
-		const rect = (e.target as SVGRectElement).getBoundingClientRect();
-		const rel = (e.clientX - rect.left) / rect.width;
-		setHover(Math.max(0, Math.min(n - 1, Math.round(rel * (n - 1)))));
+	const apply = () => {
+		const v = view.current;
+		const start = v.end - span;
+		const dx = PAD.left + (t0 - start) * pxPerMs;
+		plotRef.current?.setAttribute(
+			"transform",
+			`translate(${dx} ${PAD.top + innerH}) scale(${pxPerMs} ${-innerH / v.yMax})`,
+		);
+		ticksRef.current?.setAttribute("transform", `translate(${dx} 0)`);
 	};
 
-	const tooltipLeft = hover === null ? 0 : x(hover);
-	const flip = tooltipLeft > width * 0.65;
+	// Without live mode, or with reduced motion, jump straight to the new view
+	const animate = !!live && !reducedMotion();
+	useLayoutEffect(() => {
+		if (!animate) {
+			view.current.end = live ? liveEnd() : t0 + staticSpan;
+			view.current.yMax = yMax;
+		}
+		apply();
+	});
+
+	useEffect(() => {
+		if (!animate) return;
+		let raf = 0;
+		const frame = (now: number) => {
+			const v = view.current;
+			const dt = v.last ? Math.min(100, now - v.last) : 16;
+			v.last = now;
+			const k = Math.min(1, dt / EASE_MS);
+			if (!live?.paused && !hovering.current) {
+				// Follow real time; a gap (resume, clock change) closes smoothly
+				const target = liveEnd();
+				const gap = target - v.end;
+				v.end = Math.abs(gap) > span ? target : v.end + gap * k;
+			}
+			v.yMax += (yMax - v.yMax) * k;
+			apply();
+			raf = requestAnimationFrame(frame);
+		};
+		raf = requestAnimationFrame(frame);
+		return () => {
+			cancelAnimationFrame(raf);
+			view.current.last = 0;
+		};
+	});
+
+	// Grid labels follow the target scale; the lines stay put while the data eases
+	const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * yMax);
+	const yTick = (f: number) => PAD.top + innerH - f * innerH;
+
+	// Time labels at round times, covering the view plus the room it scrolls into before the next update
+	const tickEvery = TICK_STEPS.find((s) => s * pxPerMs >= 80) ?? TICK_STEPS[TICK_STEPS.length - 1];
+	const tickEnd = (live ? liveEnd() + 30_000 : t0 + staticSpan) + tickEvery;
+	const xTicks: number[] = [];
+	for (let tm = Math.ceil((tickEnd - span - 2 * tickEvery) / tickEvery) * tickEvery; tm <= tickEnd; tm += tickEvery) {
+		xTicks.push(tm);
+	}
+	const showSeconds = tickEvery < 60_000;
+
+	const pointsFor = (vals: number[]) => vals.map((v, i) => `${times[i] - t0},${v}`);
+
+	const onMove = (e: React.MouseEvent<SVGRectElement>) => {
+		if (!n) return;
+		hovering.current = true;
+		const rect = (e.target as SVGRectElement).getBoundingClientRect();
+		const start = view.current.end - span;
+		const tm = start + (e.clientX - rect.left) / pxPerMs;
+		let best = 0;
+		for (let i = 1; i < n; i++) {
+			if (Math.abs(times[i] - tm) < Math.abs(times[best] - tm)) best = i;
+		}
+		setHover({ i: best, x: PAD.left + (times[best] - start) * pxPerMs });
+	};
+	const onLeave = () => {
+		hovering.current = false;
+		setHover(null);
+	};
+
+	const hoverIdx = hover && hover.i < n ? hover.i : null;
+	const yAt = (v: number) => PAD.top + innerH - (v / view.current.yMax) * innerH;
+	const flip = hover ? hover.x > width * 0.65 : false;
 
 	return (
 		<div className={styles.wrap} ref={wrapRef}>
@@ -97,46 +224,70 @@ export function TimeChart({ times, series, stacked = false, height = 220, format
 				</div>
 			)}
 			<svg width={width} height={height} role="img" aria-label={ariaLabel} className={styles.svg}>
-				{ticks.map((tv) => (
-					<g key={tv}>
-						<line x1={PAD.left} x2={PAD.left + innerW} y1={y(tv)} y2={y(tv)} className={styles.grid} />
-						<text x={PAD.left - 6} y={y(tv)} className={styles.axisY}>
+				<defs>
+					<clipPath id={`${clipId}-plot`}>
+						<rect x={PAD.left} y={0} width={innerW} height={PAD.top + innerH + 1} />
+					</clipPath>
+					<clipPath id={`${clipId}-axis`}>
+						<rect x={PAD.left - 30} y={PAD.top + innerH} width={innerW + 42} height={PAD.bottom} />
+					</clipPath>
+				</defs>
+				{ticks.map((tv, i) => (
+					<g key={i}>
+						<line
+							x1={PAD.left}
+							x2={PAD.left + innerW}
+							y1={yTick(i / 4)}
+							y2={yTick(i / 4)}
+							className={styles.grid}
+						/>
+						<text x={PAD.left - 6} y={yTick(i / 4)} className={styles.axisY}>
 							{formatValue(tv)}
 						</text>
 					</g>
 				))}
-				{times.map((tm, i) =>
-					i % xTickEvery === 0 ? (
-						<text key={tm} x={x(i)} y={height - 6} className={styles.axisX}>
-							{fmtTime(tm)}
-						</text>
-					) : null,
-				)}
-				{layers.map((l) => {
-					if (!n) return null;
-					const top = l.upper.map((v, i) => `${x(i)},${y(v)}`).join(" ");
-					const bottom = l.lower
-						.map((v, i) => `${x(i)},${y(v)}`)
-						.reverse()
-						.join(" ");
-					return (
-						<g key={l.key}>
-							{stacked && <polygon points={`${top} ${bottom}`} fill={l.color} fillOpacity={0.35} />}
-							<polyline
-								points={top}
-								fill="none"
-								stroke={l.color}
-								strokeWidth={2}
-								strokeLinejoin="round"
-							/>
-						</g>
-					);
-				})}
-				{hover !== null && (
+				<g clipPath={`url(#${clipId}-axis)`}>
+					<g ref={ticksRef}>
+						{xTicks.map((tm) => (
+							<text key={tm} x={(tm - t0) * pxPerMs} y={height - 6} className={styles.axisX}>
+								{fmtTime(tm, showSeconds)}
+							</text>
+						))}
+					</g>
+				</g>
+				<g clipPath={`url(#${clipId}-plot)`}>
+					<g ref={plotRef}>
+						{n > 0 &&
+							layers.map((l) => {
+								const top = pointsFor(l.upper);
+								const bottom = pointsFor(l.lower).reverse();
+								return (
+									<g key={l.key}>
+										{stacked && (
+											<polygon
+												points={`${top.join(" ")} ${bottom.join(" ")}`}
+												fill={l.color}
+												fillOpacity={0.35}
+											/>
+										)}
+										<polyline
+											points={top.join(" ")}
+											fill="none"
+											stroke={l.color}
+											strokeWidth={2}
+											strokeLinejoin="round"
+											vectorEffect="non-scaling-stroke"
+										/>
+									</g>
+								);
+							})}
+					</g>
+				</g>
+				{hover !== null && hoverIdx !== null && (
 					<g>
 						<line
-							x1={x(hover)}
-							x2={x(hover)}
+							x1={hover.x}
+							x2={hover.x}
 							y1={PAD.top}
 							y2={PAD.top + innerH}
 							className={styles.crosshair}
@@ -144,8 +295,8 @@ export function TimeChart({ times, series, stacked = false, height = 220, format
 						{layers.map((l) => (
 							<circle
 								key={l.key}
-								cx={x(hover)}
-								cy={y(l.upper[hover])}
+								cx={hover.x}
+								cy={yAt(l.upper[hoverIdx])}
 								r={4}
 								fill={l.color}
 								className={styles.dot}
@@ -161,20 +312,20 @@ export function TimeChart({ times, series, stacked = false, height = 220, format
 					height={innerH}
 					fill="transparent"
 					onMouseMove={onMove}
-					onMouseLeave={() => setHover(null)}
+					onMouseLeave={onLeave}
 				/>
 			</svg>
-			{hover !== null && times[hover] !== undefined && (
+			{hover !== null && hoverIdx !== null && (
 				<div
 					className={styles.tooltip}
-					style={flip ? { right: width - tooltipLeft + 12 } : { left: tooltipLeft + 12 }}
+					style={flip ? { right: width - hover.x + 12 } : { left: hover.x + 12 }}
 				>
-					<div className={styles.tooltipTitle}>{fmtTimeFull(times[hover])}</div>
+					<div className={styles.tooltipTitle}>{fmtTimeFull(times[hoverIdx])}</div>
 					{[...series].reverse().map((s) => (
 						<div key={s.key} className={styles.tooltipRow}>
 							<span className={styles.swatch} style={{ background: s.color }} />
 							<span>{s.label}</span>
-							<strong>{formatValue(s.values[hover] || 0)}</strong>
+							<strong>{formatValue(s.values[hoverIdx] || 0)}</strong>
 						</div>
 					))}
 				</div>

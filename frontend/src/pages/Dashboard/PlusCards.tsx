@@ -1,7 +1,7 @@
 import { IconActivity, IconActivityHeartbeat, IconBan, IconHeartbeat } from "@tabler/icons-react";
 import type { ElementType } from "react";
 import { useNavigate } from "react-router-dom";
-import { TimeChart } from "src/components";
+import { liveTrafficChart, TimeChart } from "src/components";
 import { usePlusOverview, useSecurityStats, useTrafficLive } from "src/hooks";
 import { formatNumber, t } from "src/modules/Plus";
 
@@ -126,6 +126,7 @@ export default function PlusCards() {
 								height={160}
 								formatValue={(v) => (v >= 10 ? Math.round(v).toString() : v.toFixed(1))}
 								ariaLabel={t("plus.dash.traffic-15m")}
+								live={liveTrafficChart(traffic)}
 							/>
 						</div>
 					</div>
