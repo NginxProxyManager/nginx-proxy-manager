@@ -257,30 +257,33 @@ export function TimeChart({
 				</g>
 				<g clipPath={`url(#${clipId}-plot)`}>
 					<g ref={plotRef}>
-						{n > 0 &&
-							layers.map((l) => {
-								const top = pointsFor(l.upper);
-								const bottom = pointsFor(l.lower).reverse();
-								return (
-									<g key={l.key}>
-										{stacked && (
-											<polygon
-												points={`${top.join(" ")} ${bottom.join(" ")}`}
-												fill={l.color}
-												fillOpacity={0.35}
-											/>
-										)}
-										<polyline
-											points={top.join(" ")}
-											fill="none"
-											stroke={l.color}
-											strokeWidth={2}
-											strokeLinejoin="round"
-											vectorEffect="non-scaling-stroke"
+						{n > 0 && (
+							<>
+								{stacked &&
+									layers.map((l) => (
+										<polygon
+											key={`${l.key}-area`}
+											points={`${pointsFor(l.upper).join(" ")} ${pointsFor(l.lower).reverse().join(" ")}`}
+											fill={l.color}
+											fillOpacity={0.35}
 										/>
-									</g>
-								);
-							})}
+									))}
+								{/* Lines last to first: where an upper layer is empty its line lies on the one below,
+								    and the lower layer's color must win (otherwise the stack's top edge is always
+								    the last series' color, e.g. red 5xx with no 5xx at all) */}
+								{[...layers].reverse().map((l) => (
+									<polyline
+										key={`${l.key}-line`}
+										points={pointsFor(l.upper).join(" ")}
+										fill="none"
+										stroke={l.color}
+										strokeWidth={2}
+										strokeLinejoin="round"
+										vectorEffect="non-scaling-stroke"
+									/>
+								))}
+							</>
+						)}
 					</g>
 				</g>
 				{hover !== null && hoverIdx !== null && (
@@ -292,16 +295,19 @@ export function TimeChart({
 							y2={PAD.top + innerH}
 							className={styles.crosshair}
 						/>
-						{layers.map((l) => (
-							<circle
-								key={l.key}
-								cx={hover.x}
-								cy={yAt(l.upper[hoverIdx])}
-								r={4}
-								fill={l.color}
-								className={styles.dot}
-							/>
-						))}
+						{layers.map((l, li) =>
+							// In a stack, an empty layer has no dot of its own (it would cover the one below)
+							stacked && li > 0 && l.upper[hoverIdx] === l.lower[hoverIdx] ? null : (
+								<circle
+									key={l.key}
+									cx={hover.x}
+									cy={yAt(l.upper[hoverIdx])}
+									r={4}
+									fill={l.color}
+									className={styles.dot}
+								/>
+							),
+						)}
 					</g>
 				)}
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: hover layer only, data is also shown in tables */}
