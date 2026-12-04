@@ -11,7 +11,7 @@ import {
 	updateGeoipSettings,
 	updateSecuritySettings,
 } from "src/api/backend";
-import { Button, countryFlag, LoadingPage } from "src/components";
+import { Button, CountryFlag, LoadingPage } from "src/components";
 import { useGeoipSettings, useSecuritySettings } from "src/hooks";
 import { intl } from "src/locale";
 import { COUNTRY_CODES, countryName } from "src/modules/Countries";
@@ -158,7 +158,7 @@ function CountryBlockingCard() {
 						<div className="mb-2 d-flex flex-wrap gap-1">
 							{countries.map((c) => (
 								<span className="badge bg-blue-lt d-inline-flex align-items-center" key={c}>
-									<span className="me-1">{countryFlag(c)}</span>
+									<CountryFlag code={c} />
 									{countryName(c, intl.locale)}
 									<button
 										type="button"
@@ -187,7 +187,7 @@ function CountryBlockingCard() {
 										onChange={() => toggle(c.code)}
 									/>
 									<span className="form-check-label">
-										<span className="me-1">{countryFlag(c.code)}</span>
+										<CountryFlag code={c.code} />
 										{c.name} <span className="text-secondary small">{c.code}</span>
 									</span>
 								</label>
