@@ -2,7 +2,7 @@ import { IconBan, IconFilterOff, IconPlayerPause, IconPlayerPlay, IconX } from "
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";
-import { GeoLabel, HasPermission, LoadingPage, TimeChart } from "src/components";
+import { GeoLabel, HasPermission, LoadingPage, liveTrafficChart, TimeChart } from "src/components";
 import { useGeoipSettings, useTrafficLive, useTrafficSettings } from "src/hooks";
 import { showBanModal } from "src/modals/BanModal";
 import { showTrafficExclusionsModal } from "src/modals/TrafficExclusionsModal";
@@ -156,6 +156,7 @@ function TrafficDashboard() {
 		const perSec = (v: number) => v / data.step;
 		return {
 			times,
+			live: liveTrafficChart(data),
 			status: [
 				{ key: "s2", label: "2xx", color: SERIES_COLORS.s2, values: data.series.map((p) => perSec(p.s2)) },
 				{ key: "s3", label: "3xx", color: SERIES_COLORS.s3, values: data.series.map((p) => perSec(p.s3)) },
@@ -172,6 +173,7 @@ function TrafficDashboard() {
 			],
 		};
 	}, [data]);
+	const live = chart ? { ...chart.live, paused: paused || hoverPaused } : undefined;
 
 	const ban = (ip: string) =>
 		showBanModal({
@@ -283,6 +285,7 @@ function TrafficDashboard() {
 								stacked
 								formatValue={fmtRate}
 								ariaLabel={t("plus.traffic.chart.requests")}
+								live={live}
 							/>
 						</div>
 					</div>
@@ -331,6 +334,7 @@ function TrafficDashboard() {
 						height={140}
 						formatValue={(v) => `${Math.round(v)} ms`}
 						ariaLabel={t("plus.traffic.chart.latency")}
+						live={live}
 					/>
 				</div>
 			</div>
