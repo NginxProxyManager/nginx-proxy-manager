@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+	type GeoipSettings,
+	getGeoipSettings,
 	getMonitors,
 	getNotificationChannels,
 	getNotificationSettings,
@@ -77,4 +79,12 @@ export const usePlusOverview = () =>
 		queryKey: ["plus-overview"],
 		queryFn: getPlusOverview,
 		refetchInterval: 15 * 1000,
+	});
+
+export const useGeoipSettings = () =>
+	useQuery<GeoipSettings, Error>({
+		queryKey: ["geoip-settings"],
+		queryFn: getGeoipSettings,
+		// Poll while a download runs
+		refetchInterval: (q) => (q.state.data?.status?.updating ? 3000 : false),
 	});

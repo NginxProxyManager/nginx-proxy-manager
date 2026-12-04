@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
-import { createSecurityBan } from "src/api/backend";
-import { Button } from "src/components";
+import { createSecurityBan, type GeoInfo, lookupGeoip } from "src/api/backend";
+import { Button, GeoLabel } from "src/components";
 import { showSuccess } from "src/notifications";
 import { t } from "src/modules/Plus";
 
@@ -35,6 +35,26 @@ const BanModal = EasyModal.create(({ ip: initialIp = "", onSaved, visible, remov
 	const [duration, setDuration] = useState(1440);
 	const [error, setError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
+	const [geo, setGeo] = useState<GeoInfo | null>(null);
+
+	// Show where the address is, when GeoIP is on
+	useEffect(() => {
+		const value = ip.trim();
+		setGeo(null);
+		if (!/^[0-9a-fA-F:.]+(\/\d{1,3})?$/.test(value) || value.length < 7) return;
+		let cancelled = false;
+		const h = setTimeout(() => {
+			lookupGeoip(value)
+				.then((r) => {
+					if (!cancelled) setGeo(r.geo);
+				})
+				.catch(() => {});
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(h);
+		};
+	}, [ip]);
 
 	const submit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -76,6 +96,11 @@ const BanModal = EasyModal.create(({ ip: initialIp = "", onSaved, visible, remov
 							placeholder="203.0.113.10 or 203.0.113.0/24"
 							required
 						/>
+						{geo ? (
+							<div className="form-hint mt-2">
+								<GeoLabel geo={geo} />
+							</div>
+						) : null}
 					</div>
 					<div className="mb-3">
 						<label className="form-label" htmlFor="ban-reason">

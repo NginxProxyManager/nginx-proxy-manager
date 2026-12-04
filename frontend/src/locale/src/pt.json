@@ -350,6 +350,9 @@
 	"footer.github-fork": {
 		"defaultMessage": "Faz fork no GitHub"
 	},
+	"geoip-settings": {
+		"defaultMessage": "GeoIP Settings"
+	},
 	"host.flags.block-exploits": {
 		"defaultMessage": "Bloquear Exploits Comuns"
 	},
@@ -580,6 +583,66 @@
 	},
 	"plus.event.security.ban": {
 		"defaultMessage": "IP banned"
+	},
+	"plus.geoip.account-id": {
+		"defaultMessage": "Account ID"
+	},
+	"plus.geoip.col.location": {
+		"defaultMessage": "Location"
+	},
+	"plus.geoip.databases": {
+		"defaultMessage": "Databases"
+	},
+	"plus.geoip.db.asn": {
+		"defaultMessage": "Network owner (ASN)"
+	},
+	"plus.geoip.db.city": {
+		"defaultMessage": "Country and city"
+	},
+	"plus.geoip.downloading": {
+		"defaultMessage": "Downloading the databases. This can take a few minutes."
+	},
+	"plus.geoip.enabled": {
+		"defaultMessage": "Enable GeoIP"
+	},
+	"plus.geoip.enabled-help": {
+		"defaultMessage": "Labels IP addresses with their country, city and network owner. Downloads about 150 MB of database files a month from the provider into /data/geoip. Lookups run on this server, so no IP addresses are sent anywhere."
+	},
+	"plus.geoip.last-error": {
+		"defaultMessage": "The last update failed: {error}"
+	},
+	"plus.geoip.license-key": {
+		"defaultMessage": "License key"
+	},
+	"plus.geoip.loaded": {
+		"defaultMessage": "Loaded"
+	},
+	"plus.geoip.missing": {
+		"defaultMessage": "Not downloaded"
+	},
+	"plus.geoip.provider": {
+		"defaultMessage": "Database"
+	},
+	"plus.geoip.provider.dbip": {
+		"defaultMessage": "DB-IP Lite"
+	},
+	"plus.geoip.provider.dbip-help": {
+		"defaultMessage": "Free, no account needed. Updated monthly."
+	},
+	"plus.geoip.provider.maxmind": {
+		"defaultMessage": "MaxMind GeoLite2"
+	},
+	"plus.geoip.provider.maxmind-help": {
+		"defaultMessage": "Free with an account and usually a little more accurate. Get an account ID and license key at"
+	},
+	"plus.geoip.schedule": {
+		"defaultMessage": "Checked every 6 hours and downloaded again when out of date."
+	},
+	"plus.geoip.title": {
+		"defaultMessage": "GeoIP"
+	},
+	"plus.geoip.update-now": {
+		"defaultMessage": "Update now"
 	},
 	"plus.host-cert.delete": {
 		"defaultMessage": "Also delete its SSL certificate:"
@@ -1063,6 +1126,9 @@
 	},
 	"plus.security.tab.bans": {
 		"defaultMessage": "Banned IPs"
+	},
+	"plus.security.tab.geoip": {
+		"defaultMessage": "GeoIP"
 	},
 	"plus.security.tab.settings": {
 		"defaultMessage": "Auto-ban & whitelist"

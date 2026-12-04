@@ -83,6 +83,10 @@
 		{
 			"name": "traffic",
 			"description": "NPM Plus: live traffic statistics"
+		},
+		{
+			"name": "geoip",
+			"description": "NPM Plus: GeoIP databases and lookups"
 		}
 	],
 	"paths": {
@@ -498,6 +502,24 @@
 		"/traffic/overview": {
 			"get": {
 				"$ref": "./paths/traffic/overview/get.json"
+			}
+		},
+		"/geoip/settings": {
+			"get": {
+				"$ref": "./paths/geoip/settings/get.json"
+			},
+			"put": {
+				"$ref": "./paths/geoip/settings/put.json"
+			}
+		},
+		"/geoip/update": {
+			"post": {
+				"$ref": "./paths/geoip/update/post.json"
+			}
+		},
+		"/geoip/lookup": {
+			"get": {
+				"$ref": "./paths/geoip/lookup/get.json"
 			}
 		}
 	}

@@ -11,6 +11,7 @@ import {
 	IconShield,
 	IconShieldLock,
 	IconUser,
+	IconWorld,
 } from "@tabler/icons-react";
 import cn from "classnames";
 import type { AuditLog } from "src/api/backend";
@@ -35,6 +36,8 @@ const getEventValue = (event: AuditLog) => {
 			return event.meta?.ip || "N/A";
 		case "security-settings":
 			return event.meta?.autoBanEnabled ? "auto-ban on" : "auto-ban off";
+		case "geoip-settings":
+			return event.meta?.enabled ? `GeoIP on (${event.meta?.provider === "maxmind" ? "MaxMind" : "DB-IP"})` : "GeoIP off";
 		case "traffic-settings":
 			return `${(event.meta?.excludeIps || 0) + (event.meta?.excludeHosts || 0) + (event.meta?.excludePaths || 0)}`;
 		case "monitor":
@@ -90,6 +93,9 @@ const getIcon = (row: AuditLog) => {
 			break;
 		case "traffic-settings":
 			ico = <IconFilterOff size={16} className={c} />;
+			break;
+		case "geoip-settings":
+			ico = <IconWorld size={16} className={c} />;
 			break;
 		case "monitor":
 			ico = <IconActivityHeartbeat size={16} className={c} />;

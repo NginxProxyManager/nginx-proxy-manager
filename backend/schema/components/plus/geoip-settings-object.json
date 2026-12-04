@@ -1,0 +1,148 @@
+{
+	"type": "object",
+	"description": "GeoIP settings and database status",
+	"required": [
+		"enabled",
+		"provider",
+		"maxmind_account_id",
+		"maxmind_license_key"
+	],
+	"properties": {
+		"enabled": {
+			"type": "boolean",
+			"description": "Download the databases and label IPs. Off by default",
+			"example": true
+		},
+		"provider": {
+			"type": "string",
+			"enum": [
+				"dbip",
+				"maxmind"
+			],
+			"description": "dbip = DB-IP Lite (no account). maxmind = GeoLite2, needs an account ID and license key",
+			"example": "dbip"
+		},
+		"maxmind_account_id": {
+			"type": "string",
+			"maxLength": 20,
+			"example": "123456"
+		},
+		"maxmind_license_key": {
+			"type": "string",
+			"maxLength": 100,
+			"description": "Returned as ******** when set; send it back unchanged to keep it",
+			"example": "********"
+		},
+		"status": {
+			"type": "object",
+			"description": "Only returned by GET",
+			"properties": {
+				"ready": {
+					"type": "boolean",
+					"description": "The city database is loaded"
+				},
+				"updating": {
+					"type": "boolean"
+				},
+				"last_error": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"last_checked": {
+					"type": [
+						"string",
+						"null"
+					],
+					"format": "date-time"
+				},
+				"source": {
+					"type": "string",
+					"enum": [
+						"dbip",
+						"maxmind"
+					]
+				},
+				"city": {
+					"type": "object",
+					"properties": {
+						"available": {
+							"type": "boolean"
+						},
+						"size": {
+							"type": "integer",
+							"description": "Bytes"
+						},
+						"updated_on": {
+							"type": [
+								"string",
+								"null"
+							],
+							"format": "date-time"
+						},
+						"database_type": {
+							"type": [
+								"string",
+								"null"
+							],
+							"example": "DBIP-City-Lite"
+						},
+						"build_date": {
+							"type": [
+								"string",
+								"null"
+							],
+							"format": "date-time"
+						}
+					}
+				},
+				"asn": {
+					"type": "object",
+					"properties": {
+						"available": {
+							"type": "boolean"
+						},
+						"size": {
+							"type": "integer",
+							"description": "Bytes"
+						},
+						"updated_on": {
+							"type": [
+								"string",
+								"null"
+							],
+							"format": "date-time"
+						},
+						"database_type": {
+							"type": [
+								"string",
+								"null"
+							],
+							"example": "DBIP-City-Lite"
+						},
+						"build_date": {
+							"type": [
+								"string",
+								"null"
+							],
+							"format": "date-time"
+						}
+					}
+				}
+			}
+		},
+		"attribution": {
+			"type": "object",
+			"description": "Credit line to show next to GeoIP data",
+			"properties": {
+				"text": {
+					"type": "string"
+				},
+				"url": {
+					"type": "string"
+				}
+			}
+		}
+	}
+}

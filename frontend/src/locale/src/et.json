@@ -443,6 +443,9 @@
 	"form.unsaved-changes": {
 		"defaultMessage": "Sul on salvestamata muudatusi. Kas oled kindel, et soovid need tühistada?"
 	},
+	"geoip-settings": {
+		"defaultMessage": "GeoIP seaded"
+	},
 	"host.flags.block-exploits": {
 		"defaultMessage": "Blokeeri levinud ründed"
 	},
@@ -748,6 +751,66 @@
 	},
 	"plus.event.security.ban": {
 		"defaultMessage": "IP keelatud"
+	},
+	"plus.geoip.account-id": {
+		"defaultMessage": "Konto ID"
+	},
+	"plus.geoip.col.location": {
+		"defaultMessage": "Asukoht"
+	},
+	"plus.geoip.databases": {
+		"defaultMessage": "Andmebaasid"
+	},
+	"plus.geoip.db.asn": {
+		"defaultMessage": "Võrgu omanik (ASN)"
+	},
+	"plus.geoip.db.city": {
+		"defaultMessage": "Riik ja linn"
+	},
+	"plus.geoip.downloading": {
+		"defaultMessage": "Andmebaase laaditakse alla. See võib võtta mõne minuti."
+	},
+	"plus.geoip.enabled": {
+		"defaultMessage": "Luba GeoIP"
+	},
+	"plus.geoip.enabled-help": {
+		"defaultMessage": "Märgistab IP-aadressid riigi, linna ja võrgu omanikuga. Laadib pakkujalt kuus umbes 150 MB andmebaasifaile kausta /data/geoip. Päringud tehakse selles serveris, nii et IP-aadresse ei saadeta kuhugi."
+	},
+	"plus.geoip.last-error": {
+		"defaultMessage": "Viimane uuendus ebaõnnestus: {error}"
+	},
+	"plus.geoip.license-key": {
+		"defaultMessage": "Litsentsivõti"
+	},
+	"plus.geoip.loaded": {
+		"defaultMessage": "Laaditud"
+	},
+	"plus.geoip.missing": {
+		"defaultMessage": "Pole alla laaditud"
+	},
+	"plus.geoip.provider": {
+		"defaultMessage": "Andmebaas"
+	},
+	"plus.geoip.provider.dbip": {
+		"defaultMessage": "DB-IP Lite"
+	},
+	"plus.geoip.provider.dbip-help": {
+		"defaultMessage": "Tasuta, kontot pole vaja. Uuendatakse kord kuus."
+	},
+	"plus.geoip.provider.maxmind": {
+		"defaultMessage": "MaxMind GeoLite2"
+	},
+	"plus.geoip.provider.maxmind-help": {
+		"defaultMessage": "Tasuta kontoga ja tavaliselt veidi täpsem. Konto ID ja litsentsivõtme saad aadressilt"
+	},
+	"plus.geoip.schedule": {
+		"defaultMessage": "Kontrollitakse iga 6 tunni järel ja laaditakse uuesti, kui on aegunud."
+	},
+	"plus.geoip.title": {
+		"defaultMessage": "GeoIP"
+	},
+	"plus.geoip.update-now": {
+		"defaultMessage": "Uuenda kohe"
 	},
 	"plus.host-cert.delete": {
 		"defaultMessage": "Kustuta ka selle SSL-sertifikaat:"
@@ -1231,6 +1294,9 @@
 	},
 	"plus.security.tab.bans": {
 		"defaultMessage": "Keelatud IP-d"
+	},
+	"plus.security.tab.geoip": {
+		"defaultMessage": "GeoIP"
 	},
 	"plus.security.tab.settings": {
 		"defaultMessage": "Automaatne keelamine ja lubatud nimekiri"

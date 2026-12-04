@@ -67,7 +67,7 @@ const TEMPLATE_KEYS: Record<"email" | "other", string[]> = {
 	email: ["format", "subject", "body"],
 	other: ["title", "message"],
 };
-const PLACEHOLDERS = ["title", "message", "event", "severity", "time", "details", "data.ip", "data.name"];
+const PLACEHOLDERS = ["title", "message", "event", "severity", "time", "details", "data.ip", "data.location", "data.name"];
 const DEFAULT_SUBJECT = "[NPM] {{title}}";
 export const EVENTS: NotificationEvent[] = ["monitor.down", "monitor.up", "security.ban", "certificate.expiring"];
 

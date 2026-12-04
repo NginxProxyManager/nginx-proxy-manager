@@ -443,6 +443,9 @@
 	"form.unsaved-changes": {
 		"defaultMessage": "Bạn có các thay đổi chưa được lưu. Bạn có chắc chắn muốn hủy bỏ chúng không?"
 	},
+	"geoip-settings": {
+		"defaultMessage": "Cài đặt GeoIP"
+	},
 	"host.flags.block-exploits": {
 		"defaultMessage": "Chặn các hoạt động khai thác phổ biến"
 	},
@@ -748,6 +751,66 @@
 	},
 	"plus.event.security.ban": {
 		"defaultMessage": "IP bị chặn"
+	},
+	"plus.geoip.account-id": {
+		"defaultMessage": "ID tài khoản"
+	},
+	"plus.geoip.col.location": {
+		"defaultMessage": "Vị trí"
+	},
+	"plus.geoip.databases": {
+		"defaultMessage": "Cơ sở dữ liệu"
+	},
+	"plus.geoip.db.asn": {
+		"defaultMessage": "Chủ sở hữu mạng (ASN)"
+	},
+	"plus.geoip.db.city": {
+		"defaultMessage": "Quốc gia và thành phố"
+	},
+	"plus.geoip.downloading": {
+		"defaultMessage": "Đang tải cơ sở dữ liệu. Việc này có thể mất vài phút."
+	},
+	"plus.geoip.enabled": {
+		"defaultMessage": "Bật GeoIP"
+	},
+	"plus.geoip.enabled-help": {
+		"defaultMessage": "Gắn nhãn địa chỉ IP với quốc gia, thành phố và chủ sở hữu mạng. Tải khoảng 150 MB tệp cơ sở dữ liệu mỗi tháng từ nhà cung cấp vào /data/geoip. Việc tra cứu chạy trên máy chủ này nên không có địa chỉ IP nào bị gửi đi."
+	},
+	"plus.geoip.last-error": {
+		"defaultMessage": "Lần cập nhật gần nhất bị lỗi: {error}"
+	},
+	"plus.geoip.license-key": {
+		"defaultMessage": "Khóa giấy phép"
+	},
+	"plus.geoip.loaded": {
+		"defaultMessage": "Đã tải"
+	},
+	"plus.geoip.missing": {
+		"defaultMessage": "Chưa tải xuống"
+	},
+	"plus.geoip.provider": {
+		"defaultMessage": "Cơ sở dữ liệu"
+	},
+	"plus.geoip.provider.dbip": {
+		"defaultMessage": "DB-IP Lite"
+	},
+	"plus.geoip.provider.dbip-help": {
+		"defaultMessage": "Miễn phí, không cần tài khoản. Cập nhật hằng tháng."
+	},
+	"plus.geoip.provider.maxmind": {
+		"defaultMessage": "MaxMind GeoLite2"
+	},
+	"plus.geoip.provider.maxmind-help": {
+		"defaultMessage": "Miễn phí khi có tài khoản và thường chính xác hơn một chút. Lấy ID tài khoản và khóa giấy phép tại"
+	},
+	"plus.geoip.schedule": {
+		"defaultMessage": "Kiểm tra mỗi 6 giờ và tải lại khi đã cũ."
+	},
+	"plus.geoip.title": {
+		"defaultMessage": "GeoIP"
+	},
+	"plus.geoip.update-now": {
+		"defaultMessage": "Cập nhật ngay"
 	},
 	"plus.host-cert.delete": {
 		"defaultMessage": "Xóa luôn chứng chỉ SSL của nó:"
@@ -1231,6 +1294,9 @@
 	},
 	"plus.security.tab.bans": {
 		"defaultMessage": "IP bị chặn"
+	},
+	"plus.security.tab.geoip": {
+		"defaultMessage": "GeoIP"
 	},
 	"plus.security.tab.settings": {
 		"defaultMessage": "Tự động chặn & danh sách cho phép"

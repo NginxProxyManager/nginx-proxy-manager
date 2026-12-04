@@ -3,12 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteSecurityBan, type SecuritySettings, updateSecuritySettings } from "src/api/backend";
-import { Button, HasPermission, LoadingPage } from "src/components";
-import { useSecurityBans, useSecuritySettings, useSecurityStats } from "src/hooks";
+import { Button, GeoLabel, HasPermission, LoadingPage } from "src/components";
+import { useGeoipSettings, useSecurityBans, useSecuritySettings, useSecurityStats } from "src/hooks";
 import { showBanModal, showDeleteConfirmModal } from "src/modals";
 import { ADMIN, VIEW } from "src/modules/Permissions";
 import { relativeTime, t, toDate } from "src/modules/Plus";
 import { showError, showSuccess } from "src/notifications";
+import GeoipTab, { GeoipAttribution } from "./GeoipTab";
 
 const linesToList = (s: string) =>
 	s
@@ -21,6 +22,8 @@ function BansTab() {
 	const [debounced, setDebounced] = useState("");
 	const { data, isLoading, isError, error } = useSecurityBans(debounced || undefined);
 	const { data: stats } = useSecurityStats();
+	const { data: geoip } = useGeoipSettings();
+	const showGeo = !!data?.some((b) => b.geo);
 
 	useEffect(() => {
 		const h = setTimeout(() => setDebounced(query.trim()), 300);
@@ -110,6 +113,7 @@ function BansTab() {
 							<thead>
 								<tr>
 									<th>{t("plus.security.col.ip")}</th>
+									{showGeo ? <th>{t("plus.geoip.col.location")}</th> : null}
 									<th>{t("plus.security.col.reason")}</th>
 									<th>{t("plus.security.col.source")}</th>
 									<th>{t("plus.security.col.banned")}</th>
@@ -120,7 +124,7 @@ function BansTab() {
 							<tbody>
 								{data?.length === 0 && (
 									<tr>
-										<td colSpan={6} className="text-center text-secondary py-5">
+										<td colSpan={showGeo ? 7 : 6} className="text-center text-secondary py-5">
 											<IconShieldCheck size={32} className="mb-2 text-green" />
 											<div>{t("plus.security.no-bans")}</div>
 										</td>
@@ -129,6 +133,11 @@ function BansTab() {
 								{data?.map((b) => (
 									<tr key={b.id}>
 										<td className="font-monospace">{b.ip}</td>
+										{showGeo ? (
+											<td>
+												<GeoLabel geo={b.geo} />
+											</td>
+										) : null}
 										<td style={{ maxWidth: 420 }}>
 											<div className="text-truncate" title={b.reason}>
 												{b.reason}
@@ -184,6 +193,11 @@ function BansTab() {
 						</table>
 					</div>
 				)}
+				{showGeo ? (
+					<div className="card-footer text-end py-2">
+						<GeoipAttribution settings={geoip} />
+					</div>
+				) : null}
 			</div>
 		</>
 	);
@@ -418,14 +432,14 @@ function SettingsTab() {
 }
 
 function SecurityPage() {
-	const [tab, setTab] = useState<"bans" | "settings">("bans");
+	const [tab, setTab] = useState<"bans" | "settings" | "geoip">("bans");
 	return (
 		<div className="mt-4">
 			<div className="d-flex align-items-center mb-3">
 				<h2 className="mb-0 me-auto">{t("plus.security.title")}</h2>
 			</div>
 			<ul className="nav nav-tabs mb-3">
-				{(["bans", "settings"] as const).map((k) => (
+				{(["bans", "settings", "geoip"] as const).map((k) => (
 					<li className="nav-item" key={k}>
 						<a
 							href={`#${k}`}
@@ -440,7 +454,7 @@ function SecurityPage() {
 					</li>
 				))}
 			</ul>
-			{tab === "bans" ? <BansTab /> : <SettingsTab />}
+			{tab === "bans" ? <BansTab /> : tab === "settings" ? <SettingsTab /> : <GeoipTab />}
 		</div>
 	);
 }
