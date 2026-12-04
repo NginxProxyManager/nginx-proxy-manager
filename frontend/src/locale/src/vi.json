@@ -881,6 +881,12 @@
 	"plus.geoip.title": {
 		"defaultMessage": "GeoIP"
 	},
+	"plus.geoip.unknown": {
+		"defaultMessage": "Không rõ"
+	},
+	"plus.geoip.unknown-help": {
+		"defaultMessage": "Không có dữ liệu vị trí cho địa chỉ này. Mạng riêng, dải địa chỉ dành riêng (như địa chỉ dùng cho tài liệu) và một số dải mới cấp không có dữ liệu này."
+	},
 	"plus.geoip.update-now": {
 		"defaultMessage": "Cập nhật ngay"
 	},

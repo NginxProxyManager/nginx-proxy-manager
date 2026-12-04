@@ -24,7 +24,8 @@ function BansTab() {
 	const { data: stats } = useSecurityStats();
 	const { data: geoip } = useGeoipSettings();
 	const { data: proxyHosts } = useProxyHosts();
-	const showGeo = !!data?.some((b) => b.geo);
+	// With GeoIP on, always show the column so a missing location is visible as "Unknown"
+	const showGeo = !!geoip?.enabled || !!data?.some((b) => b.geo);
 	const hostName = (id: number) => proxyHosts?.find((h) => h.id === id)?.domainNames.join(", ") || `#${id}`;
 
 	useEffect(() => {
@@ -137,7 +138,13 @@ function BansTab() {
 										<td className="font-monospace">{b.ip}</td>
 										{showGeo ? (
 											<td>
-												<GeoLabel geo={b.geo} />
+												{b.geo?.countryCode || b.geo?.org ? (
+													<GeoLabel geo={b.geo} />
+												) : (
+													<span className="text-secondary" title={t("plus.geoip.unknown-help")}>
+														{t("plus.geoip.unknown")}
+													</span>
+												)}
 											</td>
 										) : null}
 										<td style={{ maxWidth: 420 }}>
