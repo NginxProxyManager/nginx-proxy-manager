@@ -103,6 +103,7 @@ All endpoints need an admin token (`Authorization: Bearer …`).
 | POST | `/api/notifications/channels/:id/test`, `/api/notifications/channels/test` | send a test message |
 | GET/PUT | `/api/notifications/settings` | `{ cert_expiry_days }` |
 | GET | `/api/traffic/live?window=300&host=` | live statistics (window: 60, 300, 900, 1800, 3600) |
+| GET | `/api/traffic/stream?window=300&host=` | the same statistics pushed once a second (Server-Sent Events); ends after 5 minutes so the client reconnects |
 | GET/PUT | `/api/traffic/settings` | exclusion list `{ exclude_ips, exclude_hosts, exclude_paths }` |
 | GET | `/api/traffic/overview` | monitor summary for the dashboard |
 | GET/PUT | `/api/geoip/settings` | `{ enabled, provider: dbip\|maxmind, maxmind_account_id, maxmind_license_key }` plus database status |

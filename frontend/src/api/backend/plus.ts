@@ -1,4 +1,6 @@
 // NPM Plus API: security, monitors, notifications, live traffic
+import { camelizeKeys } from "humps";
+import AuthStore from "src/modules/AuthStore";
 import * as api from "./base";
 
 // ---------------------------------------------------------------- geoip
@@ -339,6 +341,44 @@ export interface TrafficLive {
 
 export const getTrafficLive = (window: number, host?: string): Promise<TrafficLive> =>
 	api.get({ url: "/traffic/live", params: { window, ...(host ? { host } : {}) } });
+
+/**
+ * Reads the Server-Sent Events stream of /traffic/live objects, calling onData for each one.
+ * Resolves when the server ends the stream, rejects on an error or when the signal aborts.
+ * Uses fetch rather than EventSource so the Authorization header can be sent.
+ */
+export async function streamTrafficLive(
+	window: number,
+	host: string | undefined,
+	onData: (data: TrafficLive) => void,
+	signal: AbortSignal,
+): Promise<void> {
+	const query = new URLSearchParams({ window: String(window), ...(host ? { host } : {}) });
+	const headers: Record<string, string> = { Accept: "text/event-stream" };
+	if (AuthStore.token) headers.Authorization = `Bearer ${AuthStore.token.token}`;
+	const response = await fetch(`/api/traffic/stream?${query}`, { headers, signal });
+	if (!response.ok || !response.body) throw new Error(`Stream failed: ${response.status}`);
+
+	const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+	let buffer = "";
+	for (;;) {
+		const { value, done } = await reader.read();
+		if (done) return;
+		buffer += value;
+		let end = buffer.indexOf("\n\n");
+		while (end >= 0) {
+			const event = buffer.slice(0, end);
+			buffer = buffer.slice(end + 2);
+			const data = event
+				.split("\n")
+				.filter((line) => line.startsWith("data:"))
+				.map((line) => line.slice(5).trimStart())
+				.join("\n");
+			if (data) onData(camelizeKeys(JSON.parse(data)) as TrafficLive);
+			end = buffer.indexOf("\n\n");
+		}
+	}
+}
 
 export interface TrafficSettings {
 	excludeIps: string[];
