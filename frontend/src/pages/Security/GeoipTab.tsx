@@ -1,10 +1,20 @@
-import { IconDownload, IconWorld } from "@tabler/icons-react";
+import { IconDownload, IconWorld, IconWorldOff, IconX } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";
-import { type GeoipDatabase, type GeoipSettings, updateGeoipDatabases, updateGeoipSettings } from "src/api/backend";
-import { Button, LoadingPage } from "src/components";
-import { useGeoipSettings } from "src/hooks";
+import {
+	type BanResponse,
+	type CountryMode,
+	type GeoipDatabase,
+	type GeoipSettings,
+	updateGeoipDatabases,
+	updateGeoipSettings,
+	updateSecuritySettings,
+} from "src/api/backend";
+import { Button, countryFlag, LoadingPage } from "src/components";
+import { useGeoipSettings, useSecuritySettings } from "src/hooks";
+import { intl } from "src/locale";
+import { COUNTRY_CODES, countryName } from "src/modules/Countries";
 import { formatBytes, relativeTime, t, toDate } from "src/modules/Plus";
 import { showError, showSuccess } from "src/notifications";
 
@@ -36,6 +46,163 @@ export function GeoipAttribution({ settings }: { settings?: GeoipSettings }) {
 		<a href={settings.attribution.url} target="_blank" rel="noreferrer" className="text-secondary small">
 			{settings.attribution.text}
 		</a>
+	);
+}
+
+function CountryBlockingCard() {
+	const { data, isLoading } = useSecuritySettings();
+	const queryClient = useQueryClient();
+	const [mode, setMode] = useState<CountryMode>("off");
+	const [countries, setCountries] = useState<string[]>([]);
+	const [response, setResponse] = useState<BanResponse>(403);
+	const [filter, setFilter] = useState("");
+	const [loaded, setLoaded] = useState(false);
+	const [saving, setSaving] = useState(false);
+
+	useEffect(() => {
+		if (data && !loaded) {
+			setMode(data.countryMode);
+			setCountries(data.countries);
+			setResponse(data.countryResponse);
+			setLoaded(true);
+		}
+	}, [data, loaded]);
+
+	const options = useMemo(() => {
+		const q = filter.trim().toLowerCase();
+		return COUNTRY_CODES.map((c) => ({ code: c, name: countryName(c, intl.locale) }))
+			.filter((c) => !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase() === q)
+			.sort((a, b) => a.name.localeCompare(b.name));
+	}, [filter]);
+
+	if (isLoading || !data) return <LoadingPage noLogo />;
+	const status = data.countryBlocking;
+	const toggle = (c: string) => setCountries((l) => (l.includes(c) ? l.filter((x) => x !== c) : [...l, c].sort()));
+
+	const save = async () => {
+		setSaving(true);
+		try {
+			const saved = await updateSecuritySettings({ countryMode: mode, countries, countryResponse: response });
+			queryClient.setQueryData(["security-settings"], saved);
+			showSuccess(t("plus.saved"));
+		} catch (err: any) {
+			showError(err.message);
+		}
+		setSaving(false);
+	};
+
+	return (
+		<div className="card mt-3">
+			<div className="card-header">
+				<h3 className="card-title">
+					<IconWorldOff size={18} className="me-2" />
+					{t("plus.country.title")}
+				</h3>
+				<div className="card-actions">
+					{status?.active ? (
+						<span className="badge bg-green-lt">{t("plus.country.active")}</span>
+					) : (
+						<span className="badge bg-secondary-lt">{t("plus.country.inactive")}</span>
+					)}
+				</div>
+			</div>
+			<div className="card-body">
+				{!status?.database ? (
+					<Alert variant="warning">{t("plus.country.needs-geoip")}</Alert>
+				) : !status.module ? (
+					<Alert variant="warning">{t("plus.country.needs-module")}</Alert>
+				) : null}
+
+				<div className="row g-3">
+					<div className="col-lg-5">
+						<span className="form-label">{t("plus.country.mode")}</span>
+						{(["off", "block", "allow"] as CountryMode[]).map((m) => (
+							<label className="form-check" key={m}>
+								<input
+									className="form-check-input"
+									type="radio"
+									name="country-mode"
+									checked={mode === m}
+									onChange={() => setMode(m)}
+								/>
+								<span className="form-check-label">{t(`plus.country.mode.${m}`)}</span>
+								<span className="form-check-description">{t(`plus.country.mode.${m}-help`)}</span>
+							</label>
+						))}
+						{mode === "allow" ? (
+							<Alert variant="warning" className="mt-2">
+								{t("plus.country.allow-warning")}
+							</Alert>
+						) : null}
+
+						<label className="form-label mt-3" htmlFor="country-response">
+							{t("plus.security.response")}
+						</label>
+						<select
+							id="country-response"
+							className="form-select"
+							value={response}
+							onChange={(e) => setResponse(Number.parseInt(e.target.value, 10) as BanResponse)}
+						>
+							<option value={403}>{t("plus.security.response.403")}</option>
+							<option value={444}>{t("plus.security.response.444")}</option>
+						</select>
+						<div className="form-hint">{t("plus.country.help")}</div>
+					</div>
+
+					<div className="col-lg-7">
+						<span className="form-label">
+							{mode === "allow" ? t("plus.country.list-allow") : t("plus.country.list-block")} (
+							{countries.length})
+						</span>
+						<div className="mb-2 d-flex flex-wrap gap-1">
+							{countries.map((c) => (
+								<span className="badge bg-blue-lt d-inline-flex align-items-center" key={c}>
+									<span className="me-1">{countryFlag(c)}</span>
+									{countryName(c, intl.locale)}
+									<button
+										type="button"
+										className="btn btn-link btn-sm p-0 ms-1 text-reset"
+										aria-label={t("plus.country.remove", { country: c })}
+										onClick={() => toggle(c)}
+									>
+										<IconX size={12} />
+									</button>
+								</span>
+							))}
+						</div>
+						<input
+							className="form-control form-control-sm mb-2"
+							placeholder={t("plus.country.search")}
+							value={filter}
+							onChange={(e) => setFilter(e.target.value)}
+						/>
+						<div className="border rounded p-2" style={{ maxHeight: 240, overflowY: "auto" }}>
+							{options.map((c) => (
+								<label className="form-check mb-1" key={c.code}>
+									<input
+										className="form-check-input"
+										type="checkbox"
+										checked={countries.includes(c.code)}
+										onChange={() => toggle(c.code)}
+									/>
+									<span className="form-check-label">
+										<span className="me-1">{countryFlag(c.code)}</span>
+										{c.name} <span className="text-secondary small">{c.code}</span>
+									</span>
+								</label>
+							))}
+						</div>
+					</div>
+				</div>
+			</div>
+			<div className="card-footer d-flex">
+				<span className="text-secondary small me-3">{t("plus.country.streams-note")}</span>
+				<Button actionType="primary" className="ms-auto" onClick={save} isLoading={saving} disabled={saving}>
+					{t("save")}
+				</Button>
+			</div>
+		</div>
 	);
 }
 
@@ -93,6 +260,7 @@ export default function GeoipTab() {
 	};
 
 	return (
+		<>
 		<form onSubmit={save}>
 			<div className="row row-cards">
 				<div className="col-lg-6">
@@ -227,5 +395,7 @@ export default function GeoipTab() {
 				</div>
 			</div>
 		</form>
+		<CountryBlockingCard />
+		</>
 	);
 }

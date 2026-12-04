@@ -8,6 +8,7 @@ import fs from "node:fs";
 import http from "node:http";
 import { describe, it } from "node:test";
 import Ajv from "ajv/dist/2020.js";
+import { buildBlockConfig } from "../lib/plus/block-config.js";
 import { COMMENT_MAX, cleanComment } from "../lib/plus/comment.js";
 import { request } from "../lib/plus/http.js";
 import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
@@ -270,8 +271,7 @@ describe("_npm_plus.conf template", () => {
 	it("renders the ban check and traffic feed with the host id", async () => {
 		const tpl = fs.readFileSync(new URL("../templates/_npm_plus.conf", import.meta.url), "utf8");
 		const out = await utils.getRenderEngine().parseAndRender(tpl, { id: 12, npm_host_kind: "proxy" });
-		assert.match(out, /if \(\$npm_banned\) \{\s*return 403;\s*\}/);
-		assert.match(out, /set \$npm_host_ref "proxy-12";/);
+		assert.match(out, /set \$npm_host_ref "proxy-12";\s*if \(\$npm_block = 444\) \{\s*return 444;\s*\}\s*if \(\$npm_block\) \{\s*return 403;\s*\}/);
 		assert.match(out, /access_log syslog:server=127\.0\.0\.1:5140,[^ ]+ npm_traffic;/);
 	});
 
@@ -371,5 +371,67 @@ describe("auto-ban defaults", () => {
 		const custom = upgradeSavedSettings({ ban_minutes: 30, suspicious_patterns: ["/.svn/"] });
 		assert.equal(custom.ban_minutes, 30, "a ban length the user chose is kept");
 		assert.equal(custom.suspicious_patterns.filter((p) => p === "/.svn/").length, 1);
+	});
+});
+
+describe("ban and country blocking config", () => {
+	const bans = [
+		{ id: 1, ip: "203.0.113.7", response: 403, hosts: [] },
+		{ id: 2, ip: "198.51.100.0/24", response: 444, hosts: [] },
+		{ id: 3, ip: "192.0.2.9", response: 444, hosts: [5, 9] },
+		{ id: 4, ip: "192.0.2.10", response: "999", hosts: [] },
+	];
+	const whitelist = ["127.0.0.1", "198.51.100.10"];
+
+	it("writes ban tokens, host-scoped rules and the whitelist", () => {
+		const f = buildBlockConfig({ bans, whitelist, exempt: ["198.51.100.10"] });
+		assert.match(f.geo, /^203\.0\.113\.7 g403;$/m);
+		assert.match(f.geo, /^198\.51\.100\.0\/24 g444;$/m);
+		assert.match(f.geo, /^192\.0\.2\.9 s3;$/m);
+		assert.match(f.geo, /^192\.0\.2\.10 g403;$/m, "an unknown response falls back to 403");
+		assert.match(f.geo, /^198\.51\.100\.10 w;$/m);
+		assert.match(f.block, /~\^s3\\\|proxy-5\\\| 444;/);
+		assert.match(f.block, /~\^s3\\\|proxy-9\\\| 444;/);
+		assert.match(f.block, /map \$npm_block \$npm_banned/);
+		// The whitelist rule comes before every ban and country rule
+		assert.ok(f.block.indexOf("~^w\\|") < f.block.indexOf("~^g403"));
+		assert.ok(f.block.indexOf("~^s3") < f.block.indexOf("~\\|403$"));
+	});
+
+	it("keeps host-scoped bans out of the stream deny list", () => {
+		const f = buildBlockConfig({ bans, whitelist, exempt: ["198.51.100.10"] });
+		assert.match(f.stream, /^allow 198\.51\.100\.10;$/m);
+		assert.match(f.stream, /^deny 203\.0\.113\.7;$/m);
+		assert.doesNotMatch(f.stream, /192\.0\.2\.9/);
+		assert.ok(f.stream.indexOf("allow") < f.stream.indexOf("deny"));
+	});
+
+	it("blocks or allows countries only when GeoIP can run", () => {
+		const country = { mode: "block", countries: ["ru", "CN", "bad", "CN"], response: 444 };
+		const off = buildBlockConfig({ bans: [], whitelist, country, geoipDb: null });
+		assert.match(off.geoip, /map \$remote_addr \$npm_country_action \{\s*default "";\s*\}/);
+		assert.doesNotMatch(off.geoip, /geoip2/);
+
+		const block = buildBlockConfig({ bans: [], whitelist, country, geoipDb: "/data/geoip/city.mmdb" });
+		assert.match(block.geoip, /geoip2 \/data\/geoip\/city\.mmdb \{/);
+		assert.match(block.geoip, /\$npm_geo_country source=\$remote_addr country iso_code;/);
+		assert.match(block.geoip, /default "";\n\tCN 444;\n\tRU 444;/);
+		assert.doesNotMatch(block.geoip, /BAD/);
+
+		const allow = buildBlockConfig({
+			bans: [],
+			whitelist,
+			country: { mode: "allow", countries: ["US"], response: 403 },
+			geoipDb: "/data/geoip/city.mmdb",
+		});
+		assert.match(allow.geoip, /default 403;\n\t"" "";\n\tUS "";/, "unknown countries (LAN) stay allowed");
+
+		const empty = buildBlockConfig({
+			bans: [],
+			whitelist,
+			country: { mode: "allow", countries: [], response: 403 },
+			geoipDb: "/data/geoip/city.mmdb",
+		});
+		assert.doesNotMatch(empty.geoip, /geoip2/, "an empty allow list must not block everyone");
 	});
 });

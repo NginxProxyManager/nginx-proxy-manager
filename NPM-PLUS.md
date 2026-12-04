@@ -12,6 +12,7 @@ visible to admins only.
 | **Monitoring → Notifications** | Alert channels: Email (SMTP), Telegram, Discord, Slack, Microsoft Teams (Workflows), ntfy, Gotify, Pushover, or a signed JSON webhook. Events: monitor down, monitor recovered, IP banned, certificate expiring. Each channel can customize its message with `{{placeholder}}` templates (email: HTML or text, subject, body; others: title, message), rendered by `backend/lib/plus/notification-template.js`. |
 | **Security** | Manual IP/CIDR ban list with expiry, plus fail2ban-style **auto-ban**: banned when there are too many error responses or exploit-path probes (`/.env`, `/wp-login.php`, `/.git/` …) in a time window. Repeat offenders get longer bans. Whitelist and private-network bypass are included. |
 | **Security → GeoIP** | Optional. Downloads DB-IP Lite (default, no account) or MaxMind GeoLite2 (account ID + license key) city and ASN databases into `/data/geoip`, refreshes them when out of date (checked every 6 h), and adds a `geo` object (country, region, city, ASN, organisation) to bans, Live Traffic top IPs / recent requests and ban notifications. The `.mmdb` reader is `backend/lib/plus/mmdb.js` (reads from disk on demand, no dependency). |
+| **Security → GeoIP → Country blocking** | Block listed countries, or allow only listed countries, with 403 or 444. Enforced by nginx's GeoIP2 module (in the base image, loaded by the s6 prepare script unless `root_top.conf` already loads it) reading `/data/geoip/city.mmdb`. Generated files: `/data/nginx/security/geoip.conf` and `block.conf` (`backend/lib/plus/block-config.js`). |
 | **Access Lists → Rules** | A comment on every allow/deny line (stored in `access_list_client.comment`, shown in the UI only, never written to nginx config). |
 | **Hosts → Delete** | The delete dialog for proxy, redirection and 404 hosts and streams offers to delete the host's SSL certificate too (`src/modules/HostCertificate.tsx`). The backend keeps a certificate that another host still uses. |
 | **Dashboard** | Shows monitor health, req/s, error rate, active bans and a 15-minute traffic chart. |
@@ -46,10 +47,10 @@ visible to admins only.
 | File | Change |
 | --- | --- |
 | `docker/rootfs/etc/nginx/nginx.conf` | includes `conf.d/include/npm-plus.conf` (http) and `/data/nginx/security/stream.conf` (stream) |
-| `docker/rootfs/etc/nginx/conf.d/include/npm-plus.conf` | `npm_traffic` log format + `$npm_banned` geo map |
+| `docker/rootfs/etc/nginx/conf.d/include/npm-plus.conf` | `npm_traffic` log format, `$npm_ban_raw` geo map, includes the generated `geoip.conf` and `block.conf` (`$npm_country_action`, `$npm_block`, legacy `$npm_banned`) |
 | `docker/rootfs/etc/nginx/conf.d/default.conf` | declares `$npm_host_ref` |
-| `backend/templates/_npm_plus.conf` | ban check + traffic feed, included by proxy, redirection and 404 host templates |
-| `docker/rootfs/.../prepare/20-paths.sh` | creates `/data/nginx/security` and the empty ban files |
+| `backend/templates/_npm_plus.conf` | sets `$npm_host_ref`, returns 444/403 from `$npm_block`, traffic feed; included by proxy, redirection and 404 host templates |
+| `docker/rootfs/.../prepare/20-paths.sh` | creates `/data/nginx/security` and default ban/country files; writes `/etc/nginx/modules/npm-plus-geoip2.conf` to load the GeoIP2 module unless `root_top.conf` already does |
 
 ## Configuration
 
@@ -88,7 +89,7 @@ All endpoints need an admin token (`Authorization: Bearer …`).
 
 | Method | Path | |
 | --- | --- | --- |
-| GET/POST | `/api/security/bans` | list / create `{ ip, reason, duration_minutes }` (0 = permanent) |
+| GET/POST | `/api/security/bans` | list / create `{ ip, reason, duration_minutes, response: 403\|444, hosts: [proxy host ids] }` (0 minutes = permanent, no hosts = everywhere) |
 | DELETE | `/api/security/bans/:id` | unban |
 | GET/PUT | `/api/security/settings` | auto-ban rules and whitelist |
 | GET | `/api/security/stats` | counts |

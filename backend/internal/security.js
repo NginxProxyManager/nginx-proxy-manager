@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import errs from "../lib/error.js";
+import { buildBlockConfig, COUNTRY_MODES, RESPONSES, validCountry } from "../lib/plus/block-config.js";
 import { bus, notify } from "../lib/plus/events.js";
 import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../lib/plus/security-defaults.js";
 import { security as logger } from "../logger.js";
 import { SecurityBan } from "../models/plus.js";
+import proxyHostModel from "../models/proxy_host.js";
 import internalAuditLog from "./audit-log.js";
 import internalGeoip from "./geoip.js";
 import internalNginx from "./nginx.js";
@@ -22,6 +24,13 @@ import internalPlusSetting from "./plus-setting.js";
 const SECURITY_DIR = "/data/nginx/security";
 const GEO_FILE = path.join(SECURITY_DIR, "banned.geo");
 const STREAM_FILE = path.join(SECURITY_DIR, "stream.conf");
+const BLOCK_FILE = path.join(SECURITY_DIR, "block.conf");
+const GEOIP_FILE = path.join(SECURITY_DIR, "geoip.conf");
+// Country blocking needs nginx's GeoIP2 module. The s6 prepare script loads it from
+// /etc/nginx/modules/npm-plus-geoip2.conf, unless the user already loads it in root_top.conf.
+const GEOIP2_MODULE = "/usr/lib/nginx/modules/ngx_http_geoip2_module.so";
+const GEOIP2_LOADER = "/etc/nginx/modules/npm-plus-geoip2.conf";
+const ROOT_TOP_CONF = "/data/nginx/custom/root_top.conf";
 const SETTINGS_ID = "security";
 const OFFENCES_ID = "security-offences";
 const OFFENCE_MEMORY_DAYS = 30;
@@ -47,6 +56,12 @@ const DEFAULT_SETTINGS = {
 	max_ban_minutes: 7 * 24 * 60,
 	ignore_private: true,
 	whitelist: ["127.0.0.1", "::1"],
+	// How banned clients are refused: 403 Forbidden, or 444 (close the connection, no response)
+	ban_response: 403,
+	// Country blocking (needs GeoIP): off, block the listed countries, or allow only them
+	country_mode: "off",
+	countries: [],
+	country_response: 403,
 	defaults_version: DEFAULTS_VERSION,
 };
 
@@ -65,10 +80,26 @@ const state = {
 const toMs = (v) => (v ? new Date(v).getTime() : null);
 const readBanFiles = () => {
 	try {
-		return fs.readFileSync(GEO_FILE, "utf8") + fs.readFileSync(STREAM_FILE, "utf8");
+		return [GEO_FILE, STREAM_FILE, BLOCK_FILE, GEOIP_FILE].map((f) => fs.readFileSync(f, "utf8")).join("");
 	} catch {
 		return null;
 	}
+};
+
+/** Is nginx's GeoIP2 module available and loaded? */
+const geoip2Loaded = () => {
+	if (!fs.existsSync(GEOIP2_MODULE)) return false;
+	if (fs.existsSync(GEOIP2_LOADER)) return true;
+	try {
+		return /^\s*load_module\s+\S*ngx_http_geoip2_module/m.test(fs.readFileSync(ROOT_TOP_CONF, "utf8"));
+	} catch {
+		return false;
+	}
+};
+
+const responseCode = (v, def = 403) => {
+	const n = Number.parseInt(v, 10);
+	return RESPONSES.includes(n) ? n : def;
 };
 const prefixLen = (cidr) => {
 	const [addr, bits] = cidr.split("/");
@@ -100,6 +131,12 @@ const sanitizeSettings = (input) => {
 		max_ban_minutes: int(s.max_ban_minutes, 1, 5256000, DEFAULT_SETTINGS.max_ban_minutes),
 		ignore_private: !!s.ignore_private,
 		whitelist: [...new Set((s.whitelist || []).map(normalizeIpOrCidr).filter(Boolean))].slice(0, 1000),
+		ban_response: responseCode(s.ban_response),
+		country_mode: COUNTRY_MODES.includes(s.country_mode) ? s.country_mode : "off",
+		countries: [...new Set((s.countries || []).map((c) => String(c).trim().toUpperCase()).filter(validCountry))]
+			.sort()
+			.slice(0, 300),
+		country_response: responseCode(s.country_response),
 		defaults_version: int(s.defaults_version, 1, DEFAULTS_VERSION, DEFAULTS_VERSION),
 	};
 };
@@ -145,6 +182,8 @@ const internalSecurity = {
 		await internalSecurity.writeConfig(false);
 		if (readBanFiles() !== before) internalSecurity.scheduleReload();
 		bus.on("traffic", internalSecurity.inspect);
+		// Country rules need the GeoIP database: rewrite them when it arrives, changes or goes away
+		internalGeoip.onChange(() => internalSecurity.writeConfig(true));
 		state.sweeper = setInterval(() => {
 			internalSecurity.sweepExpired(true);
 			internalSecurity.sweepCounters();
@@ -269,6 +308,7 @@ const internalSecurity = {
 			host: entry.host,
 			last_uri: entry.uri.slice(0, 255),
 			user_agent: entry.ua.slice(0, 255),
+			response: s.ban_response,
 		};
 
 		if (existing) {
@@ -320,24 +360,37 @@ const internalSecurity = {
 
 		// Re-validate every value on the way out; anything odd is skipped, never written.
 		const whitelist = state.settings.whitelist.map(normalizeIpOrCidr).filter(Boolean);
-		const ips = active
-			.map((r) => normalizeIpOrCidr(r.ip))
-			.filter(Boolean)
+		const bans = active
+			.map((r) => ({
+				id: r.id,
+				ip: normalizeIpOrCidr(r.ip),
+				response: responseCode(r.meta?.response),
+				hosts: (Array.isArray(r.meta?.hosts) ? r.meta.hosts : [])
+					.map((h) => Number.parseInt(h, 10))
+					.filter((h) => h > 0),
+			}))
+			.filter((b) => b.ip)
 			// A ban that sits entirely inside a whitelisted network can never apply
-			.filter((ip) => !whitelist.some((w) => cidrOverlap(ip, w) && prefixLen(w) <= prefixLen(ip)));
+			.filter((b) => !whitelist.some((w) => cidrOverlap(b.ip, w) && prefixLen(w) <= prefixLen(b.ip)));
 		// Whitelisted addresses inside a banned network stay reachable: geo picks the most
 		// specific match, and stream access rules stop at the first match.
-		const exempt = whitelist.filter((w) => ips.some((ip) => cidrOverlap(ip, w)));
-		const header = `# Generated by NPM Plus - do not edit. ${ips.length} entr${ips.length === 1 ? "y" : "ies"}\n`;
-		const lines = (arr) => arr.join("\n") + (arr.length ? "\n" : "");
-		const geo = header + lines([...ips.map((ip) => `${ip} 1;`), ...exempt.map((w) => `${w} 0;`)]);
-		const stream = header + lines([...exempt.map((w) => `allow ${w};`), ...ips.map((ip) => `deny ${ip};`)]);
+		const exempt = whitelist.filter((w) => bans.some((b) => !b.hosts.length && cidrOverlap(b.ip, w)));
+		const s = state.settings;
+		const files = buildBlockConfig({
+			bans,
+			whitelist,
+			exempt,
+			country: { mode: s.country_mode, countries: s.countries, response: s.country_response },
+			geoipDb: internalGeoip.isReady() && geoip2Loaded() ? internalGeoip.FILES.city : null,
+		});
 
 		fs.mkdirSync(SECURITY_DIR, { recursive: true });
 		let changed = false;
 		for (const [file, content] of [
-			[GEO_FILE, geo],
-			[STREAM_FILE, stream],
+			[GEO_FILE, files.geo],
+			[STREAM_FILE, files.stream],
+			[BLOCK_FILE, files.block],
+			[GEOIP_FILE, files.geoip],
 		]) {
 			let current = null;
 			try {
@@ -421,6 +474,8 @@ const internalSecurity = {
 	 * @param {String} data.ip
 	 * @param {String} [data.reason]
 	 * @param {Number} [data.duration_minutes] 0/empty = permanent
+	 * @param {Number} [data.response]  403 (Forbidden page, default) or 444 (close the connection)
+	 * @param {Number[]} [data.hosts]   proxy host IDs to ban on; empty = every host and stream
 	 * @param {String} [requesterIp]
 	 */
 	create: async (access, data, requesterIp = null) => {
@@ -443,14 +498,26 @@ const internalSecurity = {
 			);
 		}
 
-		const minutes = Number.parseInt(data.duration_minutes || 0, 10) || 0;
+		const minutes = Math.min(5256000, Math.max(0, Number.parseInt(data.duration_minutes || 0, 10) || 0));
 		const expires = minutes > 0 ? new Date(Date.now() + minutes * 60 * 1000) : null;
 		const reason = String(data.reason || "Manual ban").slice(0, 255);
+		const response = responseCode(data.response);
+		if (typeof data.response !== "undefined" && responseCode(data.response, 0) === 0) {
+			throw new errs.ValidationError("Response must be 403 or 444");
+		}
+		const hostIds = [
+			...new Set((Array.isArray(data.hosts) ? data.hosts : []).map((h) => Number.parseInt(h, 10))),
+		].filter((h) => h > 0);
+		if (hostIds.length) {
+			const found = await proxyHostModel.query().whereIn("id", hostIds).where("is_deleted", 0).select("id");
+			if (found.length !== hostIds.length) throw new errs.ValidationError("Unknown proxy host in the ban scope");
+		}
+		const meta = { response, ...(hostIds.length ? { hosts: hostIds.sort((a, b) => a - b) } : {}) };
 		const existing = await SecurityBan.query().where("ip", ip).first();
 		let row;
 		if (existing) {
 			await SecurityBan.query()
-				.patch({ reason, source: "manual", expires_on: expires, created_by: access.token.getUserId(0) })
+				.patch({ reason, source: "manual", expires_on: expires, created_by: access.token.getUserId(0), meta })
 				.where("id", existing.id);
 			row = await SecurityBan.query().findById(existing.id);
 		} else {
@@ -460,7 +527,7 @@ const internalSecurity = {
 				source: "manual",
 				created_by: access.token.getUserId(0),
 				expires_on: expires,
-				meta: {},
+				meta,
 			});
 		}
 		await internalSecurity.writeConfig(true);
@@ -468,7 +535,7 @@ const internalSecurity = {
 			action: "created",
 			object_type: "security-ban",
 			object_id: row.id,
-			meta: { ip, reason, duration_minutes: minutes },
+			meta: { ip, reason, duration_minutes: minutes, response, hosts: hostIds },
 		});
 		const geo = internalGeoip.lookup(ip);
 		const where = internalGeoip.describe(geo);
@@ -498,7 +565,15 @@ const internalSecurity = {
 
 	getSettings: async (access) => {
 		await access.can("security:manage");
-		return { ...state.settings, defaults: { suspicious_patterns: DEFAULT_SUSPICIOUS } };
+		return {
+			...state.settings,
+			defaults: { suspicious_patterns: DEFAULT_SUSPICIOUS },
+			country_blocking: {
+				module: geoip2Loaded(),
+				database: internalGeoip.isReady(),
+				active: !!(geoip2Loaded() && internalGeoip.isReady() && state.settings.country_mode !== "off" && state.settings.countries.length),
+			},
+		};
 	},
 
 	updateSettings: async (access, data) => {
@@ -510,15 +585,19 @@ const internalSecurity = {
 		});
 		await internalPlusSetting.set(SETTINGS_ID, clean);
 		state.settings = clean;
-		// The whitelist is part of the generated ban files
+		// The whitelist and the country rules are part of the generated files
 		await internalSecurity.writeConfig(true);
 		await internalAuditLog.add(access, {
 			action: "updated",
 			object_type: "security-settings",
 			object_id: 0,
-			meta: { auto_ban_enabled: clean.auto_ban_enabled },
+			meta: {
+				auto_ban_enabled: clean.auto_ban_enabled,
+				country_mode: clean.country_mode,
+				countries: clean.countries.length,
+			},
 		});
-		return clean;
+		return internalSecurity.getSettings(access);
 	},
 
 	stats: async (access) => {
