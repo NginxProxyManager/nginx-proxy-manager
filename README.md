@@ -81,8 +81,9 @@ Watch requests as they happen across every proxy host:
 
 - **Ban any IP or network** (CIDR) for 1 hour up to permanently, from the Security page or straight from
   the traffic dashboard
-- **Auto-ban** (fail2ban-style) blocks clients that probe for exploits (`/.env`, `/.git/`,
-  `/wp-login.php` …) or trigger too many errors within a time window
+- **Auto-ban** (fail2ban-style) blocks clients that probe for exploits or trigger too many errors within a time
+  window. About 90 known scanner paths are built in (`/.env`, `/.git/`, `/wp-login.php`, `${jndi:`, path traversal,
+  router and VPN exploits …), checked against the decoded URI too. Bans last a day by default
 - Repeat offenders get longer bans automatically
 - **Whitelist**, plus a switch that never auto-bans private networks, so you can't lock yourself out from the LAN
 - Bans are enforced by nginx itself: banned clients get `403` before they reach your app, and streams are covered too
@@ -325,7 +326,8 @@ trusted out of the box. Otherwise every request appears to come from the front p
 proxy.
 
 **Hosting WordPress?** Remove `/wp-login.php` and `/xmlrpc.php` from **Security → Auto-ban & whitelist →
-Exploit / scanner paths**, or your own login attempts may count against you.
+Exploit / scanner paths**, or your own login attempts may count against you. The same goes for any other listed path
+your own apps use, such as `/adminer` or Tomcat's `/manager/html`.
 
 **Running a test copy next to production?** Certificate renewals will fail on the copy (Let's Encrypt reaches the
 production server), and monitors/notifications configured on both will send duplicate alerts.

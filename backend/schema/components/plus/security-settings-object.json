@@ -76,7 +76,8 @@
 			"type": "integer",
 			"minimum": 1,
 			"maximum": 525600,
-			"example": 60
+			"description": "Length of a first auto-ban. Default 1440 (one day)",
+			"example": 1440
 		},
 		"escalate": {
 			"type": "boolean",
@@ -105,6 +106,11 @@
 				"127.0.0.1",
 				"::1"
 			]
+		},
+		"defaults_version": {
+			"type": "integer",
+			"description": "Which built-in defaults these settings have been brought up to. Read-only",
+			"example": 2
 		},
 		"defaults": {
 			"type": "object",

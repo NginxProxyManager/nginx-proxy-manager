@@ -65,12 +65,18 @@ The collector listens on `udp://127.0.0.1:5140` inside the container. This port 
 
 ### Auto-ban defaults
 
-- 40 responses with status 400/401/403/404/405/444 **or** 5 exploit-path requests within 60 seconds results in a 60 minute ban
+- 40 responses with status 400/401/403/404/405/444 **or** 5 exploit-path requests within 60 seconds results in a one-day ban
 - Repeat bans double in length, up to 7 days
+- About 90 built-in exploit/scanner paths: secrets and VCS folders (`/.env`, `/.git/`, `/.ssh/` …), database dumps,
+  WordPress/PHP probes, webshells, Log4Shell (`${jndi:`), path traversal, Java consoles, router/VPN appliance CVEs and
+  more. They are matched against the raw and the URL-decoded URI, so encoded probes (`%2e%2e%2f`) are caught too.
+- Upgrading keeps your list: new built-in paths are added once, paths you removed stay removed, and a ban length left
+  at the old 60-minute default moves to one day.
 - Private networks (10/8, 172.16/12, 192.168/16, 100.64/10, loopback, ULA) are never auto-banned
 - Whitelist: `127.0.0.1`, `::1`
 
-If you host WordPress, remove `/wp-login.php` and `/xmlrpc.php` from the exploit paths list.
+If you host WordPress, remove `/wp-login.php` and `/xmlrpc.php` from the exploit paths list. Do the same for any
+other listed path your own apps use (for example `/adminer`, `/manager/html` or `/solr/admin/`).
 
 > If NPM sits behind another proxy or a CDN, make sure the real client IP reaches nginx (NPM already trusts
 > Cloudflare/CloudFront ranges and private networks). Otherwise every request appears to come from the
