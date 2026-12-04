@@ -234,7 +234,7 @@
 		"defaultMessage": "RSA je široko kompatibilný, ECDSA je rýchlejší a bezpečnejší, ale nemusí byť podporovaný staršími systémami"
 	},
 	"certificates.key-type-ecdsa": {
-		"defaultMessage": "ECDSA 256"
+		"defaultMessage": "ECDSA P-384"
 	},
 	"certificates.key-type-rsa": {
 		"defaultMessage": "RSA 2048"
