@@ -3,6 +3,13 @@ import path from "node:path";
 import errs from "../lib/error.js";
 import { bus, notify } from "../lib/plus/events.js";
 import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } from "../lib/plus/ip.js";
+import {
+	DEFAULT_BAN_MINUTES,
+	DEFAULT_SUSPICIOUS,
+	DEFAULTS_VERSION,
+	matchesSuspicious,
+	upgradeSavedSettings,
+} from "../lib/plus/security-defaults.js";
 import { security as logger } from "../logger.js";
 import { SecurityBan } from "../models/plus.js";
 import internalAuditLog from "./audit-log.js";
@@ -22,26 +29,6 @@ const MAX_TRACKED_IPS = 50000;
 const RELOAD_DEBOUNCE_MS = 2000;
 const RELOAD_RETRY_MAX_MS = 5 * 60 * 1000;
 
-const DEFAULT_SUSPICIOUS = [
-	"/.env",
-	"/.git/",
-	"/.aws/",
-	"/wp-login.php",
-	"/xmlrpc.php",
-	"/phpmyadmin",
-	"/pma/",
-	"/cgi-bin/",
-	"/etc/passwd",
-	"../",
-	"/vendor/phpunit",
-	"/boaform",
-	"/hnap1",
-	"/actuator/",
-	"/.ds_store",
-	"/server-status",
-	"/config.json",
-	"/wp-config",
-];
 
 const DEFAULT_SETTINGS = {
 	auto_ban_enabled: true,
@@ -53,12 +40,13 @@ const DEFAULT_SETTINGS = {
 	suspicious_threshold: 5,
 	suspicious_patterns: DEFAULT_SUSPICIOUS,
 	window_seconds: 60,
-	ban_minutes: 60,
+	ban_minutes: DEFAULT_BAN_MINUTES,
 	// Repeat offenders get banned for longer each time (doubles, capped)
 	escalate: true,
 	max_ban_minutes: 7 * 24 * 60,
 	ignore_private: true,
 	whitelist: ["127.0.0.1", "::1"],
+	defaults_version: DEFAULTS_VERSION,
 };
 
 const state = {
@@ -111,7 +99,17 @@ const sanitizeSettings = (input) => {
 		max_ban_minutes: int(s.max_ban_minutes, 1, 5256000, DEFAULT_SETTINGS.max_ban_minutes),
 		ignore_private: !!s.ignore_private,
 		whitelist: [...new Set((s.whitelist || []).map(normalizeIpOrCidr).filter(Boolean))].slice(0, 1000),
+		defaults_version: int(s.defaults_version, 1, DEFAULTS_VERSION, DEFAULTS_VERSION),
 	};
+};
+
+/**
+ * Settings as stored, brought up to the current defaults once (see upgradeSavedSettings).
+ * @returns {{settings: Object, changed: Boolean}}
+ */
+const migrateSettings = (saved) => {
+	const upgraded = upgradeSavedSettings(saved);
+	return { settings: sanitizeSettings(upgraded || saved || {}), changed: !!upgraded };
 };
 
 const internalSecurity = {
@@ -119,7 +117,12 @@ const internalSecurity = {
 
 	init: async () => {
 		fs.mkdirSync(SECURITY_DIR, { recursive: true });
-		state.settings = sanitizeSettings(await internalPlusSetting.get(SETTINGS_ID, DEFAULT_SETTINGS));
+		const migrated = migrateSettings(await internalPlusSetting.get(SETTINGS_ID, {}));
+		state.settings = migrated.settings;
+		if (migrated.changed) {
+			await internalPlusSetting.set(SETTINGS_ID, state.settings);
+			logger.info("Security settings updated to the current defaults (new scanner paths, 1-day bans)");
+		}
 		state.offences = (await internalPlusSetting.get(OFFENCES_ID, { ips: {} })).ips || {};
 		// nginx may already be running with the ban files from before the restart. If the
 		// startup cleanup changes them (e.g. bans expired while stopped), reload so it notices.
@@ -159,8 +162,7 @@ const internalSecurity = {
 		if (!s.auto_ban_enabled || !entry.ip) return;
 
 		const isError = s.error_statuses.includes(entry.status);
-		const uri = entry.uri.toLowerCase();
-		const isSuspicious = s.suspicious_enabled && s.suspicious_patterns.some((p) => uri.includes(p));
+		const isSuspicious = s.suspicious_enabled && matchesSuspicious(entry.uri, s.suspicious_patterns);
 		if (!isError && !isSuspicious) return;
 
 		if (s.ignore_private && isPrivateIp(entry.ip)) return;
@@ -482,7 +484,11 @@ const internalSecurity = {
 
 	updateSettings: async (access, data) => {
 		await access.can("security:manage");
-		const clean = sanitizeSettings({ ...state.settings, ...data });
+		const clean = sanitizeSettings({
+			...state.settings,
+			...data,
+			defaults_version: state.settings.defaults_version,
+		});
 		await internalPlusSetting.set(SETTINGS_ID, clean);
 		state.settings = clean;
 		// The whitelist is part of the generated ban files

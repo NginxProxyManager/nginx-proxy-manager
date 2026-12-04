@@ -1194,7 +1194,7 @@
 		"defaultMessage": "Đường dẫn khai thác / quét"
 	},
 	"plus.security.patterns-help": {
-		"defaultMessage": "Mỗi dòng một mẫu, so khớp không phân biệt hoa thường ở bất kỳ vị trí nào trong URI. Hãy xóa /wp-login.php nếu bạn chạy WordPress."
+		"defaultMessage": "Mỗi dòng một mẫu, so khớp không phân biệt hoa thường ở bất kỳ vị trí nào trong URI, kể cả sau khi giải mã URL. Hãy xóa các đường dẫn mà ứng dụng của bạn dùng, ví dụ /wp-login.php nếu bạn chạy WordPress hoặc /adminer nếu bạn dùng Adminer."
 	},
 	"plus.security.reason": {
 		"defaultMessage": "Lý do"

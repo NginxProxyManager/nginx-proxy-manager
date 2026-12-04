@@ -1194,7 +1194,7 @@
 		"defaultMessage": "Ründe-/skänneriteed"
 	},
 	"plus.security.patterns-help": {
-		"defaultMessage": "Üks muster rea kohta, otsitakse tõstutundetult päringu URI-st. Eemalda /wp-login.php, kui majutad WordPressi."
+		"defaultMessage": "Üks muster rea kohta, otsitakse tõstutundetult päringu URI-st, ka pärast URL-dekodeerimist. Eemalda teed, mida sinu enda rakendused kasutavad, näiteks /wp-login.php, kui majutad WordPressi, või /adminer, kui kasutad Adminerit."
 	},
 	"plus.security.reason": {
 		"defaultMessage": "Põhjus"
