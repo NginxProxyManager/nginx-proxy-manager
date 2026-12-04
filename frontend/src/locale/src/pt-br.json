@@ -246,7 +246,7 @@
 		"defaultMessage": "RSA tem ampla compatibilidade; ECDSA é mais rápido e mais seguro, mas pode não ser suportado por sistemas mais antigos"
 	},
 	"certificates.key-type-ecdsa": {
-		"defaultMessage": "ECDSA 256"
+		"defaultMessage": "ECDSA P-384"
 	},
 	"certificates.key-type-rsa": {
 		"defaultMessage": "RSA 2048"
