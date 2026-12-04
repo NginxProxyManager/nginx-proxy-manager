@@ -6,6 +6,7 @@ import { cidrOverlap, ipInCidr, ipMatchesAny, isPrivateIp, normalizeIpOrCidr } f
 import { security as logger } from "../logger.js";
 import { SecurityBan } from "../models/plus.js";
 import internalAuditLog from "./audit-log.js";
+import internalGeoip from "./geoip.js";
 import internalNginx from "./nginx.js";
 import internalPlusSetting from "./plus-setting.js";
 
@@ -113,6 +114,19 @@ const sanitizeSettings = (input) => {
 		whitelist: [...new Set((s.whitelist || []).map(normalizeIpOrCidr).filter(Boolean))].slice(0, 1000),
 	};
 };
+
+/** GeoIP fields for notification data ({{data.country}}, {{data.city}}, {{data.location}} …) */
+const geoData = (geo, where) =>
+	geo
+		? {
+				country: geo.country,
+				country_code: geo.country_code,
+				city: geo.city,
+				org: geo.org,
+				asn: geo.asn,
+				location: where,
+			}
+		: {};
 
 const internalSecurity = {
 	SECURITY_DIR,
@@ -274,11 +288,13 @@ const internalSecurity = {
 		logger.warn(`Auto-banned ${ip} for ${minutes}m: ${reason}`);
 		await internalSecurity.writeConfig(true);
 
+		const geo = internalGeoip.lookup(ip);
+		const where = internalGeoip.describe(geo);
 		notify("security.ban", {
 			severity: "warning",
 			title: `IP banned: ${ip}`,
-			message: `${ip} was automatically banned for ${minutes} minutes.\nReason: ${reason}\nHost: ${entry.host || "-"}`,
-			data: { ip, minutes, reason, host: entry.host, offences },
+			message: `${ip} was automatically banned for ${minutes} minutes.\nReason: ${reason}\nHost: ${entry.host || "-"}${where ? `\nLocation: ${where}` : ""}`,
+			data: { ip, minutes, reason, host: entry.host, offences, ...geoData(geo, where) },
 		});
 	},
 
@@ -393,7 +409,8 @@ const internalSecurity = {
 				b.where("ip", "like", `%${query}%`).orWhere("reason", "like", `%${query}%`);
 			});
 		}
-		return await q;
+		const rows = await q;
+		return rows.map((r) => ({ ...r.toJSON(), geo: internalGeoip.lookup(r.ip) }));
 	},
 
 	/**
@@ -451,11 +468,13 @@ const internalSecurity = {
 			object_id: row.id,
 			meta: { ip, reason, duration_minutes: minutes },
 		});
+		const geo = internalGeoip.lookup(ip);
+		const where = internalGeoip.describe(geo);
 		notify("security.ban", {
 			severity: "info",
 			title: `IP banned: ${ip}`,
-			message: `${ip} was banned manually ${minutes ? `for ${minutes} minutes` : "permanently"}.\nReason: ${reason}`,
-			data: { ip, minutes, reason, source: "manual" },
+			message: `${ip} was banned manually ${minutes ? `for ${minutes} minutes` : "permanently"}.\nReason: ${reason}${where ? `\nLocation: ${where}` : ""}`,
+			data: { ip, minutes, reason, source: "manual", ...geoData(geo, where) },
 		});
 		return row;
 	},

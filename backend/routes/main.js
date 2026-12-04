@@ -68,6 +68,7 @@ router.use("/security", plusRoutes.security);
 router.use("/monitors", plusRoutes.monitors);
 router.use("/notifications", plusRoutes.notifications);
 router.use("/traffic", plusRoutes.traffic);
+router.use("/geoip", plusRoutes.geoip);
 
 // Only include CI routes if we're in a CI environment
 if (isCI()) {

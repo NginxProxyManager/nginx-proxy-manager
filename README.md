@@ -86,6 +86,12 @@ Watch requests as they happen across every proxy host:
 - Repeat offenders get longer bans automatically
 - **Whitelist**, plus a switch that never auto-bans private networks, so you can't lock yourself out from the LAN
 - Bans are enforced by nginx itself: banned clients get `403` before they reach your app, and streams are covered too
+- **GeoIP** (optional, **Security → GeoIP**): every banned IP and every client on Live Traffic shows its country,
+  city and network owner, the ban dialog shows where an address is before you ban it, and ban notifications include
+  the location (`{{data.location}}`, `{{data.country}}` …). Uses the free [DB-IP Lite](https://db-ip.com) databases
+  with no account, or [MaxMind GeoLite2](https://www.maxmind.com/en/geolite2/signup) if you add your account ID and
+  license key. Lookups run on your server; the databases (about 150 MB) are downloaded into `/data/geoip` and kept
+  up to date automatically. It's off until you turn it on.
 
 ![Banned IPs](assets/npm-plus/security-bans.png)
 
@@ -561,6 +567,9 @@ NPM Plus is built on [Nginx Proxy Manager](https://github.com/NginxProxyManager/
 [jc21](https://github.com/jc21) and [its contributors](https://github.com/NginxProxyManager/nginx-proxy-manager/graphs/contributors),
 released under the MIT license. If NPM is useful to you, consider
 [buying jc21 a coffee](https://www.buymeacoffee.com/jc21).
+
+GeoIP data: [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0), or GeoLite2 data created by
+[MaxMind](https://www.maxmind.com) when you use your own MaxMind license key.
 
 - Problems with NPM Plus features (traffic, monitors, notifications, security):
   [open an issue on this fork](https://github.com/arvage/nginx-proxy-manager/issues)

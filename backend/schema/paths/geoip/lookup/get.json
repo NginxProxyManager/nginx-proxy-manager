@@ -1,0 +1,62 @@
+{
+	"operationId": "lookupGeoip",
+	"summary": "Look up the location of an IP address",
+	"tags": [
+		"geoip"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "query",
+			"name": "ip",
+			"required": true,
+			"schema": {
+				"type": "string",
+				"maxLength": 64
+			},
+			"example": "203.0.113.7"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"required": [
+							"ip",
+							"private",
+							"geo",
+							"label"
+						],
+						"properties": {
+							"ip": {
+								"type": "string"
+							},
+							"private": {
+								"type": "boolean"
+							},
+							"geo": {
+								"$ref": "../../../components/plus/geo-object.json"
+							},
+							"label": {
+								"type": [
+									"string",
+									"null"
+								],
+								"example": "Sydney, New South Wales, Australia (AS13335 Cloudflare, Inc.)"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

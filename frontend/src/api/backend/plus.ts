@@ -1,6 +1,54 @@
 // NPM Plus API: security, monitors, notifications, live traffic
 import * as api from "./base";
 
+// ---------------------------------------------------------------- geoip
+export interface GeoInfo {
+	countryCode: string | null;
+	country: string | null;
+	region: string | null;
+	city: string | null;
+	asn: number | null;
+	org: string | null;
+}
+
+export interface GeoipDatabase {
+	available: boolean;
+	size: number;
+	updatedOn: string | null;
+	databaseType: string | null;
+	buildDate: string | null;
+}
+
+export interface GeoipSettings {
+	enabled: boolean;
+	provider: "dbip" | "maxmind";
+	maxmindAccountId: string;
+	maxmindLicenseKey: string;
+	status?: {
+		ready: boolean;
+		updating: boolean;
+		lastError: string | null;
+		lastChecked: string | null;
+		source: "dbip" | "maxmind";
+		city: GeoipDatabase;
+		asn: GeoipDatabase;
+	};
+	attribution?: { text: string; url: string };
+}
+
+export const getGeoipSettings = (): Promise<GeoipSettings> => api.get({ url: "/geoip/settings" });
+
+export const updateGeoipSettings = (
+	data: Pick<GeoipSettings, "enabled" | "provider" | "maxmindAccountId" | "maxmindLicenseKey">,
+): Promise<GeoipSettings> => api.put({ url: "/geoip/settings", data });
+
+export const updateGeoipDatabases = (): Promise<GeoipSettings> => api.post({ url: "/geoip/update" });
+
+export const lookupGeoip = (
+	ip: string,
+): Promise<{ ip: string; private: boolean; geo: GeoInfo | null; label: string | null }> =>
+	api.get({ url: "/geoip/lookup", params: { ip } });
+
 // ---------------------------------------------------------------- security
 export interface SecurityBan {
 	id: number;
@@ -12,6 +60,7 @@ export interface SecurityBan {
 	createdBy: number;
 	expiresOn: string | null;
 	meta: { offences?: number; host?: string; lastUri?: string; userAgent?: string };
+	geo?: GeoInfo | null;
 }
 
 export interface SecuritySettings {
@@ -215,6 +264,7 @@ export interface TrafficTopRow {
 	bytes: number;
 	errors: number;
 	banned?: boolean;
+	geo?: GeoInfo | null;
 }
 
 export interface TrafficRequest {
@@ -231,6 +281,7 @@ export interface TrafficRequest {
 	referer: string;
 	scheme: string;
 	banned: boolean;
+	geo?: GeoInfo | null;
 }
 
 export interface TrafficLive {

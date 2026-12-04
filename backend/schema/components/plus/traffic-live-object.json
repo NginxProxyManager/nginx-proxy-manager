@@ -216,6 +216,9 @@
 					},
 					"banned": {
 						"type": "boolean"
+					},
+					"geo": {
+						"$ref": "./geo-object.json"
 					}
 				}
 			}
@@ -327,6 +330,9 @@
 					},
 					"banned": {
 						"type": "boolean"
+					},
+					"geo": {
+						"$ref": "./geo-object.json"
 					}
 				}
 			}
