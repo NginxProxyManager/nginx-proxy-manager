@@ -11,6 +11,8 @@ visible to admins only.
 | **Monitoring → Uptime Monitors** | Checks proxy-host upstreams (or their public URL), any HTTP(S) URL, or a TCP port. Shows status, recent checks, 24h/30d uptime and latency, plus history charts. **Monitor all proxy hosts** creates a monitor for every proxy host in one click. |
 | **Monitoring → Notifications** | Alert channels: Email (SMTP), Telegram, Discord, Slack, Microsoft Teams (Workflows), ntfy, Gotify, Pushover, or a signed JSON webhook. Events: monitor down, monitor recovered, IP banned, certificate expiring. Each channel can customize its message with `{{placeholder}}` templates (email: HTML or text, subject, body; others: title, message), rendered by `backend/lib/plus/notification-template.js`. |
 | **Security** | Manual IP/CIDR ban list with expiry, plus fail2ban-style **auto-ban**: banned when there are too many error responses or exploit-path probes (`/.env`, `/wp-login.php`, `/.git/` …) in a time window. Repeat offenders get longer bans. Whitelist and private-network bypass are included. |
+| **Security → GeoIP** | Optional. Downloads DB-IP Lite (default, no account) or MaxMind GeoLite2 (account ID + license key) city and ASN databases into `/data/geoip`, refreshes them when out of date (checked every 6 h), and adds a `geo` object (country, region, city, ASN, organisation) to bans, Live Traffic top IPs / recent requests and ban notifications. The `.mmdb` reader is `backend/lib/plus/mmdb.js` (reads from disk on demand, no dependency). |
+| **Security → GeoIP → Country blocking** | Block listed countries, or allow only listed countries, with 403 or 444. Enforced by nginx's GeoIP2 module (in the base image, loaded by the s6 prepare script unless `root_top.conf` already loads it) reading `/data/geoip/city.mmdb`. Generated files: `/data/nginx/security/geoip.conf` and `block.conf` (`backend/lib/plus/block-config.js`). |
 | **Access Lists → Rules** | A comment on every allow/deny line (stored in `access_list_client.comment`, shown in the UI only, never written to nginx config). |
 | **Hosts → Delete** | The delete dialog for proxy, redirection and 404 hosts and streams offers to delete the host's SSL certificate too (`src/modules/HostCertificate.tsx`). The backend keeps a certificate that another host still uses. |
 | **Dashboard** | Shows monitor health, req/s, error rate, active bans and a 15-minute traffic chart. |
@@ -45,10 +47,10 @@ visible to admins only.
 | File | Change |
 | --- | --- |
 | `docker/rootfs/etc/nginx/nginx.conf` | includes `conf.d/include/npm-plus.conf` (http) and `/data/nginx/security/stream.conf` (stream) |
-| `docker/rootfs/etc/nginx/conf.d/include/npm-plus.conf` | `npm_traffic` log format + `$npm_banned` geo map |
+| `docker/rootfs/etc/nginx/conf.d/include/npm-plus.conf` | `npm_traffic` log format, `$npm_ban_raw` geo map, includes the generated `geoip.conf` and `block.conf` (`$npm_country_action`, `$npm_block`, legacy `$npm_banned`) |
 | `docker/rootfs/etc/nginx/conf.d/default.conf` | declares `$npm_host_ref` |
-| `backend/templates/_npm_plus.conf` | ban check + traffic feed, included by proxy, redirection and 404 host templates |
-| `docker/rootfs/.../prepare/20-paths.sh` | creates `/data/nginx/security` and the empty ban files |
+| `backend/templates/_npm_plus.conf` | sets `$npm_host_ref`, returns 444/403 from `$npm_block`, traffic feed; included by proxy, redirection and 404 host templates |
+| `docker/rootfs/.../prepare/20-paths.sh` | creates `/data/nginx/security` and default ban/country files; writes `/etc/nginx/modules/npm-plus-geoip2.conf` to load the GeoIP2 module unless `root_top.conf` already does |
 
 ## Configuration
 
@@ -64,12 +66,18 @@ The collector listens on `udp://127.0.0.1:5140` inside the container. This port 
 
 ### Auto-ban defaults
 
-- 40 responses with status 400/401/403/404/405/444 **or** 5 exploit-path requests within 60 seconds results in a 60 minute ban
+- 40 responses with status 400/401/403/404/405/444 **or** 5 exploit-path requests within 60 seconds results in a one-day ban
 - Repeat bans double in length, up to 7 days
+- About 90 built-in exploit/scanner paths: secrets and VCS folders (`/.env`, `/.git/`, `/.ssh/` …), database dumps,
+  WordPress/PHP probes, webshells, Log4Shell (`${jndi:`), path traversal, Java consoles, router/VPN appliance CVEs and
+  more. They are matched against the raw and the URL-decoded URI, so encoded probes (`%2e%2e%2f`) are caught too.
+- Upgrading keeps your list: new built-in paths are added once, paths you removed stay removed, and a ban length left
+  at the old 60-minute default moves to one day.
 - Private networks (10/8, 172.16/12, 192.168/16, 100.64/10, loopback, ULA) are never auto-banned
 - Whitelist: `127.0.0.1`, `::1`
 
-If you host WordPress, remove `/wp-login.php` and `/xmlrpc.php` from the exploit paths list.
+If you host WordPress, remove `/wp-login.php` and `/xmlrpc.php` from the exploit paths list. Do the same for any
+other listed path your own apps use (for example `/adminer`, `/manager/html` or `/solr/admin/`).
 
 > If NPM sits behind another proxy or a CDN, make sure the real client IP reaches nginx (NPM already trusts
 > Cloudflare/CloudFront ranges and private networks). Otherwise every request appears to come from the
@@ -81,7 +89,7 @@ All endpoints need an admin token (`Authorization: Bearer …`).
 
 | Method | Path | |
 | --- | --- | --- |
-| GET/POST | `/api/security/bans` | list / create `{ ip, reason, duration_minutes }` (0 = permanent) |
+| GET/POST | `/api/security/bans` | list / create `{ ip, reason, duration_minutes, response: 403\|444, hosts: [proxy host ids] }` (0 minutes = permanent, no hosts = everywhere) |
 | DELETE | `/api/security/bans/:id` | unban |
 | GET/PUT | `/api/security/settings` | auto-ban rules and whitelist |
 | GET | `/api/security/stats` | counts |
@@ -97,6 +105,9 @@ All endpoints need an admin token (`Authorization: Bearer …`).
 | GET | `/api/traffic/live?window=300&host=` | live statistics (window: 60, 300, 900, 1800, 3600) |
 | GET/PUT | `/api/traffic/settings` | exclusion list `{ exclude_ips, exclude_hosts, exclude_paths }` |
 | GET | `/api/traffic/overview` | monitor summary for the dashboard |
+| GET/PUT | `/api/geoip/settings` | `{ enabled, provider: dbip\|maxmind, maxmind_account_id, maxmind_license_key }` plus database status |
+| POST | `/api/geoip/update` | download the databases now (runs in the background) |
+| GET | `/api/geoip/lookup?ip=` | location of one address |
 
 The endpoints are described in the OpenAPI schema (`backend/schema`, tags `security`, `monitors`,
 `notifications` and `traffic`), served at `/api/schema`.
@@ -135,4 +146,4 @@ docker build -f docker/Dockerfile -t npm-plus .
   regeneration), because generated host configs reference `$npm_banned` and the `npm_traffic` log format.
 - New UI strings are translated into English, Estonian, Vietnamese, Portuguese and Brazilian Portuguese. Other
   languages show English for now.
-- Ideas: GeoIP country blocking, per-host rate limits, a public status page, CrowdSec bouncer integration.
+- Ideas: per-host rate limits, a public status page, CrowdSec bouncer integration.

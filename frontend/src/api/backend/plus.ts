@@ -1,6 +1,54 @@
 // NPM Plus API: security, monitors, notifications, live traffic
 import * as api from "./base";
 
+// ---------------------------------------------------------------- geoip
+export interface GeoInfo {
+	countryCode: string | null;
+	country: string | null;
+	region: string | null;
+	city: string | null;
+	asn: number | null;
+	org: string | null;
+}
+
+export interface GeoipDatabase {
+	available: boolean;
+	size: number;
+	updatedOn: string | null;
+	databaseType: string | null;
+	buildDate: string | null;
+}
+
+export interface GeoipSettings {
+	enabled: boolean;
+	provider: "dbip" | "maxmind";
+	maxmindAccountId: string;
+	maxmindLicenseKey: string;
+	status?: {
+		ready: boolean;
+		updating: boolean;
+		lastError: string | null;
+		lastChecked: string | null;
+		source: "dbip" | "maxmind";
+		city: GeoipDatabase;
+		asn: GeoipDatabase;
+	};
+	attribution?: { text: string; url: string };
+}
+
+export const getGeoipSettings = (): Promise<GeoipSettings> => api.get({ url: "/geoip/settings" });
+
+export const updateGeoipSettings = (
+	data: Pick<GeoipSettings, "enabled" | "provider" | "maxmindAccountId" | "maxmindLicenseKey">,
+): Promise<GeoipSettings> => api.put({ url: "/geoip/settings", data });
+
+export const updateGeoipDatabases = (): Promise<GeoipSettings> => api.post({ url: "/geoip/update" });
+
+export const lookupGeoip = (
+	ip: string,
+): Promise<{ ip: string; private: boolean; geo: GeoInfo | null; label: string | null }> =>
+	api.get({ url: "/geoip/lookup", params: { ip } });
+
 // ---------------------------------------------------------------- security
 export interface SecurityBan {
 	id: number;
@@ -11,8 +59,20 @@ export interface SecurityBan {
 	source: "manual" | "auto";
 	createdBy: number;
 	expiresOn: string | null;
-	meta: { offences?: number; host?: string; lastUri?: string; userAgent?: string };
+	meta: {
+		offences?: number;
+		host?: string;
+		lastUri?: string;
+		userAgent?: string;
+		response?: BanResponse;
+		hosts?: number[];
+	};
+	geo?: GeoInfo | null;
 }
+
+/** 403 = Forbidden page, 444 = close the connection without a response */
+export type BanResponse = 403 | 444;
+export type CountryMode = "off" | "block" | "allow";
 
 export interface SecuritySettings {
 	autoBanEnabled: boolean;
@@ -27,7 +87,12 @@ export interface SecuritySettings {
 	maxBanMinutes: number;
 	ignorePrivate: boolean;
 	whitelist: string[];
+	banResponse: BanResponse;
+	countryMode: CountryMode;
+	countries: string[];
+	countryResponse: BanResponse;
 	defaults?: { suspiciousPatterns: string[] };
+	countryBlocking?: { module: boolean; database: boolean; active: boolean };
 }
 
 export interface SecurityStats {
@@ -44,6 +109,8 @@ export const createSecurityBan = (data: {
 	ip: string;
 	reason?: string;
 	durationMinutes?: number;
+	response?: BanResponse;
+	hosts?: number[];
 }): Promise<SecurityBan> => api.post({ url: "/security/bans", data });
 
 export const deleteSecurityBan = (id: number): Promise<boolean> => api.del({ url: `/security/bans/${id}` });
@@ -215,6 +282,7 @@ export interface TrafficTopRow {
 	bytes: number;
 	errors: number;
 	banned?: boolean;
+	geo?: GeoInfo | null;
 }
 
 export interface TrafficRequest {
@@ -231,6 +299,7 @@ export interface TrafficRequest {
 	referer: string;
 	scheme: string;
 	banned: boolean;
+	geo?: GeoInfo | null;
 }
 
 export interface TrafficLive {

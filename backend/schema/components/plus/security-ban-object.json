@@ -58,7 +58,7 @@
 		},
 		"meta": {
 			"type": "object",
-			"description": "Auto-ban details (empty for manual bans)",
+			"description": "Ban details: response type and scope, plus auto-ban details",
 			"properties": {
 				"offences": {
 					"type": "integer",
@@ -75,8 +75,29 @@
 				"user_agent": {
 					"type": "string",
 					"example": "curl/8.0"
+				},
+				"response": {
+					"type": "integer",
+					"enum": [
+						403,
+						444
+					],
+					"example": 403
+				},
+				"hosts": {
+					"type": "array",
+					"items": {
+						"type": "integer"
+					},
+					"description": "Proxy host IDs the ban is limited to; missing = every host",
+					"example": [
+						3
+					]
 				}
 			}
+		},
+		"geo": {
+			"$ref": "./geo-object.json"
 		}
 	}
 }

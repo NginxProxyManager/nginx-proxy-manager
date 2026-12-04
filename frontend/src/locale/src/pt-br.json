@@ -443,6 +443,9 @@
 	"form.unsaved-changes": {
 		"defaultMessage": "Há alterações não salvas. Tem certeza de que deseja descartá-las?"
 	},
+	"geoip-settings": {
+		"defaultMessage": "GeoIP Settings"
+	},
 	"host.flags.block-exploits": {
 		"defaultMessage": "Bloquear Exploits Comuns"
 	},
@@ -686,6 +689,63 @@
 	"plus.close": {
 		"defaultMessage": "Close"
 	},
+	"plus.country.active": {
+		"defaultMessage": "Enforced"
+	},
+	"plus.country.allow-warning": {
+		"defaultMessage": "Everyone outside the listed countries is blocked, including you when you travel. Your LAN, private networks and the whitelist always get through, and the admin UI on port 81 isn't affected."
+	},
+	"plus.country.help": {
+		"defaultMessage": "The whitelist always wins, and IP bans are checked first."
+	},
+	"plus.country.inactive": {
+		"defaultMessage": "Not active"
+	},
+	"plus.country.list-allow": {
+		"defaultMessage": "Allowed countries"
+	},
+	"plus.country.list-block": {
+		"defaultMessage": "Blocked countries"
+	},
+	"plus.country.mode": {
+		"defaultMessage": "Mode"
+	},
+	"plus.country.mode.allow": {
+		"defaultMessage": "Allow only these countries"
+	},
+	"plus.country.mode.allow-help": {
+		"defaultMessage": "Clients from every other country are refused."
+	},
+	"plus.country.mode.block": {
+		"defaultMessage": "Block these countries"
+	},
+	"plus.country.mode.block-help": {
+		"defaultMessage": "Clients from the listed countries are refused on every proxy, redirection and 404 host."
+	},
+	"plus.country.mode.off": {
+		"defaultMessage": "Off"
+	},
+	"plus.country.mode.off-help": {
+		"defaultMessage": "No country rules."
+	},
+	"plus.country.needs-geoip": {
+		"defaultMessage": "Turn on GeoIP above and wait for the database to download. Country rules start working then."
+	},
+	"plus.country.needs-module": {
+		"defaultMessage": "nginx's GeoIP2 module isn't loaded. Restart the container. If this still shows, check /data/nginx/custom/root_top.conf."
+	},
+	"plus.country.remove": {
+		"defaultMessage": "Remove {country}"
+	},
+	"plus.country.search": {
+		"defaultMessage": "Search countries"
+	},
+	"plus.country.streams-note": {
+		"defaultMessage": "Streams (TCP/UDP) aren't covered by country rules. IP bans still apply to them."
+	},
+	"plus.country.title": {
+		"defaultMessage": "Country blocking"
+	},
 	"plus.dash.bans": {
 		"defaultMessage": "{count, plural, one {# banned IP} other {# banned IPs}}"
 	},
@@ -731,8 +791,23 @@
 	"plus.duration.7d": {
 		"defaultMessage": "7 days"
 	},
+	"plus.duration.custom": {
+		"defaultMessage": "Custom"
+	},
 	"plus.duration.permanent": {
 		"defaultMessage": "Permanent"
+	},
+	"plus.duration.unit": {
+		"defaultMessage": "Unit"
+	},
+	"plus.duration.unit.days": {
+		"defaultMessage": "days"
+	},
+	"plus.duration.unit.hours": {
+		"defaultMessage": "hours"
+	},
+	"plus.duration.unit.minutes": {
+		"defaultMessage": "minutes"
 	},
 	"plus.enabled": {
 		"defaultMessage": "Enabled"
@@ -748,6 +823,72 @@
 	},
 	"plus.event.security.ban": {
 		"defaultMessage": "IP banned"
+	},
+	"plus.geoip.account-id": {
+		"defaultMessage": "Account ID"
+	},
+	"plus.geoip.col.location": {
+		"defaultMessage": "Location"
+	},
+	"plus.geoip.databases": {
+		"defaultMessage": "Databases"
+	},
+	"plus.geoip.db.asn": {
+		"defaultMessage": "Network owner (ASN)"
+	},
+	"plus.geoip.db.city": {
+		"defaultMessage": "Country and city"
+	},
+	"plus.geoip.downloading": {
+		"defaultMessage": "Downloading the databases. This can take a few minutes."
+	},
+	"plus.geoip.enabled": {
+		"defaultMessage": "Enable GeoIP"
+	},
+	"plus.geoip.enabled-help": {
+		"defaultMessage": "Labels IP addresses with their country, city and network owner. Downloads about 150 MB of database files a month from the provider into /data/geoip. Lookups run on this server, so no IP addresses are sent anywhere."
+	},
+	"plus.geoip.last-error": {
+		"defaultMessage": "The last update failed: {error}"
+	},
+	"plus.geoip.license-key": {
+		"defaultMessage": "License key"
+	},
+	"plus.geoip.loaded": {
+		"defaultMessage": "Loaded"
+	},
+	"plus.geoip.missing": {
+		"defaultMessage": "Not downloaded"
+	},
+	"plus.geoip.provider": {
+		"defaultMessage": "Database"
+	},
+	"plus.geoip.provider.dbip": {
+		"defaultMessage": "DB-IP Lite"
+	},
+	"plus.geoip.provider.dbip-help": {
+		"defaultMessage": "Free, no account needed. Updated monthly."
+	},
+	"plus.geoip.provider.maxmind": {
+		"defaultMessage": "MaxMind GeoLite2"
+	},
+	"plus.geoip.provider.maxmind-help": {
+		"defaultMessage": "Free with an account and usually a little more accurate. Get an account ID and license key at"
+	},
+	"plus.geoip.schedule": {
+		"defaultMessage": "Checked every 6 hours and downloaded again when out of date."
+	},
+	"plus.geoip.title": {
+		"defaultMessage": "GeoIP"
+	},
+	"plus.geoip.unknown": {
+		"defaultMessage": "Unknown"
+	},
+	"plus.geoip.unknown-help": {
+		"defaultMessage": "No location data for this address. Private networks, reserved ranges (such as documentation addresses) and some new allocations have none."
+	},
+	"plus.geoip.update-now": {
+		"defaultMessage": "Update now"
 	},
 	"plus.host-cert.delete": {
 		"defaultMessage": "Also delete its SSL certificate:"
@@ -1194,13 +1335,55 @@
 		"defaultMessage": "Exploit / scanner paths"
 	},
 	"plus.security.patterns-help": {
-		"defaultMessage": "One pattern per line, matched case-insensitively anywhere in the request URI. Remove /wp-login.php if you host WordPress."
+		"defaultMessage": "One pattern per line, matched case-insensitively anywhere in the request URI, also after URL decoding. Remove any path your own apps use, such as /wp-login.php if you host WordPress or /adminer if you use Adminer."
 	},
 	"plus.security.reason": {
 		"defaultMessage": "Reason"
 	},
 	"plus.security.reason-placeholder": {
 		"defaultMessage": "e.g. brute force on login page"
+	},
+	"plus.security.response": {
+		"defaultMessage": "Response"
+	},
+	"plus.security.response.403": {
+		"defaultMessage": "403 Forbidden"
+	},
+	"plus.security.response.403-help": {
+		"defaultMessage": "Show an error page. Clients can tell they're blocked."
+	},
+	"plus.security.response.444": {
+		"defaultMessage": "Drop the connection"
+	},
+	"plus.security.response.444-help": {
+		"defaultMessage": "Close the connection without any response (nginx 444). Scanners get nothing back."
+	},
+	"plus.security.response.444-short": {
+		"defaultMessage": "Drop"
+	},
+	"plus.security.scope": {
+		"defaultMessage": "Applies to"
+	},
+	"plus.security.scope.all": {
+		"defaultMessage": "All hosts and streams"
+	},
+	"plus.security.scope.badge": {
+		"defaultMessage": "{count, plural, one {# host} other {# hosts}}"
+	},
+	"plus.security.scope.filter": {
+		"defaultMessage": "Filter hosts"
+	},
+	"plus.security.scope.hosts": {
+		"defaultMessage": "Only selected proxy hosts"
+	},
+	"plus.security.scope.hosts-help": {
+		"defaultMessage": "Other hosts and streams stay reachable for this address."
+	},
+	"plus.security.scope.no-hosts": {
+		"defaultMessage": "No matching proxy hosts"
+	},
+	"plus.security.scope.pick-hosts": {
+		"defaultMessage": "Pick at least one proxy host, or ban on all hosts."
 	},
 	"plus.security.search": {
 		"defaultMessage": "Search IP or reason"
@@ -1231,6 +1414,9 @@
 	},
 	"plus.security.tab.bans": {
 		"defaultMessage": "Banned IPs"
+	},
+	"plus.security.tab.geoip": {
+		"defaultMessage": "GeoIP"
 	},
 	"plus.security.tab.settings": {
 		"defaultMessage": "Auto-ban & whitelist"

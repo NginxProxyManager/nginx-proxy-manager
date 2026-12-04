@@ -3,6 +3,7 @@
 import app from "./app.js";
 import internalCertificate from "./internal/certificate.js";
 import internalIpRanges from "./internal/ip_ranges.js";
+import internalGeoip from "./internal/geoip.js";
 import internalMonitor from "./internal/monitor.js";
 import internalNotification from "./internal/notification.js";
 import { regenerateHostsIfNeeded } from "./internal/plus-upgrade.js";
@@ -35,6 +36,7 @@ async function appStart() {
 			if (plusStarted) return;
 			plusStarted = true;
 			try {
+				await internalGeoip.init();
 				await internalNotification.init();
 				await internalSecurity.init();
 				await internalTraffic.init();

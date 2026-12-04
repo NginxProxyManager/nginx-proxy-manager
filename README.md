@@ -16,7 +16,8 @@
 
 NPM Plus keeps everything Nginx Proxy Manager does (easy reverse proxying with free SSL, no nginx knowledge
 needed) and adds what you need to **run** a proxy in production: a live traffic dashboard, uptime monitoring with
-down detection, alerts, and IP banning with automatic blocking of scanners and brute-force attempts.
+down detection, alerts, IP banning with automatic blocking of scanners and brute-force attempts, and GeoIP with
+country blocking.
 
 It runs in the same single container and data volume, and it's a drop-in replacement for an existing NPM install.
 See the feature tour on the [NPM Plus website](https://arvage.github.io/nginx-proxy-manager/).
@@ -28,7 +29,8 @@ See the feature tour on the [NPM Plus website](https://arvage.github.io/nginx-pr
 | [**Live traffic dashboard**](#live-traffic) | Requests/sec by status code, response times, bandwidth, top hosts, IPs and paths, live request feed |
 | [**Uptime monitors**](#uptime-monitors-down-detector) | Down detection for proxy hosts, URLs and TCP ports, with uptime % and response-time history |
 | [**Notifications**](#notifications) | Alerts by email, Telegram, Teams, Slack, Discord, ntfy, Gotify, Pushover or webhook |
-| [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans plus fail2ban-style blocking of scanners and brute force, enforced by nginx |
+| [**IP banning and auto-ban**](#security-ip-banning-and-auto-ban) | Manual bans (403 or drop the connection, on every host or chosen ones) plus fail2ban-style blocking of ~90 known scanner paths and brute force, enforced by nginx |
+| [**GeoIP and country blocking**](#security-ip-banning-and-auto-ban) | Country, city and network owner for every banned and live IP; block or allow whole countries |
 | [**Access list rule comments**](#access-list-rule-comments) | A note on every allow/deny line, so you know why each address is there |
 | [**Dashboard overview**](#dashboard-overview) | Monitor health, traffic, error rate and active bans at a glance |
 | **Own releases** | NPM Plus has its own version numbers; the app's "Update available" notice follows [this repo's releases](https://github.com/arvage/nginx-proxy-manager/releases) |
@@ -60,6 +62,7 @@ Watch requests as they happen across every proxy host:
   chasing it
 - **Exclusions** keep internal traffic (for example RustDesk heartbeats) off the dashboard, matched by client
   IP/network, domain or path. Auto-ban still checks excluded requests
+- With GeoIP on, every client IP shows its country flag (hover for city and network owner)
 - Time windows from 1 minute to 1 hour
 
 ![Live traffic](assets/npm-plus/traffic.png)
@@ -79,17 +82,32 @@ Watch requests as they happen across every proxy host:
 
 ### Security: IP banning and auto-ban
 
-- **Ban any IP or network** (CIDR) for 1 hour up to permanently, from the Security page or straight from
-  the traffic dashboard
-- **Auto-ban** (fail2ban-style) blocks clients that probe for exploits (`/.env`, `/.git/`,
-  `/wp-login.php` …) or trigger too many errors within a time window
+- **Ban any IP or network** (CIDR) from the Security page or straight from the traffic dashboard, with a choice of:
+  - **Duration:** 1 hour, 6 hours, 1 day, 7 days, 30 days, permanent, or a custom length
+  - **Response:** a `403 Forbidden` page, or **drop the connection** (nginx `444`) so scanners get nothing back
+  - **Scope:** every host and stream, or only the proxy hosts you pick
+- **Auto-ban** (fail2ban-style) blocks clients that probe for exploits or trigger too many errors within a time
+  window. About 90 known scanner paths are built in (`/.env`, `/.git/`, `/wp-login.php`, `${jndi:`, path traversal,
+  router and VPN exploits …), checked against the decoded URI too. Bans last a day by default
 - Repeat offenders get longer bans automatically
 - **Whitelist**, plus a switch that never auto-bans private networks, so you can't lock yourself out from the LAN
-- Bans are enforced by nginx itself: banned clients get `403` before they reach your app, and streams are covered too
+- Bans are enforced by nginx itself: banned clients get `403` (or a dropped connection) before they reach your app,
+  and streams are covered too
+- **GeoIP** (optional, **Security → GeoIP**): every banned IP and every client on Live Traffic shows its country,
+  city and network owner, the ban dialog shows where an address is before you ban it, and ban notifications include
+  the location (`{{data.location}}`, `{{data.country}}` …). Uses the free [DB-IP Lite](https://db-ip.com) databases
+  with no account, or [MaxMind GeoLite2](https://www.maxmind.com/en/geolite2/signup) if you add your account ID and
+  license key. Lookups run on your server; the databases (about 150 MB) are downloaded into `/data/geoip` and kept
+  up to date automatically. It's off until you turn it on.
+- **Country blocking** (needs GeoIP): block the countries you pick, or allow only the countries you pick, on every
+  proxy, redirection and 404 host, with a 403 or a dropped connection. The whitelist and your LAN always get through,
+  and IP bans are checked first. Streams (TCP/UDP) aren't covered by country rules.
 
 ![Banned IPs](assets/npm-plus/security-bans.png)
 
 ![Auto-ban settings](assets/npm-plus/security-settings.png)
+
+![GeoIP and country blocking](assets/npm-plus/security-geoip.png)
 
 ### Notifications
 
@@ -319,7 +337,8 @@ trusted out of the box. Otherwise every request appears to come from the front p
 proxy.
 
 **Hosting WordPress?** Remove `/wp-login.php` and `/xmlrpc.php` from **Security → Auto-ban & whitelist →
-Exploit / scanner paths**, or your own login attempts may count against you.
+Exploit / scanner paths**, or your own login attempts may count against you. The same goes for any other listed path
+your own apps use, such as `/adminer` or Tomcat's `/manager/html`.
 
 **Running a test copy next to production?** Certificate renewals will fail on the copy (Let's Encrypt reaches the
 production server), and monitors/notifications configured on both will send duplicate alerts.
@@ -561,6 +580,9 @@ NPM Plus is built on [Nginx Proxy Manager](https://github.com/NginxProxyManager/
 [jc21](https://github.com/jc21) and [its contributors](https://github.com/NginxProxyManager/nginx-proxy-manager/graphs/contributors),
 released under the MIT license. If NPM is useful to you, consider
 [buying jc21 a coffee](https://www.buymeacoffee.com/jc21).
+
+GeoIP data: [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0), or GeoLite2 data created by
+[MaxMind](https://www.maxmind.com) when you use your own MaxMind license key.
 
 - Problems with NPM Plus features (traffic, monitors, notifications, security):
   [open an issue on this fork](https://github.com/arvage/nginx-proxy-manager/issues)

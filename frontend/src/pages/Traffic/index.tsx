@@ -2,8 +2,8 @@ import { IconBan, IconFilterOff, IconPlayerPause, IconPlayerPlay, IconX } from "
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";
-import { HasPermission, LoadingPage, TimeChart } from "src/components";
-import { useTrafficLive, useTrafficSettings } from "src/hooks";
+import { GeoLabel, HasPermission, LoadingPage, TimeChart } from "src/components";
+import { useGeoipSettings, useTrafficLive, useTrafficSettings } from "src/hooks";
 import { showBanModal } from "src/modals/BanModal";
 import { showTrafficExclusionsModal } from "src/modals/TrafficExclusionsModal";
 import { ADMIN, VIEW } from "src/modules/Permissions";
@@ -85,6 +85,11 @@ function TopTable({
 										) : (
 											<span className={mono ? "font-monospace" : ""}>{r.key}</span>
 										)}
+										{r.geo ? (
+											<span className="ms-2">
+												<GeoLabel geo={r.geo} compact />
+											</span>
+										) : null}
 										{r.banned && (
 											<span className="badge bg-red-lt ms-2">{t("plus.security.banned")}</span>
 										)}
@@ -133,6 +138,7 @@ function TrafficDashboard() {
 	const [hoverPaused, setHoverPaused] = useState(false);
 	const queryClient = useQueryClient();
 	const { data, isLoading, isError, error } = useTrafficLive(window, host, paused || hoverPaused);
+	const { data: geoip } = useGeoipSettings();
 	const { data: exclusions } = useTrafficSettings();
 	const exclusionCount = exclusions
 		? exclusions.excludeIps.length + exclusions.excludeHosts.length + exclusions.excludePaths.length
@@ -383,8 +389,13 @@ function TrafficDashboard() {
 										<span className="text-secondary me-1">{r.method}</span>
 										{r.uri}
 									</td>
-									<td className="font-monospace" title={r.ua}>
+									<td className="font-monospace text-nowrap" title={r.ua}>
 										{r.ip}
+										{r.geo ? (
+											<span className="ms-2">
+												<GeoLabel geo={r.geo} compact />
+											</span>
+										) : null}
 										{r.banned ? (
 											<span className="badge bg-red-lt ms-1">{t("plus.security.banned")}</span>
 										) : (
@@ -419,6 +430,14 @@ function TrafficDashboard() {
 						<IconX size={12} /> {t("plus.traffic.clear-filter")}
 					</button>
 				)}
+				{geoip?.enabled && geoip.attribution && data.topIps.some((r) => r.geo) ? (
+					<>
+						{" · "}
+						<a href={geoip.attribution.url} target="_blank" rel="noreferrer" className="text-secondary">
+							{geoip.attribution.text}
+						</a>
+					</>
+				) : null}
 			</div>
 		</div>
 	);

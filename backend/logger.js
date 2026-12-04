@@ -121,6 +121,7 @@ const security = createLogger("Security ");
 const monitor = createLogger("Monitor  ");
 const notifier = createLogger("Notify   ");
 const traffic = createLogger("Traffic  ");
+const geoip = createLogger("GeoIP    ");
 
 const debug = (logger, ...args) => {
 	if (isDebugMode()) {
@@ -145,4 +146,5 @@ export {
 	monitor,
 	notifier,
 	traffic,
+	geoip,
 };

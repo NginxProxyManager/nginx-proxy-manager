@@ -4,6 +4,7 @@ import { DEFAULT_EXCLUSIONS, makeExclusionMatcher, sanitizeExclusions } from "..
 import { parseDatagram } from "../lib/plus/traffic-parse.js";
 import { traffic as logger } from "../logger.js";
 import internalAuditLog from "./audit-log.js";
+import internalGeoip from "./geoip.js";
 import internalPlusSetting from "./plus-setting.js";
 
 /**
@@ -240,10 +241,10 @@ const internalTraffic = {
 				.sort((a, b) => b[1] - a[1])
 				.map(([code, count]) => ({ code, count })),
 			top_hosts: topN(hosts),
-			top_ips: topN(ips).map((r) => ({ ...r, banned: isBanned(r.key) })),
+			top_ips: topN(ips).map((r) => ({ ...r, banned: isBanned(r.key), geo: internalGeoip.lookup(r.key) })),
 			top_paths: topN(paths),
 			top_user_agents: topN(agents, 5),
-			recent: recent.map((e) => ({ ...e, banned: isBanned(e.ip) })),
+			recent: recent.map((e) => ({ ...e, banned: isBanned(e.ip), geo: internalGeoip.lookup(e.ip) })),
 		};
 	},
 

@@ -1,0 +1,54 @@
+{
+	"type": [
+		"object",
+		"null"
+	],
+	"description": "GeoIP location, or null when GeoIP is off, the database is missing or the address is private",
+	"properties": {
+		"country_code": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "ISO 3166-1 alpha-2",
+			"example": "AU"
+		},
+		"country": {
+			"type": [
+				"string",
+				"null"
+			],
+			"example": "Australia"
+		},
+		"region": {
+			"type": [
+				"string",
+				"null"
+			],
+			"example": "New South Wales"
+		},
+		"city": {
+			"type": [
+				"string",
+				"null"
+			],
+			"example": "Sydney"
+		},
+		"asn": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"description": "Autonomous system number of the network",
+			"example": 13335
+		},
+		"org": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "Organisation that owns the network",
+			"example": "Cloudflare, Inc."
+		}
+	}
+}

@@ -1,4 +1,5 @@
 import express from "express";
+import internalGeoip from "../internal/geoip.js";
 import internalMonitor from "../internal/monitor.js";
 import internalNotification from "../internal/notification.js";
 import internalSecurity from "../internal/security.js";
@@ -13,6 +14,7 @@ import { debug, express as logger } from "../logger.js";
  *   /api/monitors/...       uptime monitors
  *   /api/notifications/...  notification channels
  *   /api/traffic/...        live traffic statistics, exclusion list
+ *   /api/geoip/...          GeoIP database settings and IP lookups
  *
  * All endpoints are admin-only (enforced in internal/* via access.can()).
  */
@@ -198,4 +200,25 @@ traffic.get(
 	}),
 );
 
-export { security, monitors, notifications, traffic };
+// ---------------------------------------------------------------- geoip
+const geoip = newRouter();
+geoip.use(jwtdecode());
+geoip.options(/.*/, preflight);
+geoip.get(
+	"/settings",
+	h((_, res) => internalGeoip.getSettings(res.locals.access)),
+);
+geoip.put(
+	"/settings",
+	h((req, res) => internalGeoip.updateSettings(res.locals.access, body(req))),
+);
+geoip.post(
+	"/update",
+	h((_, res) => internalGeoip.updateNow(res.locals.access)),
+);
+geoip.get(
+	"/lookup",
+	h((req, res) => internalGeoip.lookupForUser(res.locals.access, typeof req.query.ip === "string" ? req.query.ip : "")),
+);
+
+export { security, monitors, notifications, traffic, geoip };

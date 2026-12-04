@@ -2,13 +2,14 @@ import { IconBan, IconRobot, IconSearch, IconShieldCheck, IconTrash, IconUser } 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Alert from "react-bootstrap/Alert";
-import { deleteSecurityBan, type SecuritySettings, updateSecuritySettings } from "src/api/backend";
-import { Button, HasPermission, LoadingPage } from "src/components";
-import { useSecurityBans, useSecuritySettings, useSecurityStats } from "src/hooks";
+import { type BanResponse, deleteSecurityBan, type SecuritySettings, updateSecuritySettings } from "src/api/backend";
+import { Button, GeoLabel, HasPermission, LoadingPage } from "src/components";
+import { useGeoipSettings, useProxyHosts, useSecurityBans, useSecuritySettings, useSecurityStats } from "src/hooks";
 import { showBanModal, showDeleteConfirmModal } from "src/modals";
 import { ADMIN, VIEW } from "src/modules/Permissions";
 import { relativeTime, t, toDate } from "src/modules/Plus";
 import { showError, showSuccess } from "src/notifications";
+import GeoipTab, { GeoipAttribution } from "./GeoipTab";
 
 const linesToList = (s: string) =>
 	s
@@ -21,6 +22,11 @@ function BansTab() {
 	const [debounced, setDebounced] = useState("");
 	const { data, isLoading, isError, error } = useSecurityBans(debounced || undefined);
 	const { data: stats } = useSecurityStats();
+	const { data: geoip } = useGeoipSettings();
+	const { data: proxyHosts } = useProxyHosts();
+	// With GeoIP on, always show the column so a missing location is visible as "Unknown"
+	const showGeo = !!geoip?.enabled || !!data?.some((b) => b.geo);
+	const hostName = (id: number) => proxyHosts?.find((h) => h.id === id)?.domainNames.join(", ") || `#${id}`;
 
 	useEffect(() => {
 		const h = setTimeout(() => setDebounced(query.trim()), 300);
@@ -110,6 +116,7 @@ function BansTab() {
 							<thead>
 								<tr>
 									<th>{t("plus.security.col.ip")}</th>
+									{showGeo ? <th>{t("plus.geoip.col.location")}</th> : null}
 									<th>{t("plus.security.col.reason")}</th>
 									<th>{t("plus.security.col.source")}</th>
 									<th>{t("plus.security.col.banned")}</th>
@@ -120,7 +127,7 @@ function BansTab() {
 							<tbody>
 								{data?.length === 0 && (
 									<tr>
-										<td colSpan={6} className="text-center text-secondary py-5">
+										<td colSpan={showGeo ? 7 : 6} className="text-center text-secondary py-5">
 											<IconShieldCheck size={32} className="mb-2 text-green" />
 											<div>{t("plus.security.no-bans")}</div>
 										</td>
@@ -129,6 +136,17 @@ function BansTab() {
 								{data?.map((b) => (
 									<tr key={b.id}>
 										<td className="font-monospace">{b.ip}</td>
+										{showGeo ? (
+											<td>
+												{b.geo?.countryCode || b.geo?.org ? (
+													<GeoLabel geo={b.geo} />
+												) : (
+													<span className="text-secondary" title={t("plus.geoip.unknown-help")}>
+														{t("plus.geoip.unknown")}
+													</span>
+												)}
+											</td>
+										) : null}
 										<td style={{ maxWidth: 420 }}>
 											<div className="text-truncate" title={b.reason}>
 												{b.reason}
@@ -149,6 +167,19 @@ function BansTab() {
 											>
 												{t(`plus.security.source.${b.source}`)}
 											</span>
+											{b.meta?.response === 444 && (
+												<span className="badge bg-dark-lt ms-1" title={t("plus.security.response.444-help")}>
+													{t("plus.security.response.444-short")}
+												</span>
+											)}
+											{b.meta?.hosts?.length ? (
+												<span
+													className="badge bg-purple-lt ms-1"
+													title={b.meta.hosts.map(hostName).join("\n")}
+												>
+													{t("plus.security.scope.badge", { count: b.meta.hosts.length })}
+												</span>
+											) : null}
 											{(b.meta?.offences ?? 0) > 1 && (
 												<span
 													className="badge bg-red-lt ms-1"
@@ -184,6 +215,11 @@ function BansTab() {
 						</table>
 					</div>
 				)}
+				{showGeo ? (
+					<div className="card-footer text-end py-2">
+						<GeoipAttribution settings={geoip} />
+					</div>
+				) : null}
 			</div>
 		</>
 	);
@@ -295,6 +331,21 @@ function SettingsTab() {
 										/>
 										<span className="input-group-text">{t("plus.unit.minutes")}</span>
 									</div>
+								</div>
+								<div className="col-12">
+									<label className="form-label" htmlFor="s-response">
+										{t("plus.security.response")}
+									</label>
+									<select
+										id="s-response"
+										className="form-select"
+										value={form.banResponse}
+										onChange={(e) => set("banResponse", Number.parseInt(e.target.value, 10) as BanResponse)}
+									>
+										<option value={403}>{t("plus.security.response.403")}</option>
+										<option value={444}>{t("plus.security.response.444")}</option>
+									</select>
+									<div className="form-hint">{t(`plus.security.response.${form.banResponse}-help`)}</div>
 								</div>
 							</div>
 							<hr />
@@ -418,14 +469,14 @@ function SettingsTab() {
 }
 
 function SecurityPage() {
-	const [tab, setTab] = useState<"bans" | "settings">("bans");
+	const [tab, setTab] = useState<"bans" | "settings" | "geoip">("bans");
 	return (
 		<div className="mt-4">
 			<div className="d-flex align-items-center mb-3">
 				<h2 className="mb-0 me-auto">{t("plus.security.title")}</h2>
 			</div>
 			<ul className="nav nav-tabs mb-3">
-				{(["bans", "settings"] as const).map((k) => (
+				{(["bans", "settings", "geoip"] as const).map((k) => (
 					<li className="nav-item" key={k}>
 						<a
 							href={`#${k}`}
@@ -440,7 +491,7 @@ function SecurityPage() {
 					</li>
 				))}
 			</ul>
-			{tab === "bans" ? <BansTab /> : <SettingsTab />}
+			{tab === "bans" ? <BansTab /> : tab === "settings" ? <SettingsTab /> : <GeoipTab />}
 		</div>
 	);
 }
