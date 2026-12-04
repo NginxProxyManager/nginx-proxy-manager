@@ -1194,7 +1194,7 @@
 		"defaultMessage": "Exploit / scanner paths"
 	},
 	"plus.security.patterns-help": {
-		"defaultMessage": "One pattern per line, matched case-insensitively anywhere in the request URI. Remove /wp-login.php if you host WordPress."
+		"defaultMessage": "One pattern per line, matched case-insensitively anywhere in the request URI, also after URL decoding. Remove any path your own apps use, such as /wp-login.php if you host WordPress or /adminer if you use Adminer."
 	},
 	"plus.security.reason": {
 		"defaultMessage": "Reason"
