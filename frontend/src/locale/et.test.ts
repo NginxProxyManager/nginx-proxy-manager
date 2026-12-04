@@ -9,6 +9,8 @@ const estonian = et as Record<string, { defaultMessage: string }>;
 const allowedIdentical = new Set([
 	"certificates.key-type-ecdsa",
 	"certificates.key-type-rsa",
+	"certificates.key-type-rsa-3072",
+	"certificates.key-type-rsa-4096",
 	"column.ssl",
 	"lets-encrypt",
 	"object.actions-title",

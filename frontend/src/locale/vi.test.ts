@@ -9,6 +9,8 @@ const vietnamese = vi as Record<string, { defaultMessage: string }>;
 const allowedIdentical = new Set([
 	"certificates.key-type-ecdsa",
 	"certificates.key-type-rsa",
+	"certificates.key-type-rsa-3072",
+	"certificates.key-type-rsa-4096",
 	"column.email",
 	"column.ssl",
 	"lets-encrypt",

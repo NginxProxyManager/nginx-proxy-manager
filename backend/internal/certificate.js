@@ -7,7 +7,7 @@ import moment from "moment";
 import { ProxyAgent } from "proxy-agent";
 import tempWrite from "temp-write";
 import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
-import { installPlugin } from "../lib/certbot.js";
+import { getKeyArgs, installPlugin } from "../lib/certbot.js";
 import { useLetsencryptServer, useLetsencryptStaging } from "../lib/config.js";
 import error from "../lib/error.js";
 import utils from "../lib/utils.js";
@@ -1073,10 +1073,7 @@ const internalCertificate = {
 			certificate.domain_names.join(","),
 		];
 
-		// Add key-type parameter if specified
-		if (certificate.meta?.key_type) {
-			args.push("--key-type", certificate.meta.key_type);
-		}
+		args.push(...getKeyArgs(certificate.meta));
 
 		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id);
 		args.push(...adds.args);
@@ -1140,10 +1137,7 @@ const internalCertificate = {
 			);
 		}
 
-		// Add key-type parameter if specified
-		if (certificate.meta?.key_type) {
-			args.push("--key-type", certificate.meta.key_type);
-		}
+		args.push(...getKeyArgs(certificate.meta));
 
 		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id, certificate.meta.dns_provider);
 		args.push(...adds.args);
@@ -1263,10 +1257,7 @@ const internalCertificate = {
 			"--disable-hook-validation",
 		];
 
-		// Add key-type parameter if specified
-		if (certificate.meta?.key_type) {
-			args.push("--key-type", certificate.meta.key_type);
-		}
+		args.push(...getKeyArgs(certificate.meta));
 
 		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id, certificate.meta.dns_provider);
 		args.push(...adds.args);
@@ -1346,10 +1337,7 @@ const internalCertificate = {
 			"--no-random-sleep-on-renew",
 		];
 
-		// Add key-type parameter if specified
-		if (certificate.meta?.key_type) {
-			args.push("--key-type", certificate.meta.key_type);
-		}
+		args.push(...getKeyArgs(certificate.meta));
 
 		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id, certificate.meta.dns_provider);
 		args.push(...adds.args);

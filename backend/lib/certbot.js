@@ -4,6 +4,28 @@ import { certbot as logger } from "../logger.js";
 import errs from "./error.js";
 import utils from "./utils.js";
 
+// Key sizes offered for RSA certificates; certbot's own default is 2048
+const RSA_KEY_SIZES = [2048, 3072, 4096];
+
+/**
+ * Builds the certbot arguments for a certificate's key settings. Only the
+ * settings stored on the certificate are passed, so certificates without
+ * them keep the defaults from /etc/letsencrypt.ini.
+ *
+ * @param   {Object}  meta  The certificate's meta
+ * @returns {string[]}
+ */
+const getKeyArgs = (meta) => {
+	const args = [];
+	if (meta?.key_type) {
+		args.push("--key-type", meta.key_type);
+	}
+	if (meta?.key_type === "rsa" && RSA_KEY_SIZES.includes(meta.rsa_key_size)) {
+		args.push("--rsa-key-size", String(meta.rsa_key_size));
+	}
+	return args;
+};
+
 /**
  * Installs a cerbot plugin given the key for the object from
  * ../certbot/dns-plugins.json
@@ -87,4 +109,4 @@ const installPlugins = async (pluginKeys) => {
 	});
 };
 
-export { installPlugin, installPlugins };
+export { getKeyArgs, installPlugin, installPlugins, RSA_KEY_SIZES };
