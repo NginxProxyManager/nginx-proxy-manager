@@ -491,6 +491,11 @@
 				"$ref": "./paths/traffic/live/get.json"
 			}
 		},
+		"/traffic/stream": {
+			"get": {
+				"$ref": "./paths/traffic/stream/get.json"
+			}
+		},
 		"/traffic/settings": {
 			"get": {
 				"$ref": "./paths/traffic/settings/get.json"
