@@ -8,7 +8,8 @@ import internalPlusSetting from "./plus-setting.js";
 
 // Bump when backend/templates/_npm_plus.conf changes, so existing host configs
 // pick up the new snippet once after upgrade.
-const TEMPLATE_VERSION = 1;
+// v2: $npm_block (per-host bans, 444 responses, country blocking) replaces $npm_banned.
+const TEMPLATE_VERSION = 2;
 const SETTINGS_ID = "template-version";
 
 /**

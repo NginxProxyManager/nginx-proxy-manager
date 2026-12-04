@@ -38,6 +38,28 @@
 							"minimum": 0,
 							"description": "0 or omitted means permanent",
 							"example": 60
+						},
+						"response": {
+							"type": "integer",
+							"enum": [
+								403,
+								444
+							],
+							"description": "403 Forbidden page (default) or 444 (close the connection without a response)",
+							"example": 444
+						},
+						"hosts": {
+							"type": "array",
+							"maxItems": 500,
+							"items": {
+								"type": "integer",
+								"minimum": 1
+							},
+							"description": "Proxy host IDs the ban applies to. Empty or missing = every host and stream",
+							"example": [
+								3,
+								7
+							]
 						}
 					}
 				},

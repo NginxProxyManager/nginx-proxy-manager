@@ -2,9 +2,9 @@ import { IconBan, IconRobot, IconSearch, IconShieldCheck, IconTrash, IconUser } 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Alert from "react-bootstrap/Alert";
-import { deleteSecurityBan, type SecuritySettings, updateSecuritySettings } from "src/api/backend";
+import { type BanResponse, deleteSecurityBan, type SecuritySettings, updateSecuritySettings } from "src/api/backend";
 import { Button, GeoLabel, HasPermission, LoadingPage } from "src/components";
-import { useGeoipSettings, useSecurityBans, useSecuritySettings, useSecurityStats } from "src/hooks";
+import { useGeoipSettings, useProxyHosts, useSecurityBans, useSecuritySettings, useSecurityStats } from "src/hooks";
 import { showBanModal, showDeleteConfirmModal } from "src/modals";
 import { ADMIN, VIEW } from "src/modules/Permissions";
 import { relativeTime, t, toDate } from "src/modules/Plus";
@@ -23,7 +23,9 @@ function BansTab() {
 	const { data, isLoading, isError, error } = useSecurityBans(debounced || undefined);
 	const { data: stats } = useSecurityStats();
 	const { data: geoip } = useGeoipSettings();
+	const { data: proxyHosts } = useProxyHosts();
 	const showGeo = !!data?.some((b) => b.geo);
+	const hostName = (id: number) => proxyHosts?.find((h) => h.id === id)?.domainNames.join(", ") || `#${id}`;
 
 	useEffect(() => {
 		const h = setTimeout(() => setDebounced(query.trim()), 300);
@@ -158,6 +160,19 @@ function BansTab() {
 											>
 												{t(`plus.security.source.${b.source}`)}
 											</span>
+											{b.meta?.response === 444 && (
+												<span className="badge bg-dark-lt ms-1" title={t("plus.security.response.444-help")}>
+													{t("plus.security.response.444-short")}
+												</span>
+											)}
+											{b.meta?.hosts?.length ? (
+												<span
+													className="badge bg-purple-lt ms-1"
+													title={b.meta.hosts.map(hostName).join("\n")}
+												>
+													{t("plus.security.scope.badge", { count: b.meta.hosts.length })}
+												</span>
+											) : null}
 											{(b.meta?.offences ?? 0) > 1 && (
 												<span
 													className="badge bg-red-lt ms-1"
@@ -309,6 +324,21 @@ function SettingsTab() {
 										/>
 										<span className="input-group-text">{t("plus.unit.minutes")}</span>
 									</div>
+								</div>
+								<div className="col-12">
+									<label className="form-label" htmlFor="s-response">
+										{t("plus.security.response")}
+									</label>
+									<select
+										id="s-response"
+										className="form-select"
+										value={form.banResponse}
+										onChange={(e) => set("banResponse", Number.parseInt(e.target.value, 10) as BanResponse)}
+									>
+										<option value={403}>{t("plus.security.response.403")}</option>
+										<option value={444}>{t("plus.security.response.444")}</option>
+									</select>
+									<div className="form-hint">{t(`plus.security.response.${form.banResponse}-help`)}</div>
 								</div>
 							</div>
 							<hr />

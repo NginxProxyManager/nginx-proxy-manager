@@ -107,6 +107,64 @@
 				"::1"
 			]
 		},
+		"ban_response": {
+			"type": "integer",
+			"enum": [
+				403,
+				444
+			],
+			"description": "How auto-banned clients are refused: 403 Forbidden, or 444 (close the connection without a response)",
+			"example": 403
+		},
+		"country_mode": {
+			"type": "string",
+			"enum": [
+				"off",
+				"block",
+				"allow"
+			],
+			"description": "Country blocking: off, block the listed countries, or allow only the listed countries. Needs GeoIP",
+			"example": "block"
+		},
+		"countries": {
+			"type": "array",
+			"maxItems": 300,
+			"items": {
+				"type": "string",
+				"pattern": "^[A-Za-z]{2}$"
+			},
+			"description": "ISO 3166-1 alpha-2 country codes",
+			"example": [
+				"CN",
+				"RU"
+			]
+		},
+		"country_response": {
+			"type": "integer",
+			"enum": [
+				403,
+				444
+			],
+			"example": 444
+		},
+		"country_blocking": {
+			"type": "object",
+			"description": "Whether country blocking can run. Only returned by GET",
+			"properties": {
+				"module": {
+					"type": "boolean",
+					"description": "nginx GeoIP2 module loaded"
+				},
+				"database": {
+					"type": "boolean",
+					"description": "GeoIP database downloaded and enabled"
+				},
+				"active": {
+					"type": "boolean",
+					"description": "Country rules are being enforced"
+				}
+			}
+		},
 		"defaults_version": {
 			"type": "integer",
 			"description": "Which built-in defaults these settings have been brought up to. Read-only",

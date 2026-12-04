@@ -79,8 +79,10 @@ Watch requests as they happen across every proxy host:
 
 ### Security: IP banning and auto-ban
 
-- **Ban any IP or network** (CIDR) for 1 hour up to permanently, from the Security page or straight from
-  the traffic dashboard
+- **Ban any IP or network** (CIDR) from the Security page or straight from the traffic dashboard, with a choice of:
+  - **Duration:** 1 hour, 6 hours, 1 day, 7 days, 30 days, permanent, or a custom length
+  - **Response:** a `403 Forbidden` page, or **drop the connection** (nginx `444`) so scanners get nothing back
+  - **Scope:** every host and stream, or only the proxy hosts you pick
 - **Auto-ban** (fail2ban-style) blocks clients that probe for exploits or trigger too many errors within a time
   window. About 90 known scanner paths are built in (`/.env`, `/.git/`, `/wp-login.php`, `${jndi:`, path traversal,
   router and VPN exploits …), checked against the decoded URI too. Bans last a day by default
@@ -93,6 +95,9 @@ Watch requests as they happen across every proxy host:
   with no account, or [MaxMind GeoLite2](https://www.maxmind.com/en/geolite2/signup) if you add your account ID and
   license key. Lookups run on your server; the databases (about 150 MB) are downloaded into `/data/geoip` and kept
   up to date automatically. It's off until you turn it on.
+- **Country blocking** (needs GeoIP): block the countries you pick, or allow only the countries you pick, on every
+  proxy, redirection and 404 host, with a 403 or a dropped connection. The whitelist and your LAN always get through,
+  and IP bans are checked first. Streams (TCP/UDP) aren't covered by country rules.
 
 ![Banned IPs](assets/npm-plus/security-bans.png)
 

@@ -59,9 +59,20 @@ export interface SecurityBan {
 	source: "manual" | "auto";
 	createdBy: number;
 	expiresOn: string | null;
-	meta: { offences?: number; host?: string; lastUri?: string; userAgent?: string };
+	meta: {
+		offences?: number;
+		host?: string;
+		lastUri?: string;
+		userAgent?: string;
+		response?: BanResponse;
+		hosts?: number[];
+	};
 	geo?: GeoInfo | null;
 }
+
+/** 403 = Forbidden page, 444 = close the connection without a response */
+export type BanResponse = 403 | 444;
+export type CountryMode = "off" | "block" | "allow";
 
 export interface SecuritySettings {
 	autoBanEnabled: boolean;
@@ -76,7 +87,12 @@ export interface SecuritySettings {
 	maxBanMinutes: number;
 	ignorePrivate: boolean;
 	whitelist: string[];
+	banResponse: BanResponse;
+	countryMode: CountryMode;
+	countries: string[];
+	countryResponse: BanResponse;
 	defaults?: { suspiciousPatterns: string[] };
+	countryBlocking?: { module: boolean; database: boolean; active: boolean };
 }
 
 export interface SecurityStats {
@@ -93,6 +109,8 @@ export const createSecurityBan = (data: {
 	ip: string;
 	reason?: string;
 	durationMinutes?: number;
+	response?: BanResponse;
+	hosts?: number[];
 }): Promise<SecurityBan> => api.post({ url: "/security/bans", data });
 
 export const deleteSecurityBan = (id: number): Promise<boolean> => api.del({ url: `/security/bans/${id}` });

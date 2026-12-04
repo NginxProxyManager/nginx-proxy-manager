@@ -689,6 +689,63 @@
 	"plus.close": {
 		"defaultMessage": "Sulge"
 	},
+	"plus.country.active": {
+		"defaultMessage": "Jõus"
+	},
+	"plus.country.allow-warning": {
+		"defaultMessage": "Kõik väljaspool loetletud riike blokeeritakse, ka sina reisides. Sinu kohtvõrk, privaatvõrgud ja lubatud nimekiri pääsevad alati läbi ning pordi 81 halduskasutajaliidest see ei mõjuta."
+	},
+	"plus.country.help": {
+		"defaultMessage": "Lubatud nimekiri võidab alati ja IP-keelud kontrollitakse esimesena."
+	},
+	"plus.country.inactive": {
+		"defaultMessage": "Pole aktiivne"
+	},
+	"plus.country.list-allow": {
+		"defaultMessage": "Lubatud riigid"
+	},
+	"plus.country.list-block": {
+		"defaultMessage": "Blokeeritud riigid"
+	},
+	"plus.country.mode": {
+		"defaultMessage": "Režiim"
+	},
+	"plus.country.mode.allow": {
+		"defaultMessage": "Luba ainult need riigid"
+	},
+	"plus.country.mode.allow-help": {
+		"defaultMessage": "Kõigi teiste riikide kliendid lükatakse tagasi."
+	},
+	"plus.country.mode.block": {
+		"defaultMessage": "Blokeeri need riigid"
+	},
+	"plus.country.mode.block-help": {
+		"defaultMessage": "Loetletud riikide kliendid lükatakse tagasi kõigil proksi-, ümbersuunamis- ja 404-hostidel."
+	},
+	"plus.country.mode.off": {
+		"defaultMessage": "Väljas"
+	},
+	"plus.country.mode.off-help": {
+		"defaultMessage": "Riigireegleid pole."
+	},
+	"plus.country.needs-geoip": {
+		"defaultMessage": "Lülita ülal GeoIP sisse ja oota, kuni andmebaas alla laaditakse. Siis hakkavad riigireeglid tööle."
+	},
+	"plus.country.needs-module": {
+		"defaultMessage": "nginxi GeoIP2 moodul pole laaditud. Taaskäivita konteiner. Kui see ikka kuvatakse, kontrolli faili /data/nginx/custom/root_top.conf."
+	},
+	"plus.country.remove": {
+		"defaultMessage": "Eemalda {country}"
+	},
+	"plus.country.search": {
+		"defaultMessage": "Otsi riike"
+	},
+	"plus.country.streams-note": {
+		"defaultMessage": "Riigireeglid ei kehti voogudele (TCP/UDP). IP-keelud kehtivad neile endiselt."
+	},
+	"plus.country.title": {
+		"defaultMessage": "Riikide blokeerimine"
+	},
 	"plus.dash.bans": {
 		"defaultMessage": "{count, plural, one {# keelatud IP} other {# keelatud IP-d}}"
 	},
@@ -734,8 +791,23 @@
 	"plus.duration.7d": {
 		"defaultMessage": "7 päeva"
 	},
+	"plus.duration.custom": {
+		"defaultMessage": "Kohandatud"
+	},
 	"plus.duration.permanent": {
 		"defaultMessage": "Alaline"
+	},
+	"plus.duration.unit": {
+		"defaultMessage": "Ühik"
+	},
+	"plus.duration.unit.days": {
+		"defaultMessage": "päeva"
+	},
+	"plus.duration.unit.hours": {
+		"defaultMessage": "tundi"
+	},
+	"plus.duration.unit.minutes": {
+		"defaultMessage": "minutit"
 	},
 	"plus.enabled": {
 		"defaultMessage": "Lubatud"
@@ -1264,6 +1336,48 @@
 	},
 	"plus.security.reason-placeholder": {
 		"defaultMessage": "nt jõurünnak sisselogimislehele"
+	},
+	"plus.security.response": {
+		"defaultMessage": "Vastus"
+	},
+	"plus.security.response.403": {
+		"defaultMessage": "403 Keelatud"
+	},
+	"plus.security.response.403-help": {
+		"defaultMessage": "Näita veateadet. Klient saab aru, et ta on blokeeritud."
+	},
+	"plus.security.response.444": {
+		"defaultMessage": "Katkesta ühendus"
+	},
+	"plus.security.response.444-help": {
+		"defaultMessage": "Sulge ühendus ilma vastuseta (nginx 444). Skannerid ei saa midagi tagasi."
+	},
+	"plus.security.response.444-short": {
+		"defaultMessage": "Katkesta"
+	},
+	"plus.security.scope": {
+		"defaultMessage": "Kehtib"
+	},
+	"plus.security.scope.all": {
+		"defaultMessage": "Kõigile hostidele ja voogudele"
+	},
+	"plus.security.scope.badge": {
+		"defaultMessage": "{count, plural, one {# host} other {# hosti}}"
+	},
+	"plus.security.scope.filter": {
+		"defaultMessage": "Filtreeri hoste"
+	},
+	"plus.security.scope.hosts": {
+		"defaultMessage": "Ainult valitud proksihostidele"
+	},
+	"plus.security.scope.hosts-help": {
+		"defaultMessage": "Teised hostid ja vood jäävad sellele aadressile kättesaadavaks."
+	},
+	"plus.security.scope.no-hosts": {
+		"defaultMessage": "Sobivaid proksihoste pole"
+	},
+	"plus.security.scope.pick-hosts": {
+		"defaultMessage": "Vali vähemalt üks proksihost või blokeeri kõigil hostidel."
 	},
 	"plus.security.search": {
 		"defaultMessage": "Otsi IP-d või põhjust"
