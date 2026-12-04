@@ -881,6 +881,12 @@
 	"plus.geoip.title": {
 		"defaultMessage": "GeoIP"
 	},
+	"plus.geoip.unknown": {
+		"defaultMessage": "Unknown"
+	},
+	"plus.geoip.unknown-help": {
+		"defaultMessage": "No location data for this address. Private networks, reserved ranges (such as documentation addresses) and some new allocations have none."
+	},
 	"plus.geoip.update-now": {
 		"defaultMessage": "Update now"
 	},
