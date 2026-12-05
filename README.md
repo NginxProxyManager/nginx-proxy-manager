@@ -55,14 +55,17 @@ Monitor health, requests per second, error rate, active bans and a 15-minute tra
 
 Watch requests as they happen across every proxy host:
 
-- Requests per second split by status code (2xx / 3xx / 4xx / 5xx), plus average response time
+- Requests per second split by status code (2xx / 3xx / 4xx / 5xx), plus average response time, on charts that
+  scroll smoothly in real time. The server pushes a new point every second (Server-Sent Events), and the page
+  falls back to updating every 2 seconds if a proxy in between holds the stream back
 - Bandwidth, error rate and unique visitors
 - Top hosts, top client IPs and top paths. Click a host to filter, or ban an IP in one click
 - A live feed of recent requests. The tables freeze while your pointer is over them, so you can ban an IP without
   chasing it
 - **Exclusions** keep internal traffic (for example RustDesk heartbeats) off the dashboard, matched by client
   IP/network, domain or path. Auto-ban still checks excluded requests
-- With GeoIP on, every client IP shows its country flag (hover for city and network owner)
+- With GeoIP on, every client IP shows its country flag (hover for city and network owner), on every system
+  including Windows
 - Time windows from 1 minute to 1 hour
 
 ![Live traffic](assets/npm-plus/traffic.png)
@@ -335,6 +338,10 @@ If you see `MYSQL_ROOT_PASSWORD__FILE: /run/secrets/...`, the password is in the
 **Behind another proxy or a CDN?** Make sure the real client IP reaches NPM; Cloudflare and private networks are
 trusted out of the box. Otherwise every request appears to come from the front proxy, and auto-ban will ban that
 proxy.
+
+**Admin UI behind another reverse proxy?** If something other than NPM Plus proxies port 81, turn off response
+buffering for `/api/traffic/stream` (in nginx: `proxy_buffering off;`) so the Traffic charts update live. Without it
+they still work, updating every 2 seconds.
 
 **Hosting WordPress?** Remove `/wp-login.php` and `/xmlrpc.php` from **Security → Auto-ban & whitelist →
 Exploit / scanner paths**, or your own login attempts may count against you. The same goes for any other listed path
