@@ -7,7 +7,7 @@ visible to admins only.
 
 | Page | What it does |
 | --- | --- |
-| **Monitoring → Live Traffic** | Real-time requests/sec by status class, response time, error rate, bandwidth, top hosts / client IPs / paths, and a live request feed with one-click IP banning (the tables freeze while the pointer is over them). Windows: 1m to 1h. **Exclusions** hide internal traffic such as heartbeats by client IP/network, domain or path; auto-ban still checks it. |
+| **Monitoring → Live Traffic** | Real-time requests/sec by status class, response time, error rate, bandwidth, top hosts / client IPs / paths, and a live request feed with one-click IP banning (the tables freeze while the pointer is over them). Windows: 1m to 1h. Charts scroll continuously with data pushed every second over Server-Sent Events (see [Live updates](#live-updates)). **Exclusions** hide internal traffic such as heartbeats by client IP/network, domain or path; auto-ban still checks it. |
 | **Monitoring → Uptime Monitors** | Checks proxy-host upstreams (or their public URL), any HTTP(S) URL, or a TCP port. Shows status, recent checks, 24h/30d uptime and latency, plus history charts. **Monitor all proxy hosts** creates a monitor for every proxy host in one click. |
 | **Monitoring → Notifications** | Alert channels: Email (SMTP), Telegram, Discord, Slack, Microsoft Teams (Workflows), ntfy, Gotify, Pushover, or a signed JSON webhook. Events: monitor down, monitor recovered, IP banned, certificate expiring. Each channel can customize its message with `{{placeholder}}` templates (email: HTML or text, subject, body; others: title, message), rendered by `backend/lib/plus/notification-template.js`. |
 | **Security** | Manual IP/CIDR ban list with expiry, plus fail2ban-style **auto-ban**: banned when there are too many error responses or exploit-path probes (`/.env`, `/wp-login.php`, `/.git/` …) in a time window. Repeat offenders get longer bans. Whitelist and private-network bypass are included. |
@@ -41,6 +41,32 @@ visible to admins only.
   new is written to disk, and the existing per-host log files are unchanged.
 - **Upgrade safe.** The new tables are created by one additive migration (`20261129120000_npm_plus.js`).
   Existing host configs are regenerated once on first start so they pick up the new snippet.
+
+### Live updates
+
+The Traffic page and the dashboard chart get their data from `GET /api/traffic/stream`, a Server-Sent Events
+stream that sends the `/api/traffic/live` object once a second.
+
+- **Backend** (`backend/routes/plus.js`): checks permission before opening the stream, ticks just after each
+  second boundary, and ends the stream after 5 minutes so the client reconnects with a current token.
+  `Cache-Control: no-transform` keeps `compression()` from buffering it; `X-Accel-Buffering: no` turns off nginx
+  buffering, and the admin server passes that header on (`proxy_pass_header` in `production.conf.template`), so an
+  NPM Plus proxy host in front of port 81 streams too.
+- **Series** (`backend/internal/traffic.js`): only complete buckets aligned to the step (1 s for windows up to 5m,
+  3/6/12 s for 15m/30m/1h), plus a few before the window. A point never changes once sent. `totals` and `rps`
+  are summed per second over the exact window.
+- **Client** (`useTrafficLive` in `frontend/src/hooks/usePlus.ts`): reads the stream with `fetch` (to send the
+  `Authorization` header) and writes each event into the React Query cache. It polls every 2 seconds instead while
+  the stream is down or no event has arrived for 3 seconds, backs off reconnects up to 30 seconds, and closes the
+  stream while the tab is hidden or updates are paused.
+- **Chart** (`frontend/src/components/Plus/TimeChart.tsx`): time-based x-axis. Data is drawn once per update and
+  placed with an SVG transform that a `requestAnimationFrame` loop moves every frame, so it scrolls without
+  re-rendering; y-scale changes ease in. The right edge runs one bucket plus 3.5 s behind the server clock
+  (`liveTrafficChart`), so new points are loaded before they scroll in. It holds still while hovered or paused and
+  doesn't animate with `prefers-reduced-motion`. Stacked lines are drawn last layer first, so an empty layer
+  never colors the top edge.
+- **Another reverse proxy in front of port 81** (not NPM Plus) may buffer the stream. The charts then fall back
+  to 2-second polling; `proxy_buffering off;` for `/api/traffic/stream` restores live updates.
 
 ### Files touched in the image
 
@@ -143,6 +169,8 @@ docker build -f docker/Dockerfile -t npm-plus .
 ## Known limits / next steps
 
 - Traffic statistics reset when the backend restarts (they are kept in memory by design).
+- Country flags are SVGs from `country-flag-icons` (the language picker's set), not emoji, because Windows has no
+  flag emoji.
 - Rolling back to the stock image needs a restore of the pre-upgrade `data` backup (or a config
   regeneration), because generated host configs reference `$npm_banned` and the `npm_traffic` log format.
 - New UI strings are translated into English, Estonian, Vietnamese, Portuguese and Brazilian Portuguese. Other
