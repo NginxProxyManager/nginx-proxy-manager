@@ -1,5 +1,6 @@
 import { useCheckVersion, useHealth } from "src/hooks";
 import { T } from "src/locale";
+import { REPO_URL, SITE_URL } from "src/modules/Repo";
 
 export function SiteFooter() {
 	const health = useHealth();
@@ -20,12 +21,7 @@ export function SiteFooter() {
 					<div className="col-lg-auto ms-lg-auto">
 						<ul className="list-inline list-inline-dots mb-0">
 							<li className="list-inline-item">
-								<a
-									href="https://github.com/NginxProxyManager/nginx-proxy-manager"
-									target="_blank"
-									className="link-secondary"
-									rel="noopener"
-								>
+								<a href={REPO_URL} target="_blank" className="link-secondary" rel="noopener">
 									<T id="footer.github-fork" />
 								</a>
 							</li>
@@ -34,9 +30,8 @@ export function SiteFooter() {
 					<div className="col-12 col-lg-auto mt-3 mt-lg-0">
 						<ul className="list-inline list-inline-dots mb-0">
 							<li className="list-inline-item">
-								© 2026{" "}
-								<a href="https://jc21.com" rel="noreferrer" target="_blank" className="link-secondary">
-									jc21.com
+								<a href={SITE_URL} rel="noreferrer" target="_blank" className="link-secondary">
+									NPM Plus
 								</a>
 							</li>
 							<li className="list-inline-item">
@@ -47,7 +42,7 @@ export function SiteFooter() {
 							</li>
 							<li className="list-inline-item">
 								<a
-									href={`https://github.com/NginxProxyManager/nginx-proxy-manager/releases/tag/${getVersion()}`}
+									href={`${REPO_URL}/releases/tag/${getVersion()}`}
 									className="link-secondary"
 									target="_blank"
 									rel="noopener"
@@ -59,7 +54,7 @@ export function SiteFooter() {
 							{versionData?.updateAvailable && versionData?.latest && (
 								<li className="list-inline-item">
 									<a
-										href={`https://github.com/NginxProxyManager/nginx-proxy-manager/releases/tag/${versionData.latest}`}
+										href={versionData.releaseUrl || `${REPO_URL}/releases/tag/${versionData.latest}`}
 										className="link-warning fw-bold"
 										target="_blank"
 										rel="noopener"

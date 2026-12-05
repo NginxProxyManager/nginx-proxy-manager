@@ -2,6 +2,8 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/backend"
+    # develop is staging; main (the default branch) only moves on release
+    target-branch: "develop"
     schedule:
       interval: "weekly"
     groups:
@@ -24,6 +26,8 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/frontend"
+    # develop is staging; main (the default branch) only moves on release
+    target-branch: "develop"
     schedule:
       interval: "weekly"
     groups:
@@ -46,6 +50,8 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/docs"
+    # develop is staging; main (the default branch) only moves on release
+    target-branch: "develop"
     schedule:
       interval: "weekly"
     groups:
@@ -68,6 +74,8 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/test"
+    # develop is staging; main (the default branch) only moves on release
+    target-branch: "develop"
     schedule:
       interval: "weekly"
     groups:
@@ -90,6 +98,8 @@ updates:
 
   - package-ecosystem: "docker"
     directory: "/docker"
+    # develop is staging; main (the default branch) only moves on release
+    target-branch: "develop"
     schedule:
       interval: "weekly"
     groups:
@@ -100,5 +110,7 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    # develop is staging; main (the default branch) only moves on release
+    target-branch: "develop"
     schedule:
       interval: "weekly"

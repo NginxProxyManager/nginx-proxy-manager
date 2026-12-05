@@ -116,6 +116,12 @@ const importer = createLogger("Importer ");
 const setup = createLogger("Setup    ");
 const ipRanges = createLogger("IP Ranges");
 const remoteVersion = createLogger("Remote Version");
+// NPM Plus
+const security = createLogger("Security ");
+const monitor = createLogger("Monitor  ");
+const notifier = createLogger("Notify   ");
+const traffic = createLogger("Traffic  ");
+const geoip = createLogger("GeoIP    ");
 
 const debug = (logger, ...args) => {
 	if (isDebugMode()) {
@@ -123,4 +129,22 @@ const debug = (logger, ...args) => {
 	}
 };
 
-export { debug, global, migrate, express, access, nginx, ssl, certbot, importer, setup, ipRanges, remoteVersion };
+export {
+	debug,
+	global,
+	migrate,
+	express,
+	access,
+	nginx,
+	ssl,
+	certbot,
+	importer,
+	setup,
+	ipRanges,
+	remoteVersion,
+	security,
+	monitor,
+	notifier,
+	traffic,
+	geoip,
+};

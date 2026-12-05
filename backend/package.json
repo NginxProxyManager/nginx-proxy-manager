@@ -33,6 +33,7 @@
 		"moment": "^2.31.0",
 		"mysql2": "^3.24.6",
 		"node-rsa": "^2.0.0",
+		"nodemailer": "^7.0.13",
 		"objection": "4.4.3",
 		"otplib": "^13.6.0",
 		"path": "^0.12.7",

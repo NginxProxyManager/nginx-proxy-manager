@@ -7,6 +7,10 @@ const vietnamese = vi as Record<string, { defaultMessage: string }>;
 
 // Brand names, codes and ICU-only strings can stay the same as English.
 const allowedIdentical = new Set([
+	"plus.security.tab.geoip",
+	"plus.geoip.title",
+	"plus.geoip.provider.dbip",
+	"plus.geoip.provider.maxmind",
 	"certificates.key-type-ecdsa",
 	"certificates.key-type-rsa",
 	"column.email",
@@ -15,6 +19,16 @@ const allowedIdentical = new Set([
 	"object.actions-title",
 	"streams.tcp",
 	"streams.udp",
+	// NPM Plus: brand names and units
+	"plus.notify.format.html",
+	"plus.notify.type.discord",
+	"plus.notify.type.gotify",
+	"plus.notify.type.ntfy",
+	"plus.notify.type.pushover",
+	"plus.notify.type.slack",
+	"plus.notify.type.teams",
+	"plus.notify.type.telegram",
+	"plus.traffic.col.time-ms",
 ]);
 
 describe("Vietnamese UI locale", () => {

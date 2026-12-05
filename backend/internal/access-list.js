@@ -13,6 +13,7 @@ import accessListClientModel from "../models/access_list_client.js";
 import proxyHostModel from "../models/proxy_host.js";
 import internalAuditLog from "./audit-log.js";
 import internalNginx from "./nginx.js";
+import { cleanComment } from "../lib/plus/comment.js";
 
 const omissions = () => {
 	return ["is_deleted"];
@@ -48,6 +49,11 @@ const getProxyHostsUsingAccessListInLocations = async (accessListId) => {
 	return (Array.isArray(result[0]) ? result[0] : result) || [];
 };
 
+/**
+ * Access list rule comments are display-only notes. Keep them to one trimmed line.
+ * @param   {*} value
+ * @returns {String}
+ */
 const internalAccessList = {
 	/**
 	 * @param   {Access}  access
@@ -89,6 +95,7 @@ const internalAccessList = {
 				access_list_id: row.id,
 				address: client.address,
 				directive: client.directive,
+				comment: cleanComment(client.comment),
 			});
 		}
 
@@ -193,6 +200,7 @@ const internalAccessList = {
 						access_list_id: data.id,
 						address: client.address,
 						directive: client.directive,
+						comment: cleanComment(client.comment),
 					});
 				}
 			}

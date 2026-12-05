@@ -33,6 +33,7 @@ router
 				current: null,
 				latest: null,
 				update_available: false,
+				release_url: null,
 			});
 		}
 	});

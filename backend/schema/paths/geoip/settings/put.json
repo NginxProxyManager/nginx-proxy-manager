@@ -1,0 +1,58 @@
+{
+	"operationId": "updateGeoipSettings",
+	"summary": "Update GeoIP settings",
+	"description": "Turning GeoIP on, or changing the provider, starts a database download in the background; poll GET for progress.",
+	"tags": [
+		"geoip"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"enabled": {
+							"type": "boolean"
+						},
+						"provider": {
+							"type": "string",
+							"enum": [
+								"dbip",
+								"maxmind"
+							]
+						},
+						"maxmind_account_id": {
+							"type": "string",
+							"maxLength": 20
+						},
+						"maxmind_license_key": {
+							"type": "string",
+							"maxLength": 100
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/geoip-settings-object.json"
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,49 @@
+name: NPM Plus landing page
+
+# Publishes site/ to GitHub Pages. Screenshots and the logo are copied in from
+# assets/npm-plus/ and frontend/public/images/ so they aren't stored twice.
+#
+# Deploys from main (production), so the page describes what has been released.
+# Run it by hand (Actions -> NPM Plus landing page -> Run workflow) to publish sooner.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "assets/npm-plus/**"
+      - "frontend/public/images/logo-no-text.svg"
+      - ".github/workflows/npm-plus-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: npm-plus-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site/assets
+          cp -R site/. _site/
+          cp -R assets/npm-plus _site/assets/npm-plus
+          cp frontend/public/images/logo-no-text.svg _site/logo.svg
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

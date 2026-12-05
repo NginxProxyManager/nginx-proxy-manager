@@ -1,4 +1,18 @@
-import { IconArrowsCross, IconBolt, IconBoltOff, IconDisc, IconLock, IconShield, IconUser } from "@tabler/icons-react";
+import {
+	IconActivityHeartbeat,
+	IconArrowsCross,
+	IconBan,
+	IconBell,
+	IconBolt,
+	IconBoltOff,
+	IconDisc,
+	IconFilterOff,
+	IconLock,
+	IconShield,
+	IconShieldLock,
+	IconUser,
+	IconWorld,
+} from "@tabler/icons-react";
 import cn from "classnames";
 import type { AuditLog } from "src/api/backend";
 import { useLocaleState } from "src/context";
@@ -17,6 +31,19 @@ const getEventValue = (event: AuditLog) => {
 			return event.meta?.incomingPort || "N/A";
 		case "certificate":
 			return event.meta?.domainNames?.join(", ") || event.meta?.niceName || "N/A";
+		// NPM Plus
+		case "security-ban":
+			return event.meta?.ip || "N/A";
+		case "security-settings":
+			return event.meta?.autoBanEnabled ? "auto-ban on" : "auto-ban off";
+		case "geoip-settings":
+			return event.meta?.enabled ? `GeoIP on (${event.meta?.provider === "maxmind" ? "MaxMind" : "DB-IP"})` : "GeoIP off";
+		case "traffic-settings":
+			return `${(event.meta?.excludeIps || 0) + (event.meta?.excludeHosts || 0) + (event.meta?.excludePaths || 0)}`;
+		case "monitor":
+			return event.meta?.name || (event.meta?.syncedProxyHosts ? `+${event.meta.syncedProxyHosts}` : "N/A");
+		case "notification-channel":
+			return event.meta?.name || "N/A";
 		default:
 			return `UNKNOWN EVENT TYPE: ${event.objectType}`;
 	}
@@ -57,6 +84,24 @@ const getIcon = (row: AuditLog) => {
 			break;
 		case "certificate":
 			ico = <IconShield size={16} className={c} />;
+			break;
+		case "security-ban":
+			ico = <IconBan size={16} className={c} />;
+			break;
+		case "security-settings":
+			ico = <IconShieldLock size={16} className={c} />;
+			break;
+		case "traffic-settings":
+			ico = <IconFilterOff size={16} className={c} />;
+			break;
+		case "geoip-settings":
+			ico = <IconWorld size={16} className={c} />;
+			break;
+		case "monitor":
+			ico = <IconActivityHeartbeat size={16} className={c} />;
+			break;
+		case "notification-channel":
+			ico = <IconBell size={16} className={c} />;
 			break;
 	}
 

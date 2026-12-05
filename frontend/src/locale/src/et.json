@@ -86,6 +86,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Basic-autentimist ei küsita"
 	},
+	"access-list.rule-comment.placeholder": {
+		"defaultMessage": "Kommentaar (valikuline), nt kontori VPN"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 või 192.168.1.0/24 või 2001:0db8::/32"
 	},
@@ -440,6 +443,9 @@
 	"form.unsaved-changes": {
 		"defaultMessage": "Sul on salvestamata muudatusi. Kas oled kindel, et soovid need tühistada?"
 	},
+	"geoip-settings": {
+		"defaultMessage": "GeoIP seaded"
+	},
 	"host.flags.block-exploits": {
 		"defaultMessage": "Blokeeri levinud ründed"
 	},
@@ -548,6 +554,9 @@
 	"logs.truncated-warning": {
 		"defaultMessage": "Kuvatakse ainult faili kõige uuem osa."
 	},
+	"monitor": {
+		"defaultMessage": "Seire"
+	},
 	"nginx-config.label": {
 		"defaultMessage": "Kohandatud Nginx seadistus"
 	},
@@ -565,6 +574,9 @@
 	},
 	"notfound.title": {
 		"defaultMessage": "Oih… lehte ei leitud"
+	},
+	"notification-channel": {
+		"defaultMessage": "Teavituskanal"
 	},
 	"notification.error": {
 		"defaultMessage": "Viga"
@@ -671,6 +683,915 @@
 	"permissions.visibility.user": {
 		"defaultMessage": "Ainult enda loodud"
 	},
+	"plus.actions": {
+		"defaultMessage": "Toimingud"
+	},
+	"plus.close": {
+		"defaultMessage": "Sulge"
+	},
+	"plus.country.active": {
+		"defaultMessage": "Jõus"
+	},
+	"plus.country.allow-warning": {
+		"defaultMessage": "Kõik väljaspool loetletud riike blokeeritakse, ka sina reisides. Sinu kohtvõrk, privaatvõrgud ja lubatud nimekiri pääsevad alati läbi ning pordi 81 halduskasutajaliidest see ei mõjuta."
+	},
+	"plus.country.help": {
+		"defaultMessage": "Lubatud nimekiri võidab alati ja IP-keelud kontrollitakse esimesena."
+	},
+	"plus.country.inactive": {
+		"defaultMessage": "Pole aktiivne"
+	},
+	"plus.country.list-allow": {
+		"defaultMessage": "Lubatud riigid"
+	},
+	"plus.country.list-block": {
+		"defaultMessage": "Blokeeritud riigid"
+	},
+	"plus.country.mode": {
+		"defaultMessage": "Režiim"
+	},
+	"plus.country.mode.allow": {
+		"defaultMessage": "Luba ainult need riigid"
+	},
+	"plus.country.mode.allow-help": {
+		"defaultMessage": "Kõigi teiste riikide kliendid lükatakse tagasi."
+	},
+	"plus.country.mode.block": {
+		"defaultMessage": "Blokeeri need riigid"
+	},
+	"plus.country.mode.block-help": {
+		"defaultMessage": "Loetletud riikide kliendid lükatakse tagasi kõigil proksi-, ümbersuunamis- ja 404-hostidel."
+	},
+	"plus.country.mode.off": {
+		"defaultMessage": "Väljas"
+	},
+	"plus.country.mode.off-help": {
+		"defaultMessage": "Riigireegleid pole."
+	},
+	"plus.country.needs-geoip": {
+		"defaultMessage": "Lülita ülal GeoIP sisse ja oota, kuni andmebaas alla laaditakse. Siis hakkavad riigireeglid tööle."
+	},
+	"plus.country.needs-module": {
+		"defaultMessage": "nginxi GeoIP2 moodul pole laaditud. Taaskäivita konteiner. Kui see ikka kuvatakse, kontrolli faili /data/nginx/custom/root_top.conf."
+	},
+	"plus.country.remove": {
+		"defaultMessage": "Eemalda {country}"
+	},
+	"plus.country.search": {
+		"defaultMessage": "Otsi riike"
+	},
+	"plus.country.streams-note": {
+		"defaultMessage": "Riigireeglid ei kehti voogudele (TCP/UDP). IP-keelud kehtivad neile endiselt."
+	},
+	"plus.country.title": {
+		"defaultMessage": "Riikide blokeerimine"
+	},
+	"plus.dash.bans": {
+		"defaultMessage": "{count, plural, one {# keelatud IP} other {# keelatud IP-d}}"
+	},
+	"plus.dash.bans-sub": {
+		"defaultMessage": "{auto} keelatud automaatselt"
+	},
+	"plus.dash.error-rate": {
+		"defaultMessage": "{pct}% vigu"
+	},
+	"plus.dash.monitors-down": {
+		"defaultMessage": "{count, plural, one {# monitor MAAS} other {# monitori MAAS}}"
+	},
+	"plus.dash.monitors-none": {
+		"defaultMessage": "Kättesaadavuse monitore pole"
+	},
+	"plus.dash.monitors-sub": {
+		"defaultMessage": "{pending} ootel · {paused} peatatud"
+	},
+	"plus.dash.monitors-up": {
+		"defaultMessage": "{up} / {total} monitori töötab"
+	},
+	"plus.dash.requests-15m": {
+		"defaultMessage": "{count} päringut viimase 15 min jooksul"
+	},
+	"plus.dash.rps": {
+		"defaultMessage": "{rps} päringut/s"
+	},
+	"plus.dash.traffic-15m": {
+		"defaultMessage": "Päringuid sekundis, viimased 15 minutit"
+	},
+	"plus.duration.1h": {
+		"defaultMessage": "1 tund"
+	},
+	"plus.duration.24h": {
+		"defaultMessage": "24 tundi"
+	},
+	"plus.duration.30d": {
+		"defaultMessage": "30 päeva"
+	},
+	"plus.duration.6h": {
+		"defaultMessage": "6 tundi"
+	},
+	"plus.duration.7d": {
+		"defaultMessage": "7 päeva"
+	},
+	"plus.duration.custom": {
+		"defaultMessage": "Kohandatud"
+	},
+	"plus.duration.permanent": {
+		"defaultMessage": "Alaline"
+	},
+	"plus.duration.unit": {
+		"defaultMessage": "Ühik"
+	},
+	"plus.duration.unit.days": {
+		"defaultMessage": "päeva"
+	},
+	"plus.duration.unit.hours": {
+		"defaultMessage": "tundi"
+	},
+	"plus.duration.unit.minutes": {
+		"defaultMessage": "minutit"
+	},
+	"plus.enabled": {
+		"defaultMessage": "Lubatud"
+	},
+	"plus.event.certificate.expiring": {
+		"defaultMessage": "Sertifikaat aegumas"
+	},
+	"plus.event.monitor.down": {
+		"defaultMessage": "Monitor maas"
+	},
+	"plus.event.monitor.up": {
+		"defaultMessage": "Monitor taastus"
+	},
+	"plus.event.security.ban": {
+		"defaultMessage": "IP keelatud"
+	},
+	"plus.geoip.account-id": {
+		"defaultMessage": "Konto ID"
+	},
+	"plus.geoip.col.location": {
+		"defaultMessage": "Asukoht"
+	},
+	"plus.geoip.databases": {
+		"defaultMessage": "Andmebaasid"
+	},
+	"plus.geoip.db.asn": {
+		"defaultMessage": "Võrgu omanik (ASN)"
+	},
+	"plus.geoip.db.city": {
+		"defaultMessage": "Riik ja linn"
+	},
+	"plus.geoip.downloading": {
+		"defaultMessage": "Andmebaase laaditakse alla. See võib võtta mõne minuti."
+	},
+	"plus.geoip.enabled": {
+		"defaultMessage": "Luba GeoIP"
+	},
+	"plus.geoip.enabled-help": {
+		"defaultMessage": "Märgistab IP-aadressid riigi, linna ja võrgu omanikuga. Laadib pakkujalt kuus umbes 150 MB andmebaasifaile kausta /data/geoip. Päringud tehakse selles serveris, nii et IP-aadresse ei saadeta kuhugi."
+	},
+	"plus.geoip.last-error": {
+		"defaultMessage": "Viimane uuendus ebaõnnestus: {error}"
+	},
+	"plus.geoip.license-key": {
+		"defaultMessage": "Litsentsivõti"
+	},
+	"plus.geoip.loaded": {
+		"defaultMessage": "Laaditud"
+	},
+	"plus.geoip.missing": {
+		"defaultMessage": "Pole alla laaditud"
+	},
+	"plus.geoip.provider": {
+		"defaultMessage": "Andmebaas"
+	},
+	"plus.geoip.provider.dbip": {
+		"defaultMessage": "DB-IP Lite"
+	},
+	"plus.geoip.provider.dbip-help": {
+		"defaultMessage": "Tasuta, kontot pole vaja. Uuendatakse kord kuus."
+	},
+	"plus.geoip.provider.maxmind": {
+		"defaultMessage": "MaxMind GeoLite2"
+	},
+	"plus.geoip.provider.maxmind-help": {
+		"defaultMessage": "Tasuta kontoga ja tavaliselt veidi täpsem. Konto ID ja litsentsivõtme saad aadressilt"
+	},
+	"plus.geoip.schedule": {
+		"defaultMessage": "Kontrollitakse iga 6 tunni järel ja laaditakse uuesti, kui on aegunud."
+	},
+	"plus.geoip.title": {
+		"defaultMessage": "GeoIP"
+	},
+	"plus.geoip.unknown": {
+		"defaultMessage": "Teadmata"
+	},
+	"plus.geoip.unknown-help": {
+		"defaultMessage": "Selle aadressi kohta pole asukohaandmeid. Privaatvõrkudel, reserveeritud vahemikel (näiteks dokumentatsiooni aadressidel) ja mõnel uuel eraldisel neid pole."
+	},
+	"plus.geoip.update-now": {
+		"defaultMessage": "Uuenda kohe"
+	},
+	"plus.host-cert.delete": {
+		"defaultMessage": "Kustuta ka selle SSL-sertifikaat:"
+	},
+	"plus.host-cert.kept": {
+		"defaultMessage": "Host kustutati, kuid selle SSL-sertifikaat jäeti alles: {error}"
+	},
+	"plus.menu.monitoring": {
+		"defaultMessage": "Jälgimine"
+	},
+	"plus.menu.monitors": {
+		"defaultMessage": "Kättesaadavuse monitorid"
+	},
+	"plus.menu.notifications": {
+		"defaultMessage": "Teavitused"
+	},
+	"plus.menu.security": {
+		"defaultMessage": "Turvalisus"
+	},
+	"plus.menu.traffic": {
+		"defaultMessage": "Reaalajas liiklus"
+	},
+	"plus.monitor.add": {
+		"defaultMessage": "Lisa monitor"
+	},
+	"plus.monitor.avg": {
+		"defaultMessage": "kesk."
+	},
+	"plus.monitor.check-mode": {
+		"defaultMessage": "Mida kontrollida"
+	},
+	"plus.monitor.check-mode.public": {
+		"defaultMessage": "Avalik URL"
+	},
+	"plus.monitor.check-mode.upstream": {
+		"defaultMessage": "Taustaserver"
+	},
+	"plus.monitor.check-now": {
+		"defaultMessage": "Kontrolli kohe"
+	},
+	"plus.monitor.check-ok": {
+		"defaultMessage": "{name} töötab ({ms} ms)"
+	},
+	"plus.monitor.checks": {
+		"defaultMessage": "{count, plural, one {# kontroll} other {# kontrolli}}"
+	},
+	"plus.monitor.delete-confirm": {
+		"defaultMessage": "Kas kustutada monitor „{name}” koos ajalooga?"
+	},
+	"plus.monitor.delete-title": {
+		"defaultMessage": "Kustuta monitor"
+	},
+	"plus.monitor.edit": {
+		"defaultMessage": "Muuda monitori"
+	},
+	"plus.monitor.empty": {
+		"defaultMessage": "Monitore veel pole. Lisa üks või jälgi kõiki proksihoste ühe klõpsuga."
+	},
+	"plus.monitor.error": {
+		"defaultMessage": "Viga"
+	},
+	"plus.monitor.expected-status": {
+		"defaultMessage": "Lubatud olekukoodid"
+	},
+	"plus.monitor.failed-checks": {
+		"defaultMessage": "Ebaõnnestunud kontrollid"
+	},
+	"plus.monitor.failure-threshold": {
+		"defaultMessage": "Tõrkeid enne hoiatust"
+	},
+	"plus.monitor.history": {
+		"defaultMessage": "Ajalugu"
+	},
+	"plus.monitor.host-port": {
+		"defaultMessage": "Host ja port"
+	},
+	"plus.monitor.ignore-tls": {
+		"defaultMessage": "Eira TLS-sertifikaadi vigu"
+	},
+	"plus.monitor.interval": {
+		"defaultMessage": "Kontrolli iga"
+	},
+	"plus.monitor.keyword": {
+		"defaultMessage": "Vastus peab sisaldama"
+	},
+	"plus.monitor.latency": {
+		"defaultMessage": "Vastus"
+	},
+	"plus.monitor.name": {
+		"defaultMessage": "Nimi"
+	},
+	"plus.monitor.never": {
+		"defaultMessage": "Pole veel kontrollitud"
+	},
+	"plus.monitor.no-checks": {
+		"defaultMessage": "Selles perioodis pole veel kontrolle."
+	},
+	"plus.monitor.no-failures": {
+		"defaultMessage": "Selles perioodis ebaõnnestunud kontrolle pole."
+	},
+	"plus.monitor.pick-host": {
+		"defaultMessage": "Vali proksihost"
+	},
+	"plus.monitor.recent": {
+		"defaultMessage": "Viimased kontrollid"
+	},
+	"plus.monitor.response-time": {
+		"defaultMessage": "Vastuseaeg"
+	},
+	"plus.monitor.status": {
+		"defaultMessage": "Olek"
+	},
+	"plus.monitor.status.down": {
+		"defaultMessage": "Maas"
+	},
+	"plus.monitor.status.paused": {
+		"defaultMessage": "Peatatud"
+	},
+	"plus.monitor.status.pending": {
+		"defaultMessage": "Ootel"
+	},
+	"plus.monitor.status.up": {
+		"defaultMessage": "Töötab"
+	},
+	"plus.monitor.sync": {
+		"defaultMessage": "Jälgi kõiki proksihoste"
+	},
+	"plus.monitor.synced": {
+		"defaultMessage": "{count, plural, =0 {Kõiki proksihoste juba jälgitakse} one {Lisati # monitor} other {Lisati # monitori}}"
+	},
+	"plus.monitor.timeout": {
+		"defaultMessage": "Ajalõpp"
+	},
+	"plus.monitor.title": {
+		"defaultMessage": "Kättesaadavuse monitorid"
+	},
+	"plus.monitor.type": {
+		"defaultMessage": "Tüüp"
+	},
+	"plus.monitor.type.http": {
+		"defaultMessage": "HTTP(S) aadress"
+	},
+	"plus.monitor.type.proxy_host": {
+		"defaultMessage": "Proksihost"
+	},
+	"plus.monitor.type.tcp": {
+		"defaultMessage": "TCP-port"
+	},
+	"plus.monitor.uptime": {
+		"defaultMessage": "Kättesaadavus"
+	},
+	"plus.monitor.uptime-24h": {
+		"defaultMessage": "24 h"
+	},
+	"plus.monitor.uptime-30d": {
+		"defaultMessage": "30 p"
+	},
+	"plus.monitor.url": {
+		"defaultMessage": "Aadress (URL)"
+	},
+	"plus.notify.add": {
+		"defaultMessage": "Lisa kanal"
+	},
+	"plus.notify.cert-days": {
+		"defaultMessage": "Hoiata sertifikaatidest, mis aeguvad"
+	},
+	"plus.notify.cert-days-help": {
+		"defaultMessage": "Let's Encrypti sertifikaadid uuendatakse 30 päeva enne aegumist, seega hoiatus selles vahemikus tähendab tavaliselt, et uuendamine ebaõnnestub."
+	},
+	"plus.notify.delete-confirm": {
+		"defaultMessage": "Kas kustutada teavituskanal „{name}”?"
+	},
+	"plus.notify.delete-title": {
+		"defaultMessage": "Kustuta kanal"
+	},
+	"plus.notify.edit": {
+		"defaultMessage": "Muuda kanalit"
+	},
+	"plus.notify.empty": {
+		"defaultMessage": "Teavituskanaleid veel pole. Lisa üks, et saada hoiatusi katkestuste, keeldude ja aeguvate sertifikaatide kohta."
+	},
+	"plus.notify.events": {
+		"defaultMessage": "Saada need sündmused"
+	},
+	"plus.notify.field.apiToken": {
+		"defaultMessage": "API tõend"
+	},
+	"plus.notify.field.botToken": {
+		"defaultMessage": "Boti tõend"
+	},
+	"plus.notify.field.chatId": {
+		"defaultMessage": "Vestluse ID"
+	},
+	"plus.notify.field.from": {
+		"defaultMessage": "Saatja"
+	},
+	"plus.notify.field.host": {
+		"defaultMessage": "SMTP-server"
+	},
+	"plus.notify.field.password": {
+		"defaultMessage": "Parool"
+	},
+	"plus.notify.field.port": {
+		"defaultMessage": "Port"
+	},
+	"plus.notify.field.secret": {
+		"defaultMessage": "Allkirjastamise saladus"
+	},
+	"plus.notify.field.secure": {
+		"defaultMessage": "Kasuta otsest TLS-i (port 465). STARTTLS-i jaoks pordil 587 jäta välja."
+	},
+	"plus.notify.field.serverUrl": {
+		"defaultMessage": "Serveri URL"
+	},
+	"plus.notify.field.to": {
+		"defaultMessage": "Saaja"
+	},
+	"plus.notify.field.token": {
+		"defaultMessage": "Juurdepääsutõend"
+	},
+	"plus.notify.field.topic": {
+		"defaultMessage": "Teema"
+	},
+	"plus.notify.field.url": {
+		"defaultMessage": "Aadress (URL)"
+	},
+	"plus.notify.field.userKey": {
+		"defaultMessage": "Kasutaja võti"
+	},
+	"plus.notify.field.username": {
+		"defaultMessage": "Kasutajanimi"
+	},
+	"plus.notify.field.webhookUrl": {
+		"defaultMessage": "Veebikonksu URL"
+	},
+	"plus.notify.format.body": {
+		"defaultMessage": "Sisu"
+	},
+	"plus.notify.format.body-html-placeholder": {
+		"defaultMessage": "Jäta tühjaks, et kasutada sisseehitatud kujundust. HTML on lubatud."
+	},
+	"plus.notify.format.body-text-placeholder": {
+		"defaultMessage": "Jäta tühjaks vaiketeksti jaoks."
+	},
+	"plus.notify.format.format": {
+		"defaultMessage": "Vorming"
+	},
+	"plus.notify.format.help": {
+		"defaultMessage": "Jäta väli tühjaks, et säilitada vaiketekst. Data-kohatäited näitavad sündmuse üksikasju, näiteks blokeeritud IP-d või monitori nime."
+	},
+	"plus.notify.format.help-email": {
+		"defaultMessage": "HTML-kirjad sisaldavad ka lihtteksti versiooni. Väärtused on varjestatud, nii et sündmuse andmed ei saa märgendust lisada. Tulemuse nägemiseks kasuta testi saatmist."
+	},
+	"plus.notify.format.html": {
+		"defaultMessage": "HTML"
+	},
+	"plus.notify.format.message": {
+		"defaultMessage": "Sõnum"
+	},
+	"plus.notify.format.placeholders": {
+		"defaultMessage": "Kohatäited:"
+	},
+	"plus.notify.format.subject": {
+		"defaultMessage": "Teema"
+	},
+	"plus.notify.format.text": {
+		"defaultMessage": "Lihttekst"
+	},
+	"plus.notify.format.title": {
+		"defaultMessage": "Pealkiri"
+	},
+	"plus.notify.format.toggle": {
+		"defaultMessage": "Kohanda sõnumi vormingut"
+	},
+	"plus.notify.help.discord": {
+		"defaultMessage": "Serveri seaded → Integratsioonid → Veebikonksud → Uus veebikonks → Kopeeri URL."
+	},
+	"plus.notify.help.email": {
+		"defaultMessage": "Mitu saajat eralda komadega."
+	},
+	"plus.notify.help.gotify": {
+		"defaultMessage": "Loo Gotifys rakendus ja kasuta selle tõendit."
+	},
+	"plus.notify.help.ntfy": {
+		"defaultMessage": "Jäta server tühjaks, et kasutada ntfy.sh-d. Telli sama teema ntfy rakenduses."
+	},
+	"plus.notify.help.pushover": {
+		"defaultMessage": "Kasuta oma kasutaja võtit ja rakenduse API tõendit saidilt pushover.net."
+	},
+	"plus.notify.help.slack": {
+		"defaultMessage": "Loo Slacki rakenduses sissetulev veebikonks ja kleebi selle URL."
+	},
+	"plus.notify.help.teams": {
+		"defaultMessage": "Lisa Teamsis töövoog „Post to a channel when a webhook request is received” ja kleebi selle URL."
+	},
+	"plus.notify.help.telegram": {
+		"defaultMessage": "Loo bot @BotFatheriga, lisa see vestlusesse ja kasuta vestluse ID-d (grupid algavad -100)."
+	},
+	"plus.notify.help.webhook": {
+		"defaultMessage": "Saadab JSON POST-päringu. Saladuse korral allkirjastatakse sisu HMAC-SHA256-ga päises X-NPM-Signature."
+	},
+	"plus.notify.name": {
+		"defaultMessage": "Nimi"
+	},
+	"plus.notify.name-placeholder": {
+		"defaultMessage": "nt Ops Telegram"
+	},
+	"plus.notify.send-test": {
+		"defaultMessage": "Saada test"
+	},
+	"plus.notify.test": {
+		"defaultMessage": "Testi"
+	},
+	"plus.notify.test-sent": {
+		"defaultMessage": "Testteavitus saadetud"
+	},
+	"plus.notify.title": {
+		"defaultMessage": "Teavitused"
+	},
+	"plus.notify.type": {
+		"defaultMessage": "Tüüp"
+	},
+	"plus.notify.type.discord": {
+		"defaultMessage": "Discord"
+	},
+	"plus.notify.type.email": {
+		"defaultMessage": "E-post (SMTP)"
+	},
+	"plus.notify.type.gotify": {
+		"defaultMessage": "Gotify"
+	},
+	"plus.notify.type.ntfy": {
+		"defaultMessage": "ntfy"
+	},
+	"plus.notify.type.pushover": {
+		"defaultMessage": "Pushover"
+	},
+	"plus.notify.type.slack": {
+		"defaultMessage": "Slack"
+	},
+	"plus.notify.type.teams": {
+		"defaultMessage": "Microsoft Teams"
+	},
+	"plus.notify.type.telegram": {
+		"defaultMessage": "Telegram"
+	},
+	"plus.notify.type.webhook": {
+		"defaultMessage": "Veebikonks"
+	},
+	"plus.optional": {
+		"defaultMessage": "Valikuline"
+	},
+	"plus.pause": {
+		"defaultMessage": "Peata"
+	},
+	"plus.reset-defaults": {
+		"defaultMessage": "Taasta vaikeväärtused"
+	},
+	"plus.resume": {
+		"defaultMessage": "Jätka"
+	},
+	"plus.saved": {
+		"defaultMessage": "Salvestatud"
+	},
+	"plus.security.auto-ban": {
+		"defaultMessage": "Automaatne keelamine"
+	},
+	"plus.security.auto-ban.enabled": {
+		"defaultMessage": "Luba automaatne keelamine"
+	},
+	"plus.security.auto-ban.enabled-help": {
+		"defaultMessage": "Jälgib liiklust ja keelab kliendid, kes otsivad turvaauke või põhjustavad palju vigu."
+	},
+	"plus.security.ban": {
+		"defaultMessage": "Keela"
+	},
+	"plus.security.ban-ip": {
+		"defaultMessage": "Keela IP"
+	},
+	"plus.security.ban-length": {
+		"defaultMessage": "Keelu kestus"
+	},
+	"plus.security.banned": {
+		"defaultMessage": "Keelatud"
+	},
+	"plus.security.banned-ok": {
+		"defaultMessage": "{ip} on keelatud"
+	},
+	"plus.security.bans": {
+		"defaultMessage": "Keelatud IP-d"
+	},
+	"plus.security.col.banned": {
+		"defaultMessage": "Keelatud"
+	},
+	"plus.security.col.expires": {
+		"defaultMessage": "Aegub"
+	},
+	"plus.security.col.ip": {
+		"defaultMessage": "IP / võrk"
+	},
+	"plus.security.col.reason": {
+		"defaultMessage": "Põhjus"
+	},
+	"plus.security.col.source": {
+		"defaultMessage": "Allikas"
+	},
+	"plus.security.duration": {
+		"defaultMessage": "Kestus"
+	},
+	"plus.security.error-help": {
+		"defaultMessage": "IP keelatakse, kui see saab ajavahemiku jooksul nii palju selliseid vastuseid."
+	},
+	"plus.security.error-statuses": {
+		"defaultMessage": "Veaks loetavad olekukoodid"
+	},
+	"plus.security.error-threshold": {
+		"defaultMessage": "Veavastuseid enne keelamist"
+	},
+	"plus.security.escalate": {
+		"defaultMessage": "Karmista korduvrikkujate keeldu"
+	},
+	"plus.security.escalate-help": {
+		"defaultMessage": "Iga korduv keeld on kaks korda pikem, kuni maksimumini."
+	},
+	"plus.security.ignore-private": {
+		"defaultMessage": "Ära keela kunagi automaatselt privaatvõrke"
+	},
+	"plus.security.ignore-private-help": {
+		"defaultMessage": "Jätab vahele 10.x, 172.16-31.x, 192.168.x, 100.64.x, loopback- ning IPv6 ULA/link-local-aadressid."
+	},
+	"plus.security.ip-or-cidr": {
+		"defaultMessage": "IP-aadress või CIDR-võrk"
+	},
+	"plus.security.max-ban": {
+		"defaultMessage": "Keelu maksimaalne kestus"
+	},
+	"plus.security.no-bans": {
+		"defaultMessage": "Praegu pole ühtegi IP-d keelatud."
+	},
+	"plus.security.offences": {
+		"defaultMessage": "Mitu korda on see IP keelatud olnud"
+	},
+	"plus.security.patterns": {
+		"defaultMessage": "Ründe-/skänneriteed"
+	},
+	"plus.security.patterns-help": {
+		"defaultMessage": "Üks muster rea kohta, otsitakse tõstutundetult päringu URI-st, ka pärast URL-dekodeerimist. Eemalda teed, mida sinu enda rakendused kasutavad, näiteks /wp-login.php, kui majutad WordPressi, või /adminer, kui kasutad Adminerit."
+	},
+	"plus.security.reason": {
+		"defaultMessage": "Põhjus"
+	},
+	"plus.security.reason-placeholder": {
+		"defaultMessage": "nt jõurünnak sisselogimislehele"
+	},
+	"plus.security.response": {
+		"defaultMessage": "Vastus"
+	},
+	"plus.security.response.403": {
+		"defaultMessage": "403 Keelatud"
+	},
+	"plus.security.response.403-help": {
+		"defaultMessage": "Näita veateadet. Klient saab aru, et ta on blokeeritud."
+	},
+	"plus.security.response.444": {
+		"defaultMessage": "Katkesta ühendus"
+	},
+	"plus.security.response.444-help": {
+		"defaultMessage": "Sulge ühendus ilma vastuseta (nginx 444). Skannerid ei saa midagi tagasi."
+	},
+	"plus.security.response.444-short": {
+		"defaultMessage": "Katkesta"
+	},
+	"plus.security.scope": {
+		"defaultMessage": "Kehtib"
+	},
+	"plus.security.scope.all": {
+		"defaultMessage": "Kõigile hostidele ja voogudele"
+	},
+	"plus.security.scope.badge": {
+		"defaultMessage": "{count, plural, one {# host} other {# hosti}}"
+	},
+	"plus.security.scope.filter": {
+		"defaultMessage": "Filtreeri hoste"
+	},
+	"plus.security.scope.hosts": {
+		"defaultMessage": "Ainult valitud proksihostidele"
+	},
+	"plus.security.scope.hosts-help": {
+		"defaultMessage": "Teised hostid ja vood jäävad sellele aadressile kättesaadavaks."
+	},
+	"plus.security.scope.no-hosts": {
+		"defaultMessage": "Sobivaid proksihoste pole"
+	},
+	"plus.security.scope.pick-hosts": {
+		"defaultMessage": "Vali vähemalt üks proksihost või blokeeri kõigil hostidel."
+	},
+	"plus.security.search": {
+		"defaultMessage": "Otsi IP-d või põhjust"
+	},
+	"plus.security.source.auto": {
+		"defaultMessage": "Automaatne"
+	},
+	"plus.security.source.manual": {
+		"defaultMessage": "Käsitsi"
+	},
+	"plus.security.stat.active": {
+		"defaultMessage": "Aktiivsed keelud"
+	},
+	"plus.security.stat.auto": {
+		"defaultMessage": "Automaatsed keelud"
+	},
+	"plus.security.stat.manual": {
+		"defaultMessage": "Käsitsi keelud"
+	},
+	"plus.security.stat.tracked": {
+		"defaultMessage": "Jälgitavad IP-d"
+	},
+	"plus.security.suspicious-threshold": {
+		"defaultMessage": "Ründetee päringuid enne keelamist"
+	},
+	"plus.security.suspicious.enabled": {
+		"defaultMessage": "Keela skännerid, kes küsivad ründeteid"
+	},
+	"plus.security.tab.bans": {
+		"defaultMessage": "Keelatud IP-d"
+	},
+	"plus.security.tab.geoip": {
+		"defaultMessage": "GeoIP"
+	},
+	"plus.security.tab.settings": {
+		"defaultMessage": "Automaatne keelamine ja lubatud nimekiri"
+	},
+	"plus.security.title": {
+		"defaultMessage": "Turvalisus"
+	},
+	"plus.security.unban": {
+		"defaultMessage": "Tühista keeld"
+	},
+	"plus.security.unban-confirm": {
+		"defaultMessage": "Kas lubada {ip} uuesti ühenduda?"
+	},
+	"plus.security.unban-title": {
+		"defaultMessage": "Tühista IP keeld"
+	},
+	"plus.security.unbanned-ok": {
+		"defaultMessage": "{ip} keeld on tühistatud"
+	},
+	"plus.security.whitelist": {
+		"defaultMessage": "Lubatud nimekiri"
+	},
+	"plus.security.whitelist-help": {
+		"defaultMessage": "Üks IP või CIDR rea kohta. Neid ei keelata kunagi, ei automaatselt ega käsitsi."
+	},
+	"plus.security.window": {
+		"defaultMessage": "Ajavahemik"
+	},
+	"plus.traffic.avg-response": {
+		"defaultMessage": "Keskmine vastus"
+	},
+	"plus.traffic.chart.latency": {
+		"defaultMessage": "Keskmine vastuseaeg"
+	},
+	"plus.traffic.chart.requests": {
+		"defaultMessage": "Päringuid sekundis oleku järgi"
+	},
+	"plus.traffic.clear-filter": {
+		"defaultMessage": "Eemalda hosti filter"
+	},
+	"plus.traffic.col.bytes": {
+		"defaultMessage": "Baite"
+	},
+	"plus.traffic.col.client": {
+		"defaultMessage": "Klient"
+	},
+	"plus.traffic.col.errors": {
+		"defaultMessage": "Vead"
+	},
+	"plus.traffic.col.host": {
+		"defaultMessage": "Hostinimi"
+	},
+	"plus.traffic.col.key": {
+		"defaultMessage": "Nimi"
+	},
+	"plus.traffic.col.request": {
+		"defaultMessage": "Päring"
+	},
+	"plus.traffic.col.requests": {
+		"defaultMessage": "Päringud"
+	},
+	"plus.traffic.col.status": {
+		"defaultMessage": "Olek"
+	},
+	"plus.traffic.col.time": {
+		"defaultMessage": "Aeg"
+	},
+	"plus.traffic.col.time-ms": {
+		"defaultMessage": "ms"
+	},
+	"plus.traffic.collector-disabled": {
+		"defaultMessage": "Liikluse koguja on välja lülitatud (NPM_TRAFFIC_ENABLED=false)."
+	},
+	"plus.traffic.collector-down": {
+		"defaultMessage": "Liikluse koguja ei kuula. Kontrolli taustateenuse logist UDP-pordi 5140 vigu."
+	},
+	"plus.traffic.exclude-hosts": {
+		"defaultMessage": "Domeenid"
+	},
+	"plus.traffic.exclude-hosts-help": {
+		"defaultMessage": "Üks rea kohta. *.example.com hõlmab kõiki example.com alamdomeene."
+	},
+	"plus.traffic.exclude-ips": {
+		"defaultMessage": "Kliendi IP-aadressid ja võrgud"
+	},
+	"plus.traffic.exclude-ips-help": {
+		"defaultMessage": "Üks rea kohta, näiteks 192.168.1.20 või 10.0.0.0/8."
+	},
+	"plus.traffic.exclude-paths": {
+		"defaultMessage": "Teed"
+	},
+	"plus.traffic.exclude-paths-help": {
+		"defaultMessage": "Üks rea kohta, võrreldakse tee algusest, näiteks /api/heartbeat. Päringustringe ei arvestata."
+	},
+	"plus.traffic.exclusions": {
+		"defaultMessage": "Välistused"
+	},
+	"plus.traffic.exclusions-intro": {
+		"defaultMessage": "Päringud, mis vastavad mõnele allolevale kirjele, jäetakse sellelt töölaualt välja: graafikutest, edetabelitest ja reaalajas voost. Automaatne blokeerimine kontrollib neid siiski, nii et välistusega ei saa blokeeringust mööda hiilida."
+	},
+	"plus.traffic.exclusions-title": {
+		"defaultMessage": "Liikluse välistused"
+	},
+	"plus.traffic.footer": {
+		"defaultMessage": "Taustateenuse käivitumisest saadud {received} päringut · mälus hoitakse {buffered}"
+	},
+	"plus.traffic.footer-excluded": {
+		"defaultMessage": "välistustega peidetud {excluded}"
+	},
+	"plus.traffic.hover-paused": {
+		"defaultMessage": "Peatatud, kuni kursor on tabeli kohal"
+	},
+	"plus.traffic.kpi.bandwidth": {
+		"defaultMessage": "Andmemaht"
+	},
+	"plus.traffic.kpi.errors": {
+		"defaultMessage": "Vigade osakaal"
+	},
+	"plus.traffic.kpi.latency": {
+		"defaultMessage": "Keskmine vastus"
+	},
+	"plus.traffic.kpi.requests": {
+		"defaultMessage": "Päringud"
+	},
+	"plus.traffic.kpi.rps": {
+		"defaultMessage": "Päringuid / s"
+	},
+	"plus.traffic.kpi.rps-sub": {
+		"defaultMessage": "viimane minut"
+	},
+	"plus.traffic.kpi.visitors": {
+		"defaultMessage": "Unikaalsed IP-d"
+	},
+	"plus.traffic.live": {
+		"defaultMessage": "Reaalajas"
+	},
+	"plus.traffic.no-data": {
+		"defaultMessage": "Andmeid veel pole"
+	},
+	"plus.traffic.no-requests": {
+		"defaultMessage": "Selles ajavahemikus päringuid pole. Liiklus ilmub siia, kui proksihostid päringuid saavad."
+	},
+	"plus.traffic.pause": {
+		"defaultMessage": "Peata uuendamine"
+	},
+	"plus.traffic.recent": {
+		"defaultMessage": "Viimased päringud"
+	},
+	"plus.traffic.resume": {
+		"defaultMessage": "Jätka uuendamist"
+	},
+	"plus.traffic.status-codes": {
+		"defaultMessage": "Olekukoodid"
+	},
+	"plus.traffic.title": {
+		"defaultMessage": "Reaalajas liiklus"
+	},
+	"plus.traffic.top-hosts": {
+		"defaultMessage": "Populaarseimad hostid"
+	},
+	"plus.traffic.top-ips": {
+		"defaultMessage": "Aktiivseimad kliendi IP-d"
+	},
+	"plus.traffic.top-paths": {
+		"defaultMessage": "Populaarseimad teed"
+	},
+	"plus.unit.days": {
+		"defaultMessage": "päeva"
+	},
+	"plus.unit.minutes": {
+		"defaultMessage": "minutit"
+	},
+	"plus.unit.seconds": {
+		"defaultMessage": "sekundit"
+	},
 	"proxy-host": {
 		"defaultMessage": "Puhverserver"
 	},
@@ -727,6 +1648,12 @@
 	},
 	"save": {
 		"defaultMessage": "Salvesta"
+	},
+	"security-ban": {
+		"defaultMessage": "IP-keeld"
+	},
+	"security-settings": {
+		"defaultMessage": "Turvaseaded"
 	},
 	"setting": {
 		"defaultMessage": "Seade"
@@ -796,6 +1723,9 @@
 	},
 	"test": {
 		"defaultMessage": "Testi"
+	},
+	"traffic-settings": {
+		"defaultMessage": "Liikluse välistused"
 	},
 	"update-available": {
 		"defaultMessage": "Uuendus saadaval: {latestVersion}"

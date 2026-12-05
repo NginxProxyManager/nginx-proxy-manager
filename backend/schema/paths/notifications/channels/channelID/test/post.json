@@ -1,0 +1,114 @@
+{
+	"operationId": "testNotificationChannel",
+	"summary": "Send a test message",
+	"tags": [
+		"notifications"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "channelID",
+			"description": "Notification channel ID",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 1
+		}
+	],
+	"requestBody": {
+		"description": "Optional unsaved changes to test with",
+		"required": false,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"properties": {
+						"name": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"example": "Ops Slack"
+						},
+						"type": {
+							"type": "string",
+							"enum": [
+								"email",
+								"telegram",
+								"discord",
+								"slack",
+								"teams",
+								"ntfy",
+								"gotify",
+								"pushover",
+								"webhook"
+							],
+							"example": "slack"
+						},
+						"enabled": {
+							"type": "boolean",
+							"example": true
+						},
+						"events": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"monitor.down",
+									"monitor.up",
+									"security.ban",
+									"certificate.expiring"
+								]
+							},
+							"example": [
+								"monitor.down",
+								"monitor.up",
+								"security.ban",
+								"certificate.expiring"
+							]
+						},
+						"config": {
+							"type": "object",
+							"description": "Settings for the channel type. Secret values (password, bot_token, webhook_url, token, api_token, secret) are returned as ******** and can be sent back unchanged to keep the stored value.\n\n- email: host, port, secure, username, password, from, to (required: host, port, from, to)\n- telegram: bot_token, chat_id\n- discord, slack, teams: webhook_url\n- ntfy: server_url, topic, token (required: topic)\n- gotify: server_url, token\n- pushover: user_key, api_token\n- webhook: url, secret (required: url)",
+							"example": {
+								"webhook_url": "********"
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"success": true
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"properties": {
+							"success": {
+								"type": "boolean"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

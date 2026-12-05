@@ -1,0 +1,53 @@
+name: NPM Plus image cleanup
+
+# Every branch push publishes ghcr.io/<owner>/nginx-proxy-manager:<branch> (see
+# npm-plus-image.yml). When the branch is deleted, this removes that image so stale
+# branch tags don't pile up in the registry.
+#
+# GHCR can't remove a single tag, only a whole image version with all its tags, so a
+# version is deleted only if every other tag on it is a sha-xxxxxxx tag. Anything that
+# also carries a release, develop, main or latest tag is left alone.
+
+on:
+  delete:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    if: github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the branch image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          # Same sanitising as docker/metadata-action's type=ref,event=branch
+          tag=$(printf '%s' "$BRANCH" | sed -E 's/[^a-zA-Z0-9._-]+/-/g')
+          if [[ "$tag" =~ ^(develop|main|latest|sha-.*|[0-9]+(\.[0-9]+){0,2})$ ]]; then
+            echo "Not touching protected tag '$tag'"
+            exit 0
+          fi
+
+          api="/users/$OWNER/packages/container/nginx-proxy-manager/versions"
+          ids=$(gh api "$api?per_page=100" --paginate \
+            -q ".[] | select(.metadata.container.tags | index(\"$tag\")) | .id")
+          if [ -z "$ids" ]; then
+            echo "No image tagged '$tag' (branch may never have built one)"
+            exit 0
+          fi
+
+          for id in $ids; do
+            tags=$(gh api "$api/$id" -q '.metadata.container.tags | join(" ")')
+            others=$(for t in $tags; do [[ "$t" == "$tag" || "$t" == sha-* ]] || echo "$t"; done)
+            if [ -n "$others" ]; then
+              echo "::notice::Keeping image version $id: it is also tagged $(echo $others)"
+              continue
+            fi
+            gh api -X DELETE "$api/$id"
+            echo "Deleted image version $id ($tags)"
+          done

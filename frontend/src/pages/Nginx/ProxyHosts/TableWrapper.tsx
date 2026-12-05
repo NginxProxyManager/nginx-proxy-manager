@@ -7,6 +7,7 @@ import { Button, HasPermission, LoadingPage } from "src/components";
 import { useProxyHosts } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showHostLogsModal, showProxyHostModal } from "src/modals";
+import { certificateDeleteOption, deleteHostCertificate } from "src/modules/HostCertificate";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
 import Table from "./Table";
@@ -104,7 +105,13 @@ export default function TableWrapper() {
 						const host = data?.find((h) => h.id === id);
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "proxy-host" }} />,
-							onConfirm: () => handleDelete(id),
+							option: certificateDeleteOption(host, data),
+							onConfirm: async (withCertificate) => {
+								await handleDelete(id);
+								if (withCertificate && host?.certificateId) {
+									await deleteHostCertificate(host.certificateId, queryClient);
+								}
+							},
 							invalidations: [["proxy-hosts"], ["proxy-host", id]],
 							children: (
 								<>

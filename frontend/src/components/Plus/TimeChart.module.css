@@ -1,0 +1,91 @@
+.wrap {
+	position: relative;
+	width: 100%;
+}
+
+.svg {
+	display: block;
+	overflow: visible;
+}
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	font-size: 0.75rem;
+	color: var(--tblr-secondary);
+	margin-bottom: 0.5rem;
+}
+
+.legendItem {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+	flex: none;
+}
+
+.grid {
+	stroke: var(--tblr-border-color);
+	stroke-width: 1;
+}
+
+.axisY {
+	font-size: 10px;
+	fill: var(--tblr-secondary);
+	text-anchor: end;
+	dominant-baseline: middle;
+}
+
+.axisX {
+	font-size: 10px;
+	fill: var(--tblr-secondary);
+	text-anchor: middle;
+}
+
+.crosshair {
+	stroke: var(--tblr-secondary);
+	stroke-width: 1;
+	stroke-dasharray: 3 3;
+}
+
+.dot {
+	stroke: var(--tblr-bg-surface);
+	stroke-width: 2;
+}
+
+.tooltip {
+	position: absolute;
+	top: 28px;
+	pointer-events: none;
+	background: var(--tblr-bg-surface);
+	border: 1px solid var(--tblr-border-color);
+	border-radius: 6px;
+	box-shadow: var(--tblr-box-shadow-dropdown, 0 4px 12px rgba(0, 0, 0, 0.12));
+	padding: 0.4rem 0.6rem;
+	font-size: 0.75rem;
+	min-width: 140px;
+	z-index: 5;
+}
+
+.tooltipTitle {
+	color: var(--tblr-secondary);
+	margin-bottom: 0.25rem;
+}
+
+.tooltipRow {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.tooltipRow strong {
+	margin-left: auto;
+	font-variant-numeric: tabular-nums;
+}

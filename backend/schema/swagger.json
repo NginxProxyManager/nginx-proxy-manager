@@ -3,7 +3,7 @@
 	"info": {
 		"title": "Nginx Proxy Manager API",
 		"version": "2.x.x",
-		"description": "This is the official API documentation for Nginx Proxy Manager.\n\nMost endpoints require authentication via Bearer Token (JWT). You can generate a token by logging in via the `POST /tokens` endpoint.\n\nFor more information, visit the [Nginx Proxy Manager Documentation](https://nginxproxymanager.com)."
+		"description": "This is the API documentation for NPM Plus.\n\nMost endpoints require authentication via Bearer Token (JWT). You can generate a token by logging in via the `POST /tokens` endpoint.\n\nFor more information, visit the [Nginx Proxy Manager Documentation](https://nginxproxymanager.com)."
 	},
 	"servers": [
 		{
@@ -67,6 +67,26 @@
 		{
 			"name": "users",
 			"description": "Endpoints for managing users"
+		},
+		{
+			"name": "security",
+			"description": "NPM Plus: IP bans and auto-ban settings"
+		},
+		{
+			"name": "monitors",
+			"description": "NPM Plus: uptime monitors"
+		},
+		{
+			"name": "notifications",
+			"description": "NPM Plus: notification channels"
+		},
+		{
+			"name": "traffic",
+			"description": "NPM Plus: live traffic statistics"
+		},
+		{
+			"name": "geoip",
+			"description": "NPM Plus: GeoIP databases and lookups"
 		}
 	],
 	"paths": {
@@ -370,6 +390,141 @@
 		"/users/{userID}/login": {
 			"post": {
 				"$ref": "./paths/users/userID/login/post.json"
+			}
+		},
+		"/security/bans": {
+			"get": {
+				"$ref": "./paths/security/bans/get.json"
+			},
+			"post": {
+				"$ref": "./paths/security/bans/post.json"
+			}
+		},
+		"/security/bans/{banID}": {
+			"delete": {
+				"$ref": "./paths/security/bans/banID/delete.json"
+			}
+		},
+		"/security/settings": {
+			"get": {
+				"$ref": "./paths/security/settings/get.json"
+			},
+			"put": {
+				"$ref": "./paths/security/settings/put.json"
+			}
+		},
+		"/security/stats": {
+			"get": {
+				"$ref": "./paths/security/stats/get.json"
+			}
+		},
+		"/monitors": {
+			"get": {
+				"$ref": "./paths/monitors/get.json"
+			},
+			"post": {
+				"$ref": "./paths/monitors/post.json"
+			}
+		},
+		"/monitors/sync-proxy-hosts": {
+			"post": {
+				"$ref": "./paths/monitors/sync-proxy-hosts/post.json"
+			}
+		},
+		"/monitors/{monitorID}": {
+			"get": {
+				"$ref": "./paths/monitors/monitorID/get.json"
+			},
+			"put": {
+				"$ref": "./paths/monitors/monitorID/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/monitors/monitorID/delete.json"
+			}
+		},
+		"/monitors/{monitorID}/checks": {
+			"get": {
+				"$ref": "./paths/monitors/monitorID/checks/get.json"
+			}
+		},
+		"/monitors/{monitorID}/check": {
+			"post": {
+				"$ref": "./paths/monitors/monitorID/check/post.json"
+			}
+		},
+		"/notifications/channels": {
+			"get": {
+				"$ref": "./paths/notifications/channels/get.json"
+			},
+			"post": {
+				"$ref": "./paths/notifications/channels/post.json"
+			}
+		},
+		"/notifications/channels/test": {
+			"post": {
+				"$ref": "./paths/notifications/channels/test/post.json"
+			}
+		},
+		"/notifications/channels/{channelID}": {
+			"put": {
+				"$ref": "./paths/notifications/channels/channelID/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/notifications/channels/channelID/delete.json"
+			}
+		},
+		"/notifications/channels/{channelID}/test": {
+			"post": {
+				"$ref": "./paths/notifications/channels/channelID/test/post.json"
+			}
+		},
+		"/notifications/settings": {
+			"get": {
+				"$ref": "./paths/notifications/settings/get.json"
+			},
+			"put": {
+				"$ref": "./paths/notifications/settings/put.json"
+			}
+		},
+		"/traffic/live": {
+			"get": {
+				"$ref": "./paths/traffic/live/get.json"
+			}
+		},
+		"/traffic/stream": {
+			"get": {
+				"$ref": "./paths/traffic/stream/get.json"
+			}
+		},
+		"/traffic/settings": {
+			"get": {
+				"$ref": "./paths/traffic/settings/get.json"
+			},
+			"put": {
+				"$ref": "./paths/traffic/settings/put.json"
+			}
+		},
+		"/traffic/overview": {
+			"get": {
+				"$ref": "./paths/traffic/overview/get.json"
+			}
+		},
+		"/geoip/settings": {
+			"get": {
+				"$ref": "./paths/geoip/settings/get.json"
+			},
+			"put": {
+				"$ref": "./paths/geoip/settings/put.json"
+			}
+		},
+		"/geoip/update": {
+			"post": {
+				"$ref": "./paths/geoip/update/post.json"
+			}
+		},
+		"/geoip/lookup": {
+			"get": {
+				"$ref": "./paths/geoip/lookup/get.json"
 			}
 		}
 	}

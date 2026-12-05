@@ -1,0 +1,27 @@
+{
+	"operationId": "updateGeoipDatabases",
+	"summary": "Download the GeoIP databases now",
+	"description": "Starts the download in the background and returns the status.",
+	"tags": [
+		"geoip"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/geoip-settings-object.json"
+					}
+				}
+			}
+		}
+	}
+}

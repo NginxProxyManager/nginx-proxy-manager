@@ -1,0 +1,58 @@
+{
+	"operationId": "getSecurityStats",
+	"summary": "Get ban counts",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"active": 3,
+								"auto": 2,
+								"manual": 1,
+								"tracked_ips": 14
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"required": [
+							"active",
+							"auto",
+							"manual",
+							"tracked_ips"
+						],
+						"properties": {
+							"active": {
+								"type": "integer",
+								"description": "Bans currently in force"
+							},
+							"auto": {
+								"type": "integer"
+							},
+							"manual": {
+								"type": "integer"
+							},
+							"tracked_ips": {
+								"type": "integer",
+								"description": "IPs the auto-ban engine is counting"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

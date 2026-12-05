@@ -10,8 +10,10 @@ interface ShowProps {
 	title?: ReactNode;
 	tTitle?: string;
 	children: ReactNode;
-	onConfirm: () => Promise<void> | void;
+	onConfirm: (optionChecked: boolean) => Promise<void> | void;
 	invalidations?: any[];
+	// Label of an optional checkbox shown below the content; its value is passed to onConfirm
+	option?: ReactNode;
 }
 
 interface Props extends InnerModalProps, ShowProps {}
@@ -21,17 +23,18 @@ const showDeleteConfirmModal = (props: ShowProps) => {
 };
 
 const DeleteConfirmModal = EasyModal.create(
-	({ title, tTitle, children, onConfirm, invalidations, visible, remove }: Props) => {
+	({ title, tTitle, children, onConfirm, invalidations, option, visible, remove }: Props) => {
 		const queryClient = useQueryClient();
 		const [error, setError] = useState<ReactNode | null>(null);
 		const [isSubmitting, setIsSubmitting] = useState(false);
+		const [optionChecked, setOptionChecked] = useState(false);
 
 		const onSubmit = async () => {
 			if (isSubmitting) return;
 			setIsSubmitting(true);
 			setError(null);
 			try {
-				await onConfirm();
+				await onConfirm(!!option && optionChecked);
 				remove();
 				// invalidate caches as requested
 				invalidations?.forEach((inv) => {
@@ -73,6 +76,18 @@ const DeleteConfirmModal = EasyModal.create(
 						</svg>
 					</div>
 					<div className="text-center mb-3">{children}</div>
+					{option ? (
+						<label className="form-check mb-0">
+							<input
+								className="form-check-input"
+								type="checkbox"
+								checked={optionChecked}
+								disabled={isSubmitting}
+								onChange={(e) => setOptionChecked(e.target.checked)}
+							/>
+							<span className="form-check-label">{option}</span>
+						</label>
+					) : null}
 				</Modal.Body>
 				<Modal.Footer>
 					<Button data-bs-dismiss="modal" onClick={remove} disabled={isSubmitting}>

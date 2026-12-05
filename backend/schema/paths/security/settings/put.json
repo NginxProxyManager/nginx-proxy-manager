@@ -1,0 +1,177 @@
+{
+	"operationId": "updateSecuritySettings",
+	"summary": "Update auto-ban settings",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"description": "Any subset of the settings. Out-of-range numbers are clamped.",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"properties": {
+						"auto_ban_enabled": {
+							"type": "boolean",
+							"example": true
+						},
+						"error_statuses": {
+							"type": "array",
+							"items": {
+								"type": "integer",
+								"minimum": 100,
+								"maximum": 599
+							},
+							"example": [
+								400,
+								401,
+								403,
+								404,
+								405,
+								444
+							]
+						},
+						"error_threshold": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100000,
+							"example": 40
+						},
+						"suspicious_enabled": {
+							"type": "boolean",
+							"example": true
+						},
+						"suspicious_threshold": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100000,
+							"example": 5
+						},
+						"suspicious_patterns": {
+							"type": "array",
+							"maxItems": 500,
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 200
+							},
+							"example": [
+								"/.env",
+								"/.git/",
+								"/wp-login.php"
+							]
+						},
+						"window_seconds": {
+							"type": "integer",
+							"minimum": 10,
+							"maximum": 86400,
+							"example": 60
+						},
+						"ban_minutes": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 525600,
+							"example": 60
+						},
+						"escalate": {
+							"type": "boolean",
+							"description": "Double the ban length for repeat offenders",
+							"example": true
+						},
+						"max_ban_minutes": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 5256000,
+							"example": 10080
+						},
+						"ignore_private": {
+							"type": "boolean",
+							"description": "Never auto-ban private networks",
+							"example": true
+						},
+						"whitelist": {
+							"type": "array",
+							"maxItems": 1000,
+							"items": {
+								"type": "string",
+								"description": "IP address or CIDR network"
+							},
+							"example": [
+								"127.0.0.1",
+								"::1"
+							]
+						},
+						"ban_response": {
+							"type": "integer",
+							"enum": [
+								403,
+								444
+							],
+							"description": "How auto-banned clients are refused: 403 Forbidden, or 444 (close the connection without a response)",
+							"example": 403
+						},
+						"country_mode": {
+							"type": "string",
+							"enum": [
+								"off",
+								"block",
+								"allow"
+							],
+							"description": "Country blocking: off, block the listed countries, or allow only the listed countries. Needs GeoIP",
+							"example": "block"
+						},
+						"countries": {
+							"type": "array",
+							"maxItems": 300,
+							"items": {
+								"type": "string",
+								"pattern": "^[A-Za-z]{2}$"
+							},
+							"description": "ISO 3166-1 alpha-2 country codes",
+							"example": [
+								"CN",
+								"RU"
+							]
+						},
+						"country_response": {
+							"type": "integer",
+							"enum": [
+								403,
+								444
+							],
+							"example": 444
+						}
+					}
+				},
+				"example": {
+					"auto_ban_enabled": true,
+					"error_threshold": 40,
+					"whitelist": [
+						"127.0.0.1",
+						"::1"
+					]
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/plus/security-settings-object.json"
+					}
+				}
+			}
+		}
+	}
+}

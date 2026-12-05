@@ -1,0 +1,341 @@
+{
+	"type": "object",
+	"description": "Live traffic statistics, kept in memory and reset when the backend restarts",
+	"required": [
+		"window",
+		"step",
+		"generated_at",
+		"collector",
+		"totals",
+		"series",
+		"status_codes",
+		"top_hosts",
+		"top_ips",
+		"top_paths",
+		"top_user_agents",
+		"recent"
+	],
+	"properties": {
+		"window": {
+			"type": "integer",
+			"enum": [
+				60,
+				300,
+				900,
+				1800,
+				3600
+			],
+			"example": 300
+		},
+		"step": {
+			"type": "integer",
+			"description": "Seconds per series point",
+			"example": 1
+		},
+		"generated_at": {
+			"type": "string",
+			"format": "date-time",
+			"example": "2026-11-30T12:00:00.000Z"
+		},
+		"collector": {
+			"type": "object",
+			"properties": {
+				"enabled": {
+					"type": "boolean"
+				},
+				"listening": {
+					"type": "boolean"
+				},
+				"port": {
+					"type": "integer",
+					"example": 5140
+				},
+				"received": {
+					"type": "integer"
+				},
+				"dropped": {
+					"type": "integer"
+				},
+				"excluded": {
+					"type": "integer",
+					"description": "Requests left out by the exclusion list"
+				},
+				"uptime_seconds": {
+					"type": "integer"
+				},
+				"buffered_events": {
+					"type": "integer"
+				}
+			}
+		},
+		"totals": {
+			"type": "object",
+			"properties": {
+				"requests": {
+					"type": "integer"
+				},
+				"bytes": {
+					"type": "integer"
+				},
+				"rps": {
+					"type": "number",
+					"description": "Requests per second over the last minute"
+				},
+				"status_2xx": {
+					"type": "integer"
+				},
+				"status_3xx": {
+					"type": "integer"
+				},
+				"status_4xx": {
+					"type": "integer"
+				},
+				"status_5xx": {
+					"type": "integer"
+				},
+				"error_rate": {
+					"type": "number",
+					"description": "Percent of 4xx and 5xx responses"
+				},
+				"avg_response_ms": {
+					"type": [
+						"integer",
+						"null"
+					]
+				},
+				"unique_ips": {
+					"type": "integer"
+				}
+			}
+		},
+		"series": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"t": {
+						"type": "integer",
+						"description": "Epoch milliseconds"
+					},
+					"requests": {
+						"type": "integer"
+					},
+					"bytes": {
+						"type": "integer"
+					},
+					"s2": {
+						"type": "integer"
+					},
+					"s3": {
+						"type": "integer"
+					},
+					"s4": {
+						"type": "integer"
+					},
+					"s5": {
+						"type": "integer"
+					},
+					"avg_ms": {
+						"type": [
+							"integer",
+							"null"
+						]
+					}
+				}
+			}
+		},
+		"status_codes": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"code": {
+						"type": "integer",
+						"example": 200
+					},
+					"count": {
+						"type": "integer"
+					}
+				}
+			}
+		},
+		"top_hosts": {
+			"type": "array",
+			"description": "Top hosts",
+			"items": {
+				"type": "object",
+				"required": [
+					"key",
+					"requests",
+					"bytes",
+					"errors"
+				],
+				"properties": {
+					"key": {
+						"type": "string",
+						"example": "app.example.com"
+					},
+					"requests": {
+						"type": "integer"
+					},
+					"bytes": {
+						"type": "integer"
+					},
+					"errors": {
+						"type": "integer",
+						"description": "Responses with status 400 or higher"
+					}
+				}
+			}
+		},
+		"top_ips": {
+			"type": "array",
+			"description": "Top client IPs",
+			"items": {
+				"type": "object",
+				"required": [
+					"key",
+					"requests",
+					"bytes",
+					"errors"
+				],
+				"properties": {
+					"key": {
+						"type": "string",
+						"example": "203.0.113.7"
+					},
+					"requests": {
+						"type": "integer"
+					},
+					"bytes": {
+						"type": "integer"
+					},
+					"errors": {
+						"type": "integer",
+						"description": "Responses with status 400 or higher"
+					},
+					"banned": {
+						"type": "boolean"
+					},
+					"geo": {
+						"$ref": "./geo-object.json"
+					}
+				}
+			}
+		},
+		"top_paths": {
+			"type": "array",
+			"description": "Top paths, as 'METHOD /path'",
+			"items": {
+				"type": "object",
+				"required": [
+					"key",
+					"requests",
+					"bytes",
+					"errors"
+				],
+				"properties": {
+					"key": {
+						"type": "string",
+						"example": "GET /"
+					},
+					"requests": {
+						"type": "integer"
+					},
+					"bytes": {
+						"type": "integer"
+					},
+					"errors": {
+						"type": "integer",
+						"description": "Responses with status 400 or higher"
+					}
+				}
+			}
+		},
+		"top_user_agents": {
+			"type": "array",
+			"description": "Top user agents (up to 5)",
+			"items": {
+				"type": "object",
+				"required": [
+					"key",
+					"requests",
+					"bytes",
+					"errors"
+				],
+				"properties": {
+					"key": {
+						"type": "string",
+						"example": "Mozilla/5.0"
+					},
+					"requests": {
+						"type": "integer"
+					},
+					"bytes": {
+						"type": "integer"
+					},
+					"errors": {
+						"type": "integer",
+						"description": "Responses with status 400 or higher"
+					}
+				}
+			}
+		},
+		"recent": {
+			"type": "array",
+			"description": "Most recent requests, newest first",
+			"items": {
+				"type": "object",
+				"properties": {
+					"ts": {
+						"type": "integer",
+						"description": "Epoch milliseconds"
+					},
+					"ref": {
+						"type": "string",
+						"description": "Host reference, e.g. proxy-1"
+					},
+					"host": {
+						"type": "string"
+					},
+					"ip": {
+						"type": "string"
+					},
+					"method": {
+						"type": "string"
+					},
+					"uri": {
+						"type": "string"
+					},
+					"status": {
+						"type": "integer"
+					},
+					"bytes": {
+						"type": "integer"
+					},
+					"rt_ms": {
+						"type": [
+							"integer",
+							"null"
+						]
+					},
+					"ua": {
+						"type": "string"
+					},
+					"referer": {
+						"type": "string"
+					},
+					"scheme": {
+						"type": "string"
+					},
+					"banned": {
+						"type": "boolean"
+					},
+					"geo": {
+						"$ref": "./geo-object.json"
+					}
+				}
+			}
+		}
+	}
+}
