@@ -1,4 +1,5 @@
 import { createIntl, createIntlCache } from "react-intl";
+import langAr from "./lang/ar.json";
 import langAz from "./lang/az.json";
 import langBg from "./lang/bg.json";
 import langCs from "./lang/cs.json";
@@ -55,6 +56,7 @@ const localeOptions = [
 	["uk", "uk-UA", langUk],
 	["az", "az-AZ", langAz],
 	["fa", "fa-IR", langFa],
+	["ar", "ar-SA", langAr],
 ];
 
 const loadMessages = (locale?: string): typeof langList & typeof langEn => {
@@ -68,7 +70,7 @@ const loadMessages = (locale?: string): typeof langList & typeof langEn => {
 	return Object.assign({}, langList, langEn, localeOptions.find(([code]) => code === thisLocale)?.[2]);
 };
 
-const rtlLocales = ["fa"];
+const rtlLocales = ["fa", "ar"];
 
 const isRTLLocale = (locale?: string) => rtlLocales.includes((locale || "en").slice(0, 2));
 
