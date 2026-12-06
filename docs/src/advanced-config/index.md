@@ -168,6 +168,25 @@ By default, NPM fetches IP ranges from CloudFront and Cloudflare during applicat
       IP_RANGES_FETCH_ENABLED: 'false'
 ```
 
+## Running behind another proxy
+
+Access lists and the logs use the address of whatever connects to NPM. NPM only replaces it with
+the `X-Real-IP` header for requests coming from the CloudFront and Cloudflare ranges it fetches at
+startup (see above).
+
+If another proxy or load balancer sits in front of NPM and sends the client address in
+`X-Real-IP`, add that proxy's address to `/data/nginx/custom/http_top.conf`:
+
+```nginx
+set_real_ip_from 172.18.0.10;
+```
+
+Only add the addresses of your proxies. Any client connecting from a trusted address or range can
+set `X-Real-IP` itself and pick the address your access lists check.
+
+Older versions trusted `X-Real-IP` from all private ranges (`10.0.0.0/8`, `172.16.0.0/12` and
+`192.168.0.0/16`). If you relied on that, add your proxy as above.
+
 ## Custom Nginx Configurations
 
 If you are a more advanced user, you might be itching for extra Nginx customizability.
