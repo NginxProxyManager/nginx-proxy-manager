@@ -19,9 +19,10 @@ const logProxy = fs.readFileSync(
 	path.join(backend, "../docker/rootfs/etc/nginx/conf.d/include/log-proxy.conf"),
 	"utf8",
 );
-const forwardHostMap = fs
-	.readFileSync(path.join(backend, "../docker/rootfs/etc/nginx/nginx.conf"), "utf8")
-	.match(/map "\$host\|\$http_host" \$forward_host \{[\s\S]*?\n\t\}/)[0];
+const proxyVariables = fs.readFileSync(
+	path.join(backend, "../docker/rootfs/etc/nginx/conf.d/include/proxy-variables.conf"),
+	"utf8",
+);
 
 async function listen(server) {
 	server.listen(0, "127.0.0.1");
@@ -136,9 +137,7 @@ http {
   scgi_temp_path ${prefix}/scgi_temp;
   resolver 127.0.0.1:${dns.address().port} valid=1s ipv6=off;
   resolver_timeout 1s;
-  ${forwardHostMap}
-  map $scheme $x_forwarded_scheme { default $scheme; }
-  map $scheme $x_forwarded_proto { default $scheme; }
+  ${proxyVariables}
   ${logProxy.replaceAll("/data", prefix)}
   proxy_cache_path ${prefix}/cache keys_zone=public-cache:1m;
   ${rendered}
@@ -199,13 +198,11 @@ http {
 	await writeConfig([{ host: "::1", port: ports[0] }]);
 	await writeConfig(pool, "round_robin", "my_backend");
 	await start();
+	const accessLog = path.join(prefix, "logs/proxy-host-7_access.log");
+	const sentTo = () => [...fs.readFileSync(accessLog, "utf8").matchAll(/\[Sent-to ([^\]]*)\]/g)].map((m) => m[1]);
 	const responses = [];
 	for (let i = 0; i < 8; i++) responses.push((await request("/path?q=1")).body);
 	assert.deepEqual(new Set(responses), new Set(["first:/path?q=1", "second:/path?q=1"]));
-	const accessLog = path.join(prefix, "logs/proxy-host-7_access.log");
-	const sentTo = () => [...fs.readFileSync(accessLog, "utf8").matchAll(/\[Sent-to ([^\]]*)\]/g)].map((m) => m[1]);
-	// The access log names the peer that served the request, not the legacy forward host.
-	assert.deepEqual(new Set(sentTo()), new Set(ports.slice(0, 2).map((target) => `127.0.0.1:${target}`)));
 	assert.match((await request("/app.css?x=1")).body, /^(first|second):\/app.css\?x=1$/);
 	assert.equal((await request("/legacy?q=1")).body, "legacy:/legacy?q=1");
 	for (const uri of ["/a%2Fb?q=x%2Fy", "//double//path?q=1"]) {
@@ -247,6 +244,7 @@ http {
 	});
 
 	await stop();
+	assert.deepEqual(new Set(sentTo().slice(0, 8)), new Set(ports.slice(0, 2).map((target) => `127.0.0.1:${target}`)));
 
 	// Verify weights reach Nginx, rather than only checking that both peers respond.
 	await writeConfig([{ ...pool[0], weight: 3 }, pool[1]], "round_robin");
@@ -296,12 +294,12 @@ http {
 	await writeConfig(pool, "round_robin", "my_backend", "direct");
 	await start();
 	assert.equal((await request("/direct?q=1")).body, "legacy:/direct?q=1");
-	assert.equal(sentTo().at(-1), "127.0.0.1");
 	assert.equal((await request("/direct.css?mode=direct")).body, "legacy:/direct.css?mode=direct");
 	for (const uri of ["/headers", "/headers.css"]) {
 		assert.equal(JSON.parse((await request(uri, "example.test:9443")).body).host, "example.test:9443");
 	}
 	await stop();
+	assert.equal(sentTo().at(-1), "127.0.0.1");
 
 	// Missing DNS must allow startup and leave unrelated virtual hosts working.
 	await writeConfig([
