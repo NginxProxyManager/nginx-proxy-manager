@@ -236,20 +236,6 @@ const internalProxyHost = {
 					thisData.forwarding_mode = thisData.forwarding_mode === null ? null : mode;
 				}
 
-				if (createCertificate) {
-					return internalCertificate
-						.createQuickCertificate(access, {
-							domain_names: thisData.domain_names || row.domain_names,
-							meta: _.assign({}, row.meta, thisData.meta),
-						})
-						.then((cert) => {
-							// update host with cert id
-							thisData.certificate_id = cert.id;
-						})
-						.then(() => {
-							return row;
-						});
-				}
 				return row;
 			})
 			.then((row) => {
@@ -258,7 +244,18 @@ const internalProxyHost = {
 						? [row.upstream_name, thisData.upstream_name]
 						: [];
 
-				return withUpstreamNameLocks(names, () => {
+				return withUpstreamNameLocks(names, async () => {
+					if (names.length) {
+						await internalProxyHost.assertUpstreamNameAvailable(thisData.upstream_name, row.id);
+					}
+					if (createCertificate) {
+						const cert = await internalCertificate.createQuickCertificate(access, {
+							domain_names: thisData.domain_names || row.domain_names,
+							meta: _.assign({}, row.meta, thisData.meta),
+						});
+						thisData.certificate_id = cert.id;
+					}
+
 					// Add domain_names to the data in case it isn't there, so that the audit log renders correctly. The order is important here.
 					thisData = _.assign(
 						{},
@@ -270,12 +267,10 @@ const internalProxyHost = {
 
 					thisData = internalHost.cleanSslHstsData(thisData, row);
 
-					return (
-						names.length
-							? internalProxyHost.assertUpstreamNameAvailable(thisData.upstream_name, row.id)
-							: Promise.resolve()
-					)
-						.then(() => proxyHostModel.query().where({ id: thisData.id }).patch(thisData))
+					return proxyHostModel
+						.query()
+						.where({ id: thisData.id })
+						.patch(thisData)
 						.catch(handleUpstreamNameConflict)
 						.then(utils.omitRow(omissions()))
 						.then((saved_row) => {

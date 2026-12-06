@@ -14,12 +14,13 @@ const loadService = async (t) => {
 	t.mock.method(fs, "readFileSync", (file, ...args) =>
 		file === "/data/keys.json" ? '{"key":"test","pub":"test"}' : read(file, ...args),
 	);
-	const { default: service } = await import("../../backend/internal/proxy-host.js");
-	const { default: model } = await import("../../backend/models/proxy_host.js");
-	const { default: host } = await import("../../backend/internal/host.js");
-	const { default: db } = await import("../../backend/db.js");
+	const { default: service } = await import("../internal/proxy-host.js");
+	const { default: model } = await import("../models/proxy_host.js");
+	const { default: host } = await import("../internal/host.js");
+	const { default: certificate } = await import("../internal/certificate.js");
+	const { default: db } = await import("../db.js");
 	t.after(() => db().destroy());
-	return { service, model, host };
+	return { service, model, host, certificate };
 };
 
 const access = {
@@ -120,4 +121,29 @@ test("a host may keep or re-save its own upstream name", async (t) => {
 	await service.assertUpstreamNameAvailable("own_pool", 2);
 	await service.assertUpstreamNameAvailable(null);
 	assert.deepEqual(lookups, [{ name: "own_pool", excludedId: 2 }]);
+});
+
+
+test("a refused upstream rename does not request a certificate", async (t) => {
+	const { service, model, certificate } = await loadService(t);
+	t.mock.method(service, "get", async () => ({
+		id: 2,
+		enabled: false,
+		domain_names: ["second.internal"],
+		upstream_name: "own_pool",
+		upstream_servers: [],
+		certificate_id: 0,
+		meta: {},
+	}));
+	let issued = 0;
+	t.mock.method(certificate, "createQuickCertificate", async () => {
+		issued++;
+		return { id: 9 };
+	});
+	const { writes } = mockTable(t, model, { shared_pool: 1 });
+	await assert.rejects(service.update(access, {
+		id: 2, upstream_name: "shared_pool", certificate_id: "new",
+	}), { status: 400, message: "Upstream name is already in use" });
+	assert.equal(issued, 0);
+	assert.deepEqual(writes, []);
 });
