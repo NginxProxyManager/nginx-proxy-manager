@@ -69,6 +69,7 @@ rotated_of() {
 }
 
 running=""
+stopping=""
 while :; do
 	# The reports that are switched on: in the Stats page, and on each proxy host. The mark of a
 	# host comes after the comment its config starts with, which holds its domain names: a host
@@ -78,8 +79,13 @@ while :; do
 	wanted="$(echo "$wanted" | grep -vx rotated)
 $(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.conf 2>/dev/null |
 		sed 's|.*/||; s|\.conf$||')"
+	# The GoAccess that were stopped and are still saving the statistics the next one restores
+	saving=""
+	for run in $stopping; do
+		kill -0 "${run#*:}" 2>/dev/null && saving="$saving $run"
+	done
+	stopping=$saving
 	still=""
-	stopped=""
 	for run in $running; do
 		key=${run%:*}
 		if echo "$wanted" | grep -qx "$key" && kill -0 "${run#*:}" 2>/dev/null &&
@@ -87,14 +93,14 @@ $(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.c
 			still="$still $run"
 		else
 			kill "${run#*:}" 2>/dev/null
-			stopped="$stopped $key"
+			stopping="$stopping $run"
 		fi
 	done
 	running=$still
 	for key in $wanted; do
 		case "$running " in *" $key:"*) continue ;; esac
-		# Not in the pass that stopped it: GoAccess is still saving the statistics the next one restores
-		case "$stopped " in *" $key "*) continue ;; esac
+		# Not before the one that was stopped is done saving its statistics
+		case "$stopping " in *" $key:"*) continue ;; esac
 		# Nothing to report on yet, as with the 404 hosts when there is none
 		plan "$key" && [ -n "$logs" ] || continue
 		# GoAccess writes the report and opens its socket only once it has read the whole log.
