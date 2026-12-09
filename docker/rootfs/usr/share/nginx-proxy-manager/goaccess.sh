@@ -23,14 +23,22 @@ while :; do
 	for id in $enabled; do
 		case "$running " in *" $id:"*) continue ;; esac
 		mkdir -p "$id"
-		goaccess "/data/logs/proxy-host-${id}_access.log" --real-time-html -o "$id/index.html" \
+		# GoAccess writes the report and opens its socket only once it has read the whole log.
+		# Until index.html is back, nginx shows a page that says the stats are being prepared.
+		rm -f "$id/index.html" "$id.sock"
+		goaccess "/data/logs/proxy-host-${id}_access.log" --real-time-html -o "$id/report.html" \
 			--log-format='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"' \
 			--date-format=%d/%b/%Y --time-format=%T --unix-socket="/data/goaccess/$id.sock" \
 			--persist --restore --db-path="$id" >/dev/null 2>&1 &
-		running="$running $id:$!"
+		pid=$!
+		running="$running $id:$pid"
+		# nginx may run as another user (PUID), it needs write access to the socket to connect.
+		# Only publish the report once it can, or the report fails to open its WebSocket.
+		(
+			while kill -0 "$pid" 2>/dev/null && [ ! -S "$id.sock" ]; do sleep 1; done
+			chmod 666 "$id.sock" 2>/dev/null && ln -sf report.html "$id/index.html"
+		) &
 	done
-	# nginx may run as another user (PUID), it needs write access to connect
-	chmod 666 ./*.sock 2>/dev/null
 	sleep 10 &
 	wait $!
 done
