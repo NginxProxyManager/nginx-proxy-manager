@@ -112,7 +112,8 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 							trustForwardedProto: data?.trustForwardedProto || false,
 							// Advanced tab
 							advancedConfig: data?.advancedConfig || "",
-							meta: data?.meta || {},
+							// goaccess starts as a boolean: Formik turns an undefined checkbox value into an array
+							meta: { ...data?.meta, goaccess: !!data?.meta?.goaccess },
 						} as any
 					}
 					onSubmit={onSubmit}
