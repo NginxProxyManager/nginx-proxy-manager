@@ -218,6 +218,66 @@ You can customise the logrotate configuration through a mount (if your custom co
 
 For reference, the default configuration can be found [here](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/etc/logrotate.d/nginx-proxy-manager).
 
+## GoAccess reports
+
+A proxy host with the **GoAccess Report** option switched on gets a live [GoAccess](https://goaccess.io) report of
+its access log, opened from the host's menu. Nginx Proxy Manager serves the report to the users who can see the host,
+but GoAccess itself runs in its own container. Add it next to Nginx Proxy Manager:
+
+```yml
+services:
+  app:
+    ...
+  goaccess:
+    image: 'allinurl/goaccess:1.13.1'
+    restart: unless-stopped
+    entrypoint: ['/bin/sh', '/goaccess.sh']
+    volumes:
+      - ./goaccess.sh:/goaccess.sh:ro
+      - ./data/logs:/data/logs:ro
+      - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
+      - ./data/goaccess:/data/goaccess
+```
+
+And save this as `goaccess.sh` next to your `docker-compose.yml`:
+
+```sh
+#!/bin/sh
+# Runs a GoAccess for each proxy host with the report switched on
+cd /data/goaccess || exit 1
+trap 'trap "" TERM; kill 0; wait; exit' INT TERM
+running=""
+while :; do
+	enabled=$(grep -l '^# goaccess$' /data/nginx/proxy_host/*.conf 2>/dev/null | sed 's|.*/||; s|\.conf$||')
+	still=""
+	for job in $running; do
+		if echo "$enabled" | grep -qx "${job%:*}" && kill -0 "${job#*:}" 2>/dev/null; then
+			still="$still $job"
+		else
+			kill "${job#*:}" 2>/dev/null
+		fi
+	done
+	running=$still
+	for id in $enabled; do
+		case "$running " in *" $id:"*) continue ;; esac
+		mkdir -p "$id"
+		goaccess "/data/logs/proxy-host-${id}_access.log" --real-time-html -o "$id/index.html" \
+			--log-format='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"' \
+			--date-format=%d/%b/%Y --time-format=%T --unix-socket="/data/goaccess/$id.sock" \
+			--persist --restore --db-path="$id" >/dev/null 2>&1 &
+		running="$running $id:$!"
+	done
+	# nginx may run as another user (PUID), it needs write access to connect
+	chmod 666 ./*.sock 2>/dev/null
+	sleep 30 &
+	wait $!
+done
+```
+
+Every 30 seconds it starts GoAccess for the hosts that got the option and stops it for the others. The statistics
+are kept in `data/goaccess`, so they survive restarts and log rotation. Without this container, the report shows a
+404 page.
+
 ## Enabling the geoip2 module
 
 To enable the geoip2 module, you can create the custom configuration file `/data/nginx/custom/root_top.conf` and include the following snippet:
