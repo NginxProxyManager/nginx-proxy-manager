@@ -10,6 +10,9 @@
 cd /data/stats || exit 1
 trap 'trap "" TERM; kill 0; wait; exit' INT TERM
 
+# This script as it was when it started, to notice when Nginx Proxy Manager copies a new one
+self=$(cksum <"$0")
+
 # The log formats of conf.d/include/log-proxy.conf. The default site logs in nginx's own.
 PROXY='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"'
 STANDARD='[%d:%t %^] %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] "%u" "%R"'
@@ -135,4 +138,20 @@ $(grep -l '^# stats$' /data/nginx/proxy_host/*.conf 2>/dev/null | sed 's|.*/||; 
 	done
 	sleep 10 &
 	wait $!
+
+	# Nginx Proxy Manager copies its script on every start, and an update of its image only
+	# recreates its own container, not this one. So the script that came with the image takes
+	# over here, once the copy is complete: its GoAccess are stopped, which saves their
+	# statistics, and it starts them again from there.
+	if [ -s "$0" ] && [ "$(cksum <"$0")" != "$self" ]; then
+		copy=$(cksum <"$0")
+		sleep 2
+		if [ "$(cksum <"$0")" = "$copy" ]; then
+			for run in $running; do
+				kill "${run#*:}" 2>/dev/null
+			done
+			wait
+			exec /bin/sh "$0"
+		fi
+	fi
 done
