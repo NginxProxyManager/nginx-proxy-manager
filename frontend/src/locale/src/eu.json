@@ -378,7 +378,7 @@
 		"defaultMessage": "HTTP/2 euskarria"
 	},
 	"domains.trust-forwarded-proto": {
-		"defaultMessage": "Fidatu helmugako zerbitzariaren X-Forwarded-Proto goiburuez"
+		"defaultMessage": "Fidatu aurreko proxyaren X-Forwarded-Proto eta X-Forwarded-Scheme goiburuez"
 	},
 	"domains.use-dns": {
 		"defaultMessage": "Erabili DNS bidezko egiaztapena"
