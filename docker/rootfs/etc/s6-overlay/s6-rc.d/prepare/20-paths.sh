@@ -40,8 +40,11 @@ chmod 777 /var/log/nginx/error.log || true
 chmod -R 777 /var/cache/nginx || true
 chmod 644 /etc/logrotate.d/nginx-proxy-manager
 
-# GoAccess reports: the GoAccess container runs this copy, see the docs
-if [ "$(is_true "${GOACCESS_ENABLED:-}")" = '1' ]; then
+# GoAccess reports: the GoAccess container runs this copy, see the docs.
+# The backend trims the value before it reads it, and so does read here. They have to agree,
+# or the UI offers reports that have no script to run them.
+read -r goaccess_enabled <<< "${GOACCESS_ENABLED:-}" || true
+if [ "$(is_true "$goaccess_enabled")" = '1' ]; then
 	mkdir -p /data/goaccess
 	cp /usr/share/nginx-proxy-manager/goaccess.sh /data/goaccess/goaccess.sh
 fi
