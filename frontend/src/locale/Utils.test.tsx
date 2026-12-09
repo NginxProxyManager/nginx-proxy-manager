@@ -1,6 +1,8 @@
-import { changeLocale, formatDateTime, getFlagCodeForLocale, getLocale, loadMessages } from "src/locale";
+import { changeLocale, formatDateTime, getFlagCodeForLocale, getLocale, loadMessages, localeOptions } from "src/locale";
 import en from "src/locale/src/en.json";
+import eu from "src/locale/src/eu.json";
 import { getHelpFile } from "src/locale/src/HelpDoc";
+import { AccessLists, Certificates, DeadHosts, ProxyHosts, RedirectionHosts, Streams } from "src/locale/src/HelpDoc/eu";
 import * as ptBrHelp from "src/locale/src/HelpDoc/pt-br";
 import * as zhTwHelp from "src/locale/src/HelpDoc/zh-tw";
 import ptBr from "src/locale/src/pt-br.json";
@@ -109,6 +111,11 @@ describe("getFlagCodeForLocale", () => {
 		expect(getFlagCodeForLocale("et-EE")).toBe("EE");
 	});
 
+	it("uses the neutral language icon for Basque", () => {
+		expect(getFlagCodeForLocale("eu")).toBe("EN");
+		expect(getFlagCodeForLocale("eu-ES")).toBe("EN");
+	});
+
 	it("falls back to EN when no locale is provided", () => {
 		expect(getFlagCodeForLocale()).toBe("EN");
 		expect(getFlagCodeForLocale(undefined)).toBe("EN");
@@ -132,6 +139,35 @@ describe("formatDateTime Vietnamese locale", () => {
 			const text = formatDateTime(value, locale);
 			// Vietnamese 12-hour output marks the period with SA (sáng) / CH (chiều)
 			expect(text).not.toMatch(/\b(SA|CH)\b/);
+		}
+	});
+});
+
+describe("Basque locale", () => {
+	it("lists Euskara and loads it with either locale tag", () => {
+		expect(localeOptions).toContainEqual(["eu", "eu-ES", expect.any(Object)]);
+		expect(loadMessages("EU-es")).toEqual(loadMessages("eu"));
+		expect(loadMessages("eu-ES")["locale-eu-ES"]).toBe("Euskara");
+		expect(loadMessages("eu-ES").save).toBe("Gorde");
+		expect(Object.keys(eu).sort()).toEqual(Object.keys(en).sort());
+	});
+
+	it("formats Basque dates using the 24-hour clock", () => {
+		const value = "2024-06-15T15:30:00.000Z";
+		const expected = new Intl.DateTimeFormat("eu-ES", {
+			dateStyle: "medium",
+			timeStyle: "medium",
+			hourCycle: "h23",
+		}).format(new Date(value));
+		expect(formatDateTime(value, "eu")).toBe(expected);
+		expect(formatDateTime(value, "eu-ES")).toBe(expected);
+	});
+
+	it("loads all six translated help sections", () => {
+		const sections = { AccessLists, Certificates, DeadHosts, ProxyHosts, RedirectionHosts, Streams };
+		for (const [section, help] of Object.entries(sections)) {
+			expect(getHelpFile("eu-ES", section)).toBe(help.default);
+			expect(getHelpFile("eu", section)).toBe(help.default);
 		}
 	});
 });
