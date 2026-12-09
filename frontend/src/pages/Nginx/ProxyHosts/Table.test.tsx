@@ -5,15 +5,20 @@ import { LocaleProvider } from "src/context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Table from "./Table";
 
-const { health, openGoAccessReport } = vi.hoisted(() => ({
+const admin = { roles: ["admin"], permissions: {} };
+// Someone the host is shared with: they can see it, and can't change it
+const viewer = { roles: [], permissions: { visibility: "user", proxyHosts: "view" } };
+
+const { health, session, openGoAccessReport } = vi.hoisted(() => ({
 	health: { goaccess: true },
+	session: { user: {} },
 	openGoAccessReport: vi.fn(async (_hostId: number) => {}),
 }));
 
 vi.mock("src/hooks", async (importOriginal) => ({
 	...(await importOriginal<typeof import("src/hooks")>()),
 	useHealth: () => ({ data: { status: "OK", setup: true, ...health }, isLoading: false }),
-	useUser: () => ({ data: { roles: ["admin"], permissions: {} }, isLoading: false }),
+	useUser: () => ({ data: session.user, isLoading: false }),
 }));
 
 vi.mock("src/modules/GoAccess", () => ({ openGoAccessReport }));
@@ -56,6 +61,7 @@ const reportLink = (row: ProxyHost) => {
 describe("Proxy host GoAccess report action", () => {
 	beforeEach(() => {
 		health.goaccess = true;
+		session.user = admin;
 	});
 
 	afterEach(() => {
@@ -76,6 +82,19 @@ describe("Proxy host GoAccess report action", () => {
 		fireEvent(link as Element, click);
 		expect(click.defaultPrevented).toBe(true);
 		expect(openGoAccessReport).toHaveBeenCalledExactlyOnceWith(7);
+	});
+
+	it("is there for a user who can see the host but not manage it", () => {
+		session.user = viewer;
+		const { container } = render(
+			<LocaleProvider>
+				<Table data={[host()]} />
+			</LocaleProvider>,
+		);
+		expect(container.querySelector('a[href="/goaccess/7/"]')).toBeInTheDocument();
+		// The manage-only actions next to it stay hidden
+		expect(container.querySelector('[data-translation-id="action.delete"]')).toBeNull();
+		expect(container.querySelector('[data-translation-id="action.stats"]')).not.toBeNull();
 	});
 
 	it("is hidden for a host without the report", () => {

@@ -135,6 +135,24 @@ export default function Table({
 									<IconEdit size={16} />
 									<T id="action.edit" />
 								</a>
+								{/* Not inside the manage-only actions: the report is for everyone who can see the host */}
+								{goaccess && info.row.original.enabled && info.row.original.meta?.goaccess && (
+									<a
+										className="dropdown-item"
+										href={`/goaccess/${info.row.original.id}/`}
+										target="_blank"
+										rel="noreferrer"
+										onClick={(e) => {
+											e.preventDefault();
+											openGoAccessReport(info.row.original.id).catch((err) =>
+												showError(err.message),
+											);
+										}}
+									>
+										<IconChartBar size={16} />
+										<T id="action.stats" />
+									</a>
+								)}
 								<HasPermission section={PROXY_HOSTS} permission={MANAGE} hideError>
 									<a
 										className="dropdown-item"
@@ -147,23 +165,6 @@ export default function Table({
 										<IconFileText size={16} />
 										<T id="action.logs" />
 									</a>
-									{goaccess && info.row.original.enabled && info.row.original.meta?.goaccess && (
-										<a
-											className="dropdown-item"
-											href={`/goaccess/${info.row.original.id}/`}
-											target="_blank"
-											rel="noreferrer"
-											onClick={(e) => {
-												e.preventDefault();
-												openGoAccessReport(info.row.original.id).catch((err) =>
-													showError(err.message),
-												);
-											}}
-										>
-											<IconChartBar size={16} />
-											<T id="action.stats" />
-										</a>
-									)}
 									<a
 										className="dropdown-item"
 										href="#"
