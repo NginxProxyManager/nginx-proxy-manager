@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Yenilə"
 	},
+	"action.stats": {
+		"defaultMessage": "Statistika"
+	},
 	"action.view-details": {
 		"defaultMessage": "Ətraflı bax"
 	},
@@ -447,7 +450,7 @@
 		"defaultMessage": "Statik faylları keşlə"
 	},
 	"host.flags.goaccess": {
-		"defaultMessage": "GoAccess hesabatı"
+		"defaultMessage": "Trafik statistikası"
 	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Yolu saxla"

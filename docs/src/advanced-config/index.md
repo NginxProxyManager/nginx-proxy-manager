@@ -241,21 +241,27 @@ by default, and GoAccess runs in its own container next to Nginx Proxy Manager, 
        depends_on:
          - app
        entrypoint: ['/bin/sh', '/data/goaccess/goaccess.sh']
+       network_mode: 'none'
        volumes:
          - ./data/logs:/data/logs:ro
          - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
          - ./data/goaccess:/data/goaccess
    ```
 
-   The folders on the left must be the ones Nginx Proxy Manager uses for `/data`.
+   The folders on the left must be the ones Nginx Proxy Manager uses for `/data`. Keep `network_mode: 'none'`:
+   the GoAccess container only shares files with Nginx Proxy Manager, so it needs no network, and what it reads
+   from your logs can't leave it.
 
-2. Edit a proxy host and switch on **GoAccess Report** in the Details tab.
-3. Open the report from the host's menu. It updates live.
+2. Edit a proxy host and switch on **Traffic Stats** in the Details tab.
+3. Open **Stats** from the host's menu. The report updates live and follows the theme of the admin UI.
+
+The first report takes a moment: GoAccess has to pick up the change and read the host's log first, up to a minute
+on a busy host. Until then the page says the stats are being prepared and reloads by itself.
 
 With `GOACCESS_ENABLED` on, Nginx Proxy Manager writes the
 [script](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/usr/share/nginx-proxy-manager/goaccess.sh)
 the GoAccess container runs to `data/goaccess/goaccess.sh` on every start, so it always matches your version. Every
-30 seconds the script starts GoAccess for the hosts that have the report switched on, and stops it for the others.
+10 seconds the script starts GoAccess for the hosts that have the report switched on, and stops it for the others.
 Each report keeps its statistics in `data/goaccess/<host id>`, so they survive restarts and log rotation.
 
 ### Who can see a report
@@ -266,14 +272,14 @@ API before it serves the report or its live updates.
 
 ### Turning it off
 
-Switch the report off on a proxy host and GoAccess stops for it within 30 seconds. Its statistics stay in
+Switch the report off on a proxy host and GoAccess stops for it within 10 seconds. Its statistics stay in
 `data/goaccess/<host id>` until you delete that folder. To turn the reports off altogether, remove
 `GOACCESS_ENABLED` and the GoAccess container.
 
 ### Troubleshooting
 
-- **404 Not Found**: GoAccess hasn't written the report yet. Check that the GoAccess container is running, and give
-  it 30 seconds after switching the report on.
+- **The stats stay on "Preparing the stats"**: GoAccess hasn't written the report. Check that the GoAccess container
+  is running and look at its logs.
 - **403 Forbidden**: your session has expired, or you can't see this host. Open the report again from the host's
   menu.
 - **The report doesn't update**: check the logs of the GoAccess container.

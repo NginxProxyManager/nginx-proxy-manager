@@ -1,7 +1,7 @@
 /// <reference types="cypress" />
 
 // GoAccess itself runs in its own container, which CI doesn't start. So a request that gets
-// past the access check ends in a 404 (no report written yet) instead of a 403.
+// past the access check gets the page that says the report is being prepared, instead of a 403.
 describe('GoAccess reports', () => {
 	const nonAdmin = {
 		email:  'goaccess@example.com',
@@ -122,7 +122,10 @@ describe('GoAccess reports', () => {
 	});
 
 	it('Let an admin through', () => {
-		openReport(token).its('status').should('equal', 404);
+		openReport(token).then((res) => {
+			expect(res.status).to.equal(200);
+			expect(res.body).to.contain('goaccess-pending');
+		});
 	});
 
 	it('Refuse a user who cannot see the host', () => {
@@ -136,6 +139,9 @@ describe('GoAccess reports', () => {
 			path:  `/api/users/${userId}/permissions`,
 			data:  { visibility: 'user', proxy_hosts: 'view', meta: { proxy_host_ids: [hostId] } },
 		});
-		openReport(userToken).its('status').should('equal', 404);
+		openReport(userToken).then((res) => {
+			expect(res.status).to.equal(200);
+			expect(res.body).to.contain('goaccess-pending');
+		});
 	});
 });

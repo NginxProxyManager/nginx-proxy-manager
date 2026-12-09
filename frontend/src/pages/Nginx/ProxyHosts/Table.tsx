@@ -155,7 +155,7 @@ export default function Table({
 											onClick={() => AuthStore.setGoAccessCookie(AuthStore.token?.token)}
 										>
 											<IconChartBar size={16} />
-											<T id="host.flags.goaccess" />
+											<T id="action.stats" />
 										</a>
 									)}
 									<a

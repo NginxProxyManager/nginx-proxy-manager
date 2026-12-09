@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Vernieuwen"
 	},
+	"action.stats": {
+		"defaultMessage": "Statistieken"
+	},
 	"action.view-details": {
 		"defaultMessage": "Details weergeven"
 	},
@@ -447,7 +450,7 @@
 		"defaultMessage": "Assets opslaan"
 	},
 	"host.flags.goaccess": {
-		"defaultMessage": "GoAccess-rapport"
+		"defaultMessage": "Verkeersstatistieken"
 	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Pad behouden"

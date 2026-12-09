@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Gia hạn"
 	},
+	"action.stats": {
+		"defaultMessage": "Thống kê"
+	},
 	"action.view-details": {
 		"defaultMessage": "Xem chi tiết"
 	},
@@ -447,7 +450,7 @@
 		"defaultMessage": "Bộ nhớ đệm tài nguyên"
 	},
 	"host.flags.goaccess": {
-		"defaultMessage": "Báo cáo GoAccess"
+		"defaultMessage": "Thống kê lưu lượng"
 	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Giữ nguyên đường dẫn"

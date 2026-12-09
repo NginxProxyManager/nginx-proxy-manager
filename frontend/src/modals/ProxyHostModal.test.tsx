@@ -50,7 +50,7 @@ const openAndToggle = async (clicks: number) => {
 	await act(async () => {
 		showProxyHostModal(17);
 	});
-	const toggle = await screen.findByRole("checkbox", { name: "GoAccess Report" });
+	const toggle = await screen.findByRole("checkbox", { name: "Traffic Stats" });
 	for (let i = 0; i < clicks; i++) {
 		fireEvent.click(toggle);
 	}

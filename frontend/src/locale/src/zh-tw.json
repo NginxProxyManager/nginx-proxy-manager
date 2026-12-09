@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "續期"
 	},
+	"action.stats": {
+		"defaultMessage": "統計"
+	},
 	"action.view-details": {
 		"defaultMessage": "查看詳細資訊"
 	},
@@ -447,7 +450,7 @@
 		"defaultMessage": "快取靜態資源"
 	},
 	"host.flags.goaccess": {
-		"defaultMessage": "GoAccess 報表"
+		"defaultMessage": "流量統計"
 	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "保留路徑"

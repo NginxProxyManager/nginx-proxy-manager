@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Uuenda"
 	},
+	"action.stats": {
+		"defaultMessage": "Statistika"
+	},
 	"action.view-details": {
 		"defaultMessage": "Vaata üksikasju"
 	},
@@ -447,7 +450,7 @@
 		"defaultMessage": "Puhverda failid"
 	},
 	"host.flags.goaccess": {
-		"defaultMessage": "GoAccessi aruanne"
+		"defaultMessage": "Liiklusstatistika"
 	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Säilita tee"

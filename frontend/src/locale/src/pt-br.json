@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Renovar"
 	},
+	"action.stats": {
+		"defaultMessage": "Estatísticas"
+	},
 	"action.view-details": {
 		"defaultMessage": "Ver Detalhes"
 	},
@@ -447,7 +450,7 @@
 		"defaultMessage": "Cache de Assets"
 	},
 	"host.flags.goaccess": {
-		"defaultMessage": "Relatório GoAccess"
+		"defaultMessage": "Estatísticas de tráfego"
 	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Preservar Caminho"

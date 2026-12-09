@@ -31,6 +31,6 @@ while :; do
 	done
 	# nginx may run as another user (PUID), it needs write access to connect
 	chmod 666 ./*.sock 2>/dev/null
-	sleep 30 &
+	sleep 10 &
 	wait $!
 done

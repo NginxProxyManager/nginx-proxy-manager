@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<!-- Served by Nginx Proxy Manager until GoAccess has written the report -->
+	<meta http-equiv="refresh" content="5">
+	<title>Preparing the stats</title>
+	<script>
+		try {
+			const ui = localStorage.getItem("tabler-theme");
+			if (ui ? ui === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) {
+				document.documentElement.className = "dark";
+			}
+		} catch (e) {}
+	</script>
+	<style>
+		body {
+			margin: 0;
+			min-height: 100vh;
+			display: grid;
+			place-items: center;
+			text-align: center;
+			font: 15px/1.5 system-ui, sans-serif;
+			background: #f0f0f0;
+			color: #212121;
+		}
+		.dark body {
+			background: #212121;
+			color: #e0e0e0;
+		}
+		.spinner {
+			width: 32px;
+			height: 32px;
+			margin: 0 auto 16px;
+			border: 3px solid currentColor;
+			border-right-color: transparent;
+			border-radius: 50%;
+			opacity: 0.6;
+			animation: spin 1s linear infinite;
+		}
+		@keyframes spin {
+			to {
+				transform: rotate(360deg);
+			}
+		}
+		p {
+			margin: 4px 16px;
+		}
+		small {
+			opacity: 0.7;
+		}
+	</style>
+</head>
+<body>
+	<main id="goaccess-pending">
+		<div class="spinner"></div>
+		<p>Preparing the stats for this host…</p>
+		<p><small>This page reloads by itself. On a busy host the first report can take a minute.<br>
+		If it never shows up, check that the GoAccess container is running.</small></p>
+	</main>
+</body>
+</html>
