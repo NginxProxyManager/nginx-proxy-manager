@@ -79,7 +79,11 @@ is_mounted() {
 # (a file or folder mounted with :ro): chown fails on them and stops startup
 chown_npm() {
 	local path="$1" skip=() mnt
-	while read -r mnt; do
+	while IFS= read -r mnt; do
+		# mountinfo writes a space as \040 (octal); turn those back into characters
+		mnt=$(printf '%b' "${mnt//\\/\\0}")
+		# find -path reads its argument as a pattern; escape \ * ? [ to match the literal path
+		mnt=${mnt//\\/\\\\}; mnt=${mnt//\*/\\*}; mnt=${mnt//\?/\\?}; mnt=${mnt//\[/\\[}
 		skip+=(-path "$mnt" -prune -o)
 	done < <(awk -v p="$path" '($5 == p || index($5, p "/") == 1) && $6 ~ /(^|,)ro(,|$)/ { print $5 }' /proc/self/mountinfo)
 	find "$path" "${skip[@]}" -exec chown -h "$PUID:$PGID" {} +
