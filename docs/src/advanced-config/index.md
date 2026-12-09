@@ -291,9 +291,14 @@ does, and opens the report by itself once there is one. This goes for the report
 request yet too.
 
 **Include rotated logs** makes a report start from the logs that were already rotated (`*.log.1`, `*.log.2.gz`
-and so on) instead of from the current one only. It applies to every report, but only when the report is first
-built, which takes longer the more history there is. To rebuild a report that already exists, switch it off,
-delete its folder in `data/stats` and switch it on again.
+and so on) instead of from the current one only. It applies to every report, but only when the report is built,
+which takes longer the more history there is: GoAccess can't tell which of their lines a report that already has
+statistics has counted.
+
+**Rebuild**, next to **Open in new tab**, builds the report on the page again from its logs, the rotated ones too
+when they are included. Use it after checking **Include rotated logs** to bring the history into a report that
+already has statistics. The statistics of the report are deleted first, so anything older than the oldest log
+logrotate has kept is lost. Until the report is built again, it says the stats are being prepared.
 
 The page keeps these choices in `data/stats/reports.conf`, which the GoAccess container reads.
 

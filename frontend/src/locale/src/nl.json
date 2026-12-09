@@ -791,11 +791,20 @@
 	"stats.open": {
 		"defaultMessage": "Openen in nieuw tabblad"
 	},
+	"stats.rebuild": {
+		"defaultMessage": "Opnieuw opbouwen"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "Dit verwijdert de statistieken van dit rapport en bouwt het opnieuw op uit de bewaarde toegangslogboeken, ook de geroteerde als \"Geroteerde logboeken meenemen\" is aangevinkt. Alles wat ouder is dan die logboeken gaat verloren."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Rapport wordt opnieuw opgebouwd…"
+	},
 	"stats.rotated": {
 		"defaultMessage": "Geroteerde logboeken meenemen"
 	},
 	"stats.rotated.help": {
-		"defaultMessage": "Worden één keer gelezen, wanneer een rapport voor het eerst wordt opgebouwd. Verwijder de map van een bestaand rapport in data/stats om ze er alsnog in op te nemen."
+		"defaultMessage": "Worden gelezen wanneer een rapport wordt opgebouwd. Bouw een rapport dat al statistieken heeft opnieuw op om ze erin op te nemen."
 	},
 	"stream": {
 		"defaultMessage": "Stream"

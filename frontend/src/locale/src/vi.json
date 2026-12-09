@@ -791,11 +791,20 @@
 	"stats.open": {
 		"defaultMessage": "Mở trong thẻ mới"
 	},
+	"stats.rebuild": {
+		"defaultMessage": "Tạo lại"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "Thao tác này xóa thống kê của báo cáo và tạo lại nó từ các nhật ký truy cập còn được lưu, kể cả nhật ký đã xoay vòng khi \"Bao gồm nhật ký đã xoay vòng\" được chọn. Mọi dữ liệu cũ hơn các nhật ký đó sẽ bị mất."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Đang tạo lại báo cáo…"
+	},
 	"stats.rotated": {
 		"defaultMessage": "Bao gồm nhật ký đã xoay vòng"
 	},
 	"stats.rotated.help": {
-		"defaultMessage": "Chỉ đọc một lần, khi báo cáo được tạo lần đầu. Để đưa chúng vào một báo cáo đã có, hãy xóa thư mục của báo cáo đó trong data/stats."
+		"defaultMessage": "Được đọc khi báo cáo được tạo. Để đưa chúng vào một báo cáo đã có thống kê, hãy tạo lại báo cáo đó."
 	},
 	"stream": {
 		"defaultMessage": "Luồng TCP/UDP"

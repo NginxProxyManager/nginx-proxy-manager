@@ -791,11 +791,20 @@
 	"stats.open": {
 		"defaultMessage": "Open in new tab"
 	},
+	"stats.rebuild": {
+		"defaultMessage": "Rebuild"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "This deletes the statistics of this report and builds it again from the access logs that are kept, the rotated ones too when \"Include rotated logs\" is checked. Anything older than those logs is lost."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Rebuilding the report…"
+	},
 	"stats.rotated": {
 		"defaultMessage": "Include rotated logs"
 	},
 	"stats.rotated.help": {
-		"defaultMessage": "Read once, when a report is built for the first time. To read them into a report that already exists, delete its folder in data/stats."
+		"defaultMessage": "Read when a report is built. To read them into a report that already has statistics, rebuild it."
 	},
 	"stream": {
 		"defaultMessage": "Stream"

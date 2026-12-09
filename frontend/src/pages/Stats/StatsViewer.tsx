@@ -1,11 +1,12 @@
 import cn from "classnames";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
-import type { Stats, StatsReport } from "src/api/backend";
+import { rebuildStats, type Stats, type StatsReport } from "src/api/backend";
 import { Loading } from "src/components";
 import { useSetStats, useStats } from "src/hooks";
 import { intl, T } from "src/locale";
-import { openStatsReport, takeStatsTicket } from "src/modules/Stats";
+import { showDeleteConfirmModal } from "src/modals";
+import { isStatsReportPending, openStatsReport, takeStatsTicket } from "src/modules/Stats";
 import { showError } from "src/notifications";
 import styles from "./StatsViewer.module.css";
 
@@ -26,6 +27,13 @@ const TICKET_RETRY_MS = 30 * 1000;
 
 // A report that has no log entry yet is asked about again, to open it once it has one
 const EMPTY_REFRESH_MS = 10 * 1000;
+
+// The GoAccess container takes a request to build a report again within seconds, and from then
+// on nginx serves the page that says the stats are being prepared in place of the report. The
+// report is opened again once it does, or it would show what it had until it is reloaded. A
+// container that is busy stopping its reports takes longer, so this waits a while for it.
+const REBUILD_POLL_MS = 2 * 1000;
+const REBUILD_WAIT_MS = 60 * 1000;
 
 const isReport = (value: string): value is StatsReport => REPORTS.some(({ report }) => report === value);
 
@@ -53,6 +61,10 @@ export default function StatsViewer() {
 	const { mutate: setStats, isPending } = useSetStats();
 	const [ticket, setTicket] = useState(false);
 	const [ticketError, setTicketError] = useState<Error>();
+	// The reports being built again, and how many times each was opened again after that
+	const [rebuilding, setRebuilding] = useState<string[]>([]);
+	const [reopened, setReopened] = useState<Record<string, number>>({});
+	const mounted = useRef(true);
 
 	// The report can't be opened before its ticket is in the cookie
 	const take = useCallback(
@@ -81,6 +93,29 @@ export default function StatsViewer() {
 		return () => clearTimeout(timer);
 	}, [ticketError, take]);
 
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
+
+	// Waits for the GoAccess container to take a request to build a report again, then opens the
+	// report again
+	const reopen = useCallback(async (key: string) => {
+		setRebuilding((keys) => [...keys, key]);
+		for (let waited = 0; waited < REBUILD_WAIT_MS; waited += REBUILD_POLL_MS) {
+			await new Promise((resolve) => setTimeout(resolve, REBUILD_POLL_MS));
+			if (!mounted.current || (await isStatsReportPending(key).catch(() => false))) {
+				break;
+			}
+		}
+		if (mounted.current) {
+			setRebuilding((keys) => keys.filter((k) => k !== key));
+			setReopened((counts) => ({ ...counts, [key]: (counts[key] ?? 0) + 1 }));
+		}
+	}, []);
+
 	if (stats.isError) {
 		return (
 			<div className="card mt-4">
@@ -105,6 +140,18 @@ export default function StatsViewer() {
 	const { selected, on, empty } = pick(stats.data, chosen);
 	const save = (values: Parameters<typeof setStats>[0]) =>
 		setStats(values, { onError: (err) => showError(err.message) });
+	const report = isReport(selected) ? selected : Number(selected);
+	const isRebuilding = rebuilding.includes(selected);
+	const rebuild = () =>
+		showDeleteConfirmModal({
+			tTitle: "stats.rebuild",
+			tConfirm: "stats.rebuild",
+			children: <T id="stats.rebuild.confirm" />,
+			onConfirm: async () => {
+				await rebuildStats(report);
+				reopen(selected);
+			},
+		});
 
 	return (
 		<div className="card mt-4">
@@ -177,16 +224,20 @@ export default function StatsViewer() {
 							</span>
 						</label>
 					</div>
-					<div className="col-auto ms-auto">
+					<div className="col-auto ms-auto d-flex gap-2">
 						<button
 							type="button"
 							className="btn btn-sm btn-outline-secondary"
-							disabled={!on || empty}
-							onClick={() =>
-								openStatsReport(isReport(selected) ? selected : Number(selected)).catch((err) =>
-									showError(err.message),
-								)
-							}
+							disabled={!on || empty || isRebuilding}
+							onClick={rebuild}
+						>
+							<T id="stats.rebuild" />
+						</button>
+						<button
+							type="button"
+							className="btn btn-sm btn-outline-secondary"
+							disabled={!on || empty || isRebuilding}
+							onClick={() => openStatsReport(report).catch((err) => showError(err.message))}
 						>
 							<T id="stats.open" />
 						</button>
@@ -224,11 +275,17 @@ export default function StatsViewer() {
 				</div>
 			)}
 
-			{on && !empty && ticket && (
+			{on && !empty && ticket && isRebuilding && (
+				<div className="card-body">
+					<Loading noLogo label={<T id="stats.rebuilding" />} />
+				</div>
+			)}
+
+			{on && !empty && ticket && !isRebuilding && (
 				// Not sandboxed: the report follows the admin UI theme and opens its WebSocket
 				// with the cookie, both of which need the origin of the admin UI
 				<iframe
-					key={selected}
+					key={`${selected}-${reopened[selected] ?? 0}`}
 					// The report leaves out its side bar in a frame by this name (stats/theme.js)
 					name="stats-report"
 					className={styles.report}

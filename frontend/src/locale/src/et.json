@@ -791,11 +791,20 @@
 	"stats.open": {
 		"defaultMessage": "Ava uuel vahekaardil"
 	},
+	"stats.rebuild": {
+		"defaultMessage": "Koosta uuesti"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "See kustutab selle aruande statistika ja koostab selle uuesti alles hoitud juurdepääsulogidest, ka roteeritud logidest, kui \"Kaasa roteeritud logid\" on märgitud. Kõik neist logidest vanem läheb kaotsi."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Aruannet koostatakse uuesti…"
+	},
 	"stats.rotated": {
 		"defaultMessage": "Kaasa roteeritud logid"
 	},
 	"stats.rotated.help": {
-		"defaultMessage": "Loetakse üks kord, kui aruanne esimest korda koostatakse. Olemasolevasse aruandesse lisamiseks kustuta selle kaust asukohas data/stats."
+		"defaultMessage": "Loetakse aruande koostamisel. Et lisada need aruandesse, millel on juba statistika, koosta see uuesti."
 	},
 	"stream": {
 		"defaultMessage": "Voog"

@@ -791,11 +791,20 @@
 	"stats.open": {
 		"defaultMessage": "在新分頁開啟"
 	},
+	"stats.rebuild": {
+		"defaultMessage": "重建"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "這會刪除此報表的統計資料，並從保留的存取日誌重新建立；勾選「包含已輪替的日誌」時也會讀取已輪替的日誌。早於這些日誌的資料將會遺失。"
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "正在重建報表…"
+	},
 	"stats.rotated": {
 		"defaultMessage": "包含已輪替的日誌"
 	},
 	"stats.rotated.help": {
-		"defaultMessage": "僅在首次建立報表時讀取一次。若要納入既有的報表，請刪除它在 data/stats 中的資料夾。"
+		"defaultMessage": "在建立報表時讀取。若要納入已有統計資料的報表，請重建該報表。"
 	},
 	"stream": {
 		"defaultMessage": "連接埠轉送"

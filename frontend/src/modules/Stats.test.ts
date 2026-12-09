@@ -1,5 +1,5 @@
 import AuthStore from "src/modules/AuthStore";
-import { openStatsReport } from "src/modules/Stats";
+import { isStatsReportPending, openStatsReport } from "src/modules/Stats";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { createStatsTicket } = vi.hoisted(() => ({ createStatsTicket: vi.fn() }));
@@ -113,5 +113,32 @@ describe("Opening a stats report", () => {
 			expect(statsCookie()).toBe(ticket);
 			expect(tab.location.href).toBe("/stats/7/");
 		});
+	});
+});
+
+describe("Asking whether a stats report is being prepared", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const answer = (status: number, body: string) => {
+		const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(body, { status }));
+		vi.stubGlobal("fetch", fetch);
+		return fetch;
+	};
+
+	it("tells the page nginx shows meanwhile from the report", async () => {
+		const fetch = answer(200, '<html><body><div id="stats-pending"></div></body></html>');
+		expect(await isStatsReportPending("proxy")).toBe(true);
+		// Never from the cache of the browser, which may still hold the report
+		expect(fetch).toHaveBeenCalledWith("/stats/proxy/", { cache: "no-store" });
+
+		answer(200, "<html><body><h1>GoAccess</h1></body></html>");
+		expect(await isStatsReportPending(7)).toBe(false);
+	});
+
+	it("doesn't take a refusal for a report being prepared", async () => {
+		answer(403, '<div id="stats-pending"></div>');
+		expect(await isStatsReportPending(7)).toBe(false);
 	});
 });

@@ -791,11 +791,20 @@
 	"stats.open": {
 		"defaultMessage": "Abrir em nova aba"
 	},
+	"stats.rebuild": {
+		"defaultMessage": "Reconstruir"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "Isso apaga as estatísticas deste relatório e o reconstrói a partir dos logs de acesso guardados, incluindo os rotacionados quando \"Incluir logs rotacionados\" estiver marcado. O que for mais antigo que esses logs será perdido."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Reconstruindo o relatório…"
+	},
 	"stats.rotated": {
 		"defaultMessage": "Incluir logs rotacionados"
 	},
 	"stats.rotated.help": {
-		"defaultMessage": "Lidos uma única vez, quando um relatório é criado. Para incluí-los em um relatório que já existe, apague a pasta dele em data/stats."
+		"defaultMessage": "Lidos quando um relatório é criado. Para incluí-los em um relatório que já tem estatísticas, reconstrua-o."
 	},
 	"stream": {
 		"defaultMessage": "Stream"

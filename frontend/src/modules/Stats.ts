@@ -50,3 +50,10 @@ export async function openStatsReport(report: number | StatsReport) {
 		window.location.href = url;
 	}
 }
+
+// Whether nginx serves the page that says the stats are being prepared in place of a report: the
+// GoAccess container has no report to show for it yet, or is building it again
+export async function isStatsReportPending(report: number | StatsReport | string) {
+	const res = await fetch(`/stats/${report}/`, { cache: "no-store" });
+	return res.ok && (await res.text()).includes('id="stats-pending"');
+}
