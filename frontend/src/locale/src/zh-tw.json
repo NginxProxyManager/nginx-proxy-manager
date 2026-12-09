@@ -446,6 +446,9 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "快取靜態資源"
 	},
+	"host.flags.goaccess": {
+		"defaultMessage": "GoAccess 報表"
+	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "保留路徑"
 	},

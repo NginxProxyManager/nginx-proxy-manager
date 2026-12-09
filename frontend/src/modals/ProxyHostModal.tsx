@@ -111,7 +111,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 							trustForwardedProto: data?.trustForwardedProto || false,
 							// Advanced tab
 							advancedConfig: data?.advancedConfig || "",
-							meta: data?.meta || {},
+							meta: { goaccess: false, ...data?.meta },
 						} as any
 					}
 					onSubmit={onSubmit}
@@ -345,6 +345,29 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 																				<input
 																					{...field}
 																					id="allowWebsocketUpgrade"
+																					className={cn("form-check-input", {
+																						"bg-lime": field.checked,
+																					})}
+																					type="checkbox"
+																				/>
+																			</label>
+																		)}
+																	</Field>
+																</span>
+															</label>
+														</div>
+														<div>
+															<label className="row" htmlFor="goaccess">
+																<span className="col">
+																	<T id="host.flags.goaccess" />
+																</span>
+																<span className="col-auto">
+																	<Field name="meta.goaccess" type="checkbox">
+																		{({ field }: any) => (
+																			<label className="form-check form-check-single form-switch">
+																				<input
+																					{...field}
+																					id="goaccess"
 																					className={cn("form-check-input", {
 																						"bg-lime": field.checked,
 																					})}

@@ -446,6 +446,9 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Statik faylları keşlə"
 	},
+	"host.flags.goaccess": {
+		"defaultMessage": "GoAccess hesabatı"
+	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Yolu saxla"
 	},

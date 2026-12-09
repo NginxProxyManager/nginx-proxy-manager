@@ -446,6 +446,9 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Cache de Assets"
 	},
+	"host.flags.goaccess": {
+		"defaultMessage": "Relatório GoAccess"
+	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Preservar Caminho"
 	},

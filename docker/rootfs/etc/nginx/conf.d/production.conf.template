@@ -28,6 +28,8 @@ server {
 		proxy_send_timeout 15m;
 	}
 
+	include conf.d/include/goaccess.conf;
+
 	location / {
 		index index.html;
 		if ($request_uri ~ ^/(.*)\.html$) {

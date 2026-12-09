@@ -446,6 +446,9 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Assets opslaan"
 	},
+	"host.flags.goaccess": {
+		"defaultMessage": "GoAccess-rapport"
+	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Pad behouden"
 	},

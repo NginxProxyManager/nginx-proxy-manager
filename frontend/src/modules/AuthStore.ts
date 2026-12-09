@@ -81,10 +81,19 @@ export class AuthStore {
 		const t = this.tokens;
 		t.splice(-1, 1);
 		localStorage.setItem(TOKEN_KEY, JSON.stringify(t));
+		this.setGoAccessCookie();
 	}
 
 	clear() {
 		localStorage.removeItem(TOKEN_KEY);
+		this.setGoAccessCookie();
+	}
+
+	// Opening a page can't send the Authorization header, so nginx checks this cookie with the
+	// API before it serves a GoAccess report. Without a token the cookie is removed.
+	setGoAccessCookie(token = "") {
+		// biome-ignore lint/suspicious/noDocumentCookie: cookieStore is async, the link would open before it's set
+		document.cookie = `npm_goaccess=${token}; Path=/goaccess/; SameSite=Strict; Max-Age=${token ? 3600 : 0}`;
 	}
 
 	count() {

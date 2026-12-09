@@ -1,4 +1,4 @@
-import { IconDotsVertical, IconEdit, IconFileText, IconPower, IconTrash } from "@tabler/icons-react";
+import { IconChartBar, IconDotsVertical, IconEdit, IconFileText, IconPower, IconTrash } from "@tabler/icons-react";
 import { createColumnHelper, type SortingState, useTable } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import type { ProxyHost } from "src/api/backend";
@@ -14,6 +14,7 @@ import {
 import { type Features, features } from "src/components/Table/features";
 import { TableLayout } from "src/components/Table/TableLayout";
 import { intl, T } from "src/locale";
+import AuthStore from "src/modules/AuthStore";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
 
 interface Props {
@@ -143,6 +144,18 @@ export default function Table({
 										<IconFileText size={16} />
 										<T id="action.logs" />
 									</a>
+									{info.row.original.enabled && info.row.original.meta?.goaccess && (
+										<a
+											className="dropdown-item"
+											href={`/goaccess/${info.row.original.id}/`}
+											target="_blank"
+											rel="noreferrer"
+											onClick={() => AuthStore.setGoAccessCookie(AuthStore.token?.token)}
+										>
+											<IconChartBar size={16} />
+											<T id="host.flags.goaccess" />
+										</a>
+									)}
 									<a
 										className="dropdown-item"
 										href="#"
