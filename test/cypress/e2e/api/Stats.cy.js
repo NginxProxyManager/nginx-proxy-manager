@@ -17,9 +17,13 @@ describe('Traffic stats', () => {
 
 	// The admin UI opens a report with a ticket from the API in the npm_stats cookie
 	// A report is that of a proxy host, by its id, or one over several logs, by its name
-	const openReport = (cookie, path = '', report = hostId) => cy.request({
+	// Its live updates are a WebSocket, which a browser opens with the Origin of the page
+	const openReport = (cookie, path = '', report = hostId, origin = Cypress.config('baseUrl')) => cy.request({
 		url:              `/stats/${report}/${path}`,
-		headers:          cookie ? { Cookie: `npm_stats=${cookie}` } : {},
+		headers:          {
+			...(cookie ? { Cookie: `npm_stats=${cookie}` } : {}),
+			...(path === 'ws' && origin ? { Origin: origin } : {}),
+		},
 		failOnStatusCode: false,
 	});
 
@@ -181,6 +185,42 @@ describe('Traffic stats', () => {
 			expect(res.status).to.equal(200);
 			expect(res.body).to.contain('stats-pending');
 		});
+	});
+
+	// A page of another origin on the same site gets the cookie sent along by the browser
+	it('Keep the live updates to the pages of the admin UI', () => {
+		const admin = new URL(Cypress.config('baseUrl'));
+		// No GoAccess container in CI: past the checks there is nothing to connect to
+		openReport(ticket, 'ws').its('status').should('equal', 502);
+		for (const origin of [
+			`http://${admin.hostname}:8080`,
+			`http://${admin.hostname}`,
+			`http://app.${admin.host}`,
+			`http://${admin.host}.example.com`,
+			`http://example.com/${admin.host}`,
+			'https://example.com',
+			'null',
+			'',
+		]) {
+			cy.request({
+				url:              `/stats/${hostId}/ws`,
+				headers:          { Cookie: `npm_stats=${ticket}`, ...(origin ? { Origin: origin } : {}) },
+				failOnStatusCode: false,
+			}).then((res) => {
+				expect(res.status, `Origin "${origin}"`).to.equal(403);
+			});
+		}
+		// Behind a proxy that changes the Host, the proxy says which host the browser asked for
+		cy.request({
+			url:              `/stats/${hostId}/ws`,
+			headers:          { Cookie: `npm_stats=${ticket}`, Origin: 'https://npm.example.com', 'X-Forwarded-Host': 'npm.example.com' },
+			failOnStatusCode: false,
+		}).its('status').should('equal', 502);
+		cy.request({
+			url:              `/stats/${hostId}/ws`,
+			headers:          { Cookie: `npm_stats=${ticket}`, Origin: 'https://app.example.com', 'X-Forwarded-Host': 'npm.example.com' },
+			failOnStatusCode: false,
+		}).its('status').should('equal', 403);
 	});
 
 	it('Refuse a user who cannot see the host', () => {

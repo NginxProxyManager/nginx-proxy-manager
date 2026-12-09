@@ -311,6 +311,9 @@ Nginx Proxy Manager checks the ticket with the API each time it serves a report 
 report closes for a user once the host is no longer shared with them. Live updates that are already open keep
 coming until that tab is closed.
 
+The live updates are only opened for a page of the admin UI itself. A browser would otherwise let a page of any
+other service on the same domain open them with your cookie and read them.
+
 ### Turning it off
 
 Switch a report off, on its proxy host or on the **Stats** page, and GoAccess stops for it within 10 seconds. Its
@@ -324,6 +327,9 @@ and the GoAccess container.
 - **403 Forbidden**: the ticket has expired, the report is switched off, or you can't see it. Open the report again
   from the host's menu or from the **Stats** page.
 - **The report doesn't update**: check the logs of the GoAccess container.
+- **The report stays on its loading screen behind another reverse proxy**: the live updates are refused when the
+  address in your browser is not the host the request arrives for. Have that proxy pass the `Host` header on, or
+  set `X-Forwarded-Host`.
 
 ## Enabling the geoip2 module
 
