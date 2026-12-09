@@ -30,11 +30,12 @@ const stats = (overrides: Partial<Stats> = {}): Stats => ({
 
 const view = (data: Stats) => {
 	page.data = data;
-	const { container } = render(
+	const page_ = () => (
 		<LocaleProvider>
 			<StatsViewer />
-		</LocaleProvider>,
+		</LocaleProvider>
 	);
+	const { container, rerender } = render(page_());
 	const [enabled, rotated] = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
 	return {
 		container,
@@ -46,6 +47,11 @@ const view = (data: Stats) => {
 		report: () => container.querySelector("iframe"),
 		off: () => container.querySelector('[data-translation-id="stats.off"]'),
 		noEntries: () => container.querySelector('[data-translation-id="logs.empty"]'),
+		// What the API says next time the page asks
+		update: (next: Stats) => {
+			page.data = next;
+			rerender(page_());
+		},
 		retry: () => container.querySelector('[data-translation-id="action.retry"]')?.closest("button") ?? null,
 	};
 };
@@ -85,6 +91,21 @@ describe("Stats page", () => {
 		const { select, report } = view(stats());
 		expect(select.value).toBe("7");
 		await waitFor(() => expect(report()).toHaveAttribute("src", "/stats/7/"));
+	});
+
+	it("goes back to a report that has something to show when the chosen host loses its report", async () => {
+		const both = stats({
+			reports: ["proxy"],
+			hosts: [...stats().hosts, { id: 9, domainNames: ["shop.example.com"], empty: false }],
+		});
+		const { select, report, off, update } = view(both);
+		fireEvent.change(select, { target: { value: "9" } });
+		await waitFor(() => expect(report()).toHaveAttribute("src", "/stats/9/"));
+
+		update(stats({ reports: ["proxy"] }));
+		expect(select.value).toBe("proxy");
+		expect(off()).toBeNull();
+		await waitFor(() => expect(report()).toHaveAttribute("src", "/stats/proxy/"));
 	});
 
 	it("doesn't open a report before its ticket is in the cookie", async () => {
@@ -171,7 +192,9 @@ describe("Stats page", () => {
 	});
 
 	it("says that a report has no log entries yet, like the Logs page, and opens nothing", async () => {
-		const { select, report, noEntries, off, open } = view(stats({ reports: ["default", "fallback"], empty: ["default"] }));
+		const { select, report, noEntries, off, open } = view(
+			stats({ reports: ["default", "fallback"], empty: ["default"] }),
+		);
 		await waitFor(() => expect(takeStatsTicket).toHaveBeenCalledOnce());
 		expect(select.value).toBe("default");
 		expect(noEntries()).toBeInTheDocument();

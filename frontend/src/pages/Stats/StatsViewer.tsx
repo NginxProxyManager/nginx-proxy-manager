@@ -31,8 +31,10 @@ const isReport = (value: string): value is StatsReport => REPORTS.some(({ report
 
 // The report the page is on, whether it is switched on, and whether it has no log entry to show
 const pick = ({ reports, empty, hosts }: Stats, chosen?: string) => {
-	// Until one is chosen: a report that has something to show, if there is one
-	const selected = chosen ?? reports[0] ?? (hosts.length ? `${hosts[0].id}` : REPORTS[0].report);
+	// Until one is chosen, or when the host chosen no longer has a report: one that has something
+	// to show, if there is one
+	const known = chosen !== undefined && (isReport(chosen) || hosts.some(({ id }) => `${id}` === chosen));
+	const selected = known ? chosen : (reports[0] ?? (hosts.length ? `${hosts[0].id}` : REPORTS[0].report));
 	if (isReport(selected)) {
 		return { selected, on: reports.includes(selected), empty: empty.includes(selected) };
 	}
