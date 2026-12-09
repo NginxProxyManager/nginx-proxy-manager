@@ -220,63 +220,63 @@ For reference, the default configuration can be found [here](https://github.com/
 
 ## GoAccess reports
 
-A proxy host with the **GoAccess Report** option switched on gets a live [GoAccess](https://goaccess.io) report of
-its access log, opened from the host's menu. Nginx Proxy Manager serves the report to the users who can see the host,
-but GoAccess itself runs in its own container. Add it next to Nginx Proxy Manager:
+Nginx Proxy Manager can show a live [GoAccess](https://goaccess.io) report for the proxy hosts you choose. It is off
+by default, and GoAccess runs in its own container next to Nginx Proxy Manager, so nothing changes if you don't use it.
 
-```yml
-services:
-  app:
-    ...
-  goaccess:
-    image: 'allinurl/goaccess:1.13.1'
-    restart: unless-stopped
-    entrypoint: ['/bin/sh', '/goaccess.sh']
-    volumes:
-      - ./goaccess.sh:/goaccess.sh:ro
-      - ./data/logs:/data/logs:ro
-      - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
-      - ./data/goaccess:/data/goaccess
-```
+1. Switch the reports on and add the GoAccess container to your stack:
 
-And save this as `goaccess.sh` next to your `docker-compose.yml`:
+   ```yml
+   services:
+     app:
+       image: 'jc21/nginx-proxy-manager:{{VERSION}}'
+       environment:
+         GOACCESS_ENABLED: 'true'
+       volumes:
+         - ./data:/data
+         - ./letsencrypt:/etc/letsencrypt
+       # ...
+     goaccess:
+       image: 'allinurl/goaccess:1.13.1'
+       restart: unless-stopped
+       depends_on:
+         - app
+       entrypoint: ['/bin/sh', '/data/goaccess/goaccess.sh']
+       volumes:
+         - ./data/logs:/data/logs:ro
+         - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
+         - ./data/goaccess:/data/goaccess
+   ```
 
-```sh
-#!/bin/sh
-# Runs a GoAccess for each proxy host with the report switched on
-cd /data/goaccess || exit 1
-trap 'trap "" TERM; kill 0; wait; exit' INT TERM
-running=""
-while :; do
-	enabled=$(grep -l '^# goaccess$' /data/nginx/proxy_host/*.conf 2>/dev/null | sed 's|.*/||; s|\.conf$||')
-	still=""
-	for job in $running; do
-		if echo "$enabled" | grep -qx "${job%:*}" && kill -0 "${job#*:}" 2>/dev/null; then
-			still="$still $job"
-		else
-			kill "${job#*:}" 2>/dev/null
-		fi
-	done
-	running=$still
-	for id in $enabled; do
-		case "$running " in *" $id:"*) continue ;; esac
-		mkdir -p "$id"
-		goaccess "/data/logs/proxy-host-${id}_access.log" --real-time-html -o "$id/index.html" \
-			--log-format='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"' \
-			--date-format=%d/%b/%Y --time-format=%T --unix-socket="/data/goaccess/$id.sock" \
-			--persist --restore --db-path="$id" >/dev/null 2>&1 &
-		running="$running $id:$!"
-	done
-	# nginx may run as another user (PUID), it needs write access to connect
-	chmod 666 ./*.sock 2>/dev/null
-	sleep 30 &
-	wait $!
-done
-```
+   The folders on the left must be the ones Nginx Proxy Manager uses for `/data`.
 
-Every 30 seconds it starts GoAccess for the hosts that got the option and stops it for the others. The statistics
-are kept in `data/goaccess`, so they survive restarts and log rotation. Without this container, the report shows a
-404 page.
+2. Edit a proxy host and switch on **GoAccess Report** in the Details tab.
+3. Open the report from the host's menu. It updates live.
+
+With `GOACCESS_ENABLED` on, Nginx Proxy Manager writes the
+[script](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/usr/share/nginx-proxy-manager/goaccess.sh)
+the GoAccess container runs to `data/goaccess/goaccess.sh` on every start, so it always matches your version. Every
+30 seconds the script starts GoAccess for the hosts that have the report switched on, and stops it for the others.
+Each report keeps its statistics in `data/goaccess/<host id>`, so they survive restarts and log rotation.
+
+### Who can see a report
+
+The users who can see the proxy host: admins, and the users it is shared with. Opening the report from the menu
+passes your session along in a cookie that is only sent to `/goaccess/`, and Nginx Proxy Manager checks it with the
+API before it serves the report or its live updates.
+
+### Turning it off
+
+Switch the report off on a proxy host and GoAccess stops for it within 30 seconds. Its statistics stay in
+`data/goaccess/<host id>` until you delete that folder. To turn the reports off altogether, remove
+`GOACCESS_ENABLED` and the GoAccess container.
+
+### Troubleshooting
+
+- **404 Not Found**: GoAccess hasn't written the report yet. Check that the GoAccess container is running, and give
+  it 30 seconds after switching the report on.
+- **403 Forbidden**: your session has expired, or you can't see this host. Open the report again from the host's
+  menu.
+- **The report doesn't update**: check the logs of the GoAccess container.
 
 ## Enabling the geoip2 module
 
