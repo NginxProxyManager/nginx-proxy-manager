@@ -15,6 +15,33 @@ const router = express.Router({
 });
 
 /**
+ * The report a path names: the id of a proxy host, or the name of a report over several logs
+ *
+ * @param   {String} report
+ * @returns {Promise<Number|String>}
+ */
+const parseReport = async (report) => {
+	if (REPORTS.includes(report)) {
+		return report;
+	}
+	const data = await validator(
+		{
+			required: ["host_id"],
+			additionalProperties: false,
+			properties: {
+				host_id: {
+					$ref: "common#/properties/id",
+				},
+			},
+		},
+		{
+			host_id: report,
+		},
+	);
+	return Number.parseInt(data.host_id, 10);
+};
+
+/**
  * /api/stats
  */
 router
@@ -90,30 +117,40 @@ router
 	 */
 	.get(async (req, res, next) => {
 		try {
-			let report = req.params.report;
-			if (!REPORTS.includes(report)) {
-				const data = await validator(
-					{
-						required: ["host_id"],
-						additionalProperties: false,
-						properties: {
-							host_id: {
-								$ref: "common#/properties/id",
-							},
-						},
-					},
-					{
-						host_id: report,
-					},
-				);
-				report = Number.parseInt(data.host_id, 10);
-			}
+			const report = await parseReport(req.params.report);
 			await internalStats.checkTicket(res.locals.token, report);
 			res.sendStatus(204);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
 			// Whatever is wrong with the ticket, its user or the report, the answer is the same
 			next(new errs.PermissionError("Permission Denied"));
+		}
+	});
+
+/**
+ * /api/stats/123/rebuild
+ * /api/stats/proxy/rebuild
+ */
+router
+	.route("/:report/rebuild")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+	.all(jwtdecode())
+
+	/**
+	 * POST /api/stats/123/rebuild
+	 *
+	 * Build a report again from the logs, leaving out the statistics it has
+	 */
+	.post(async (req, res, next) => {
+		try {
+			const report = await parseReport(req.params.report);
+			await internalStats.rebuild(res.locals.access, report);
+			res.status(200).send(true);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
 		}
 	});
 

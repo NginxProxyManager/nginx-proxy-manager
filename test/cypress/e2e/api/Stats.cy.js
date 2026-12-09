@@ -330,6 +330,33 @@ describe('Traffic stats', () => {
 		refused(ticket, 'dead');
 	});
 
+	// GoAccess isn't running in CI, so this only checks what the API takes
+	it('Build a report again on request', () => {
+		const rebuild = (report, tok = token) => cy.task('backendApiPost', {
+			token:         tok,
+			path:          `/api/stats/${report}/rebuild`,
+			returnOnError: true,
+		});
+		rebuild('proxy').then((data) => {
+			cy.validateSwaggerSchema('post', 200, '/stats/{report}/rebuild', data);
+			expect(data).to.equal(true);
+		});
+		rebuild(hostId).then((data) => {
+			expect(data).to.equal(true);
+		});
+		// Only a report that is switched on, and only one that exists
+		for (const report of ['dead', 'everything', -1, 0, 1.5, 999999]) {
+			rebuild(report).then((data) => {
+				expect(data, `${report}`).to.have.property('error');
+			});
+		}
+		// It deletes statistics, so it is for admins, even for a host the user can see
+		rebuild(hostId, userToken).then((data) => {
+			expect(data).to.have.property('error');
+		});
+		openReport(ticket, '', 'proxy').its('status').should('equal', 200);
+	});
+
 	it('Take no report that does not exist', () => {
 		for (const data of [{ reports: ['proxy', 'everything'] }, { reports: ['../../etc'] }, { reports: 'proxy' }, { hosts: [] }, {}]) {
 			cy.task('backendApiPut', {

@@ -101,6 +101,11 @@
 				"$ref": "./paths/stats/report/get.json"
 			}
 		},
+		"/stats/{report}/rebuild": {
+			"post": {
+				"$ref": "./paths/stats/report/rebuild/post.json"
+			}
+		},
 		"/logs/sources": {
 			"get": {
 				"$ref": "./paths/logs/sources/get.json"

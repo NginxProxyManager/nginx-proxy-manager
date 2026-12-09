@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { isStatsEnabled } from "../lib/config.js";
-import { emptyReports, formatReports, logsOf, parseReports, REPORTS } from "../lib/stats-reports.js";
+import { emptyReports, formatReports, logsOf, parseReports, REPORTS, requestRebuild } from "../lib/stats-reports.js";
 import utils from "../lib/utils.js";
 import apiValidator from "../lib/validator/api.js";
 import { getCompiledSchema, getValidationSchema } from "../schema/index.js";
@@ -96,6 +96,28 @@ describe("Traffic stats", async () => {
 		const lines = text.split("\n").filter((line) => line && !line.startsWith("#"));
 		assert.deepEqual(lines, ["proxy", "fallback", "rotated"]);
 		assert.deepEqual(parseReports(text), { reports: ["proxy", "fallback"], rotated: true });
+	});
+
+	it("are built again on request, for the same reports as they are opened", () => {
+		const rebuild = compiled.paths["/stats/{report}/rebuild"].post;
+		assert.deepEqual(rebuild.parameters[0].schema, compiled.paths["/stats/{report}"].get.parameters[0].schema);
+		assert.deepEqual(rebuild.security, [{ bearerAuth: ["admin"] }]);
+	});
+
+	// The GoAccess container acts on each file in that folder as root
+	it("ask for a report to be built again with nothing but its name", (t) => {
+		const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "stats-")), "rebuild");
+		t.after(() => fs.rmSync(path.dirname(dir), { recursive: true, force: true }));
+
+		requestRebuild("proxy", dir);
+		requestRebuild(3, dir);
+		// Asked twice before the container took it: it builds the report once
+		requestRebuild(3, dir);
+		for (const report of ["../reports.conf", "proxy; rm -rf /", "$(id)", "everything", "3", 0, -1, 1.5, "", null]) {
+			assert.throws(() => requestRebuild(report, dir), /Not a report/, JSON.stringify(report));
+		}
+		assert.deepEqual(fs.readdirSync(dir).sort(), ["3", "proxy"]);
+		assert.equal(fs.readFileSync(path.join(dir, "proxy"), "utf8"), "");
 	});
 
 	it("read that file back, whatever else is in it", () => {

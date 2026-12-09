@@ -109,4 +109,22 @@ const emptyReports = async (reports, dir) => {
 	return empty;
 };
 
-export { REPORTS, emptyReports, formatReports, logsOf, parseReports };
+/**
+ * Ask the GoAccess container to build a report again from its logs. The report dirs belong to
+ * root there, so Nginx Proxy Manager can't delete the statistics itself. It leaves a file named
+ * after the report in a folder the container looks in, and the container takes it from there.
+ * The container runs what it finds there as root, so nothing but the name of a report or the id
+ * of a proxy host ever becomes a name in that folder.
+ *
+ * @param   {Number|String} report  The id of a proxy host, or the name of a report over several logs
+ * @param   {String}        dir     The folder the GoAccess container takes the requests from
+ */
+const requestRebuild = (report, dir) => {
+	if (!REPORTS.includes(report) && !(Number.isInteger(report) && report > 0)) {
+		throw new Error(`Not a report: ${report}`);
+	}
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, `${report}`), "");
+};
+
+export { emptyReports, formatReports, logsOf, parseReports, REPORTS, requestRebuild };

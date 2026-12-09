@@ -2,7 +2,7 @@ import fs from "node:fs";
 import Access from "../lib/access.js";
 import errs from "../lib/error.js";
 import { parseDatePeriod } from "../lib/helpers.js";
-import { emptyReports, formatReports, parseReports, REPORTS } from "../lib/stats-reports.js";
+import { emptyReports, formatReports, parseReports, REPORTS, requestRebuild } from "../lib/stats-reports.js";
 import TokenModel from "../models/token.js";
 import internalProxyHost from "./proxy-host.js";
 
@@ -16,6 +16,9 @@ const EXPIRY = "1h";
 
 // Which of the reports over several logs are switched on. The GoAccess container reads this.
 const REPORTS_FILE = "/data/stats/reports.conf";
+
+// Where the GoAccess container takes the requests to build a report again from
+const REBUILD_DIR = "/data/stats/rebuild";
 
 // Where nginx writes the logs the reports are built from
 const LOGS_DIR = "/data/logs";
@@ -76,6 +79,32 @@ const internalStats = {
 		fs.writeFileSync(`${REPORTS_FILE}.tmp`, next, { encoding: "utf8" });
 		fs.renameSync(`${REPORTS_FILE}.tmp`, REPORTS_FILE);
 		return internalStats.get(access);
+	},
+
+	/**
+	 * Build a report again from the logs. Its statistics are deleted, so what is older than the
+	 * oldest log kept is gone, and the rotated logs are read into it when they are switched on.
+	 * That is what a report needs to take in the rotated logs once it has statistics: GoAccess
+	 * can't tell which lines of them it has already counted.
+	 *
+	 * @param   {Access}         access
+	 * @param   {Number|String}  report  The id of a proxy host, or the name of a report over several logs
+	 * @returns {Promise}
+	 */
+	rebuild: async (access, report) => {
+		await access.can("settings:update", "stats");
+
+		// The GoAccess container only builds the reports that are switched on
+		if (typeof report === "number") {
+			const host = await internalProxyHost.get(access, { id: report });
+			if (!host.enabled || !host.meta?.stats) {
+				throw new errs.ValidationError("The stats of this host are switched off");
+			}
+		} else if (!readReports().reports.includes(report)) {
+			throw new errs.ValidationError("This report is switched off");
+		}
+
+		requestRebuild(report, REBUILD_DIR);
 	},
 
 	/**

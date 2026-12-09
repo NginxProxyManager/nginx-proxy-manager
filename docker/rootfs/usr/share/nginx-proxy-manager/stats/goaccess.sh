@@ -68,8 +68,15 @@ rotated_of() {
 	done
 }
 
+# Whether a report is in a list of reports, or of reports with the GoAccess that runs it
+listed() {
+	case " $2 " in *" $1 "* | *" $1:"*) return 0 ;; esac
+	return 1
+}
+
 running=""
 stopping=""
+rebuilding=""
 while :; do
 	# The reports that are switched on: in the Stats page, and on each proxy host. The mark of a
 	# host comes after the comment its config starts with, which holds its domain names: a host
@@ -79,6 +86,18 @@ while :; do
 	wanted="$(echo "$wanted" | grep -vx rotated)
 $(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.conf 2>/dev/null |
 		sed 's|.*/||; s|\.conf$||')"
+	# The reports asked to be built again from their logs, see POST /api/stats/<report>/rebuild.
+	# Nginx Proxy Manager leaves a file named after each, it can't delete the statistics itself.
+	# Until the report is built again, nginx shows the page that says the stats are being prepared.
+	for request in rebuild/*; do
+		[ -e "$request" ] || [ -L "$request" ] || continue
+		rm -rf "$request"
+		key=${request#rebuild/}
+		# A report switched off since keeps what it has, as switching it off does
+		echo "$wanted" | grep -qx "$key" && plan "$key" || continue
+		listed "$key" "$rebuilding" || rebuilding="$rebuilding $key"
+		rm -f "$key/index.html" "$key.sock"
+	done
 	# The GoAccess that were stopped and are still saving the statistics the next one restores
 	saving=""
 	for run in $stopping; do
@@ -88,7 +107,7 @@ $(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.c
 	still=""
 	for run in $running; do
 		key=${run%:*}
-		if echo "$wanted" | grep -qx "$key" && kill -0 "${run#*:}" 2>/dev/null &&
+		if echo "$wanted" | grep -qx "$key" && kill -0 "${run#*:}" 2>/dev/null && ! listed "$key" "$rebuilding" &&
 			plan "$key" && [ "$job" = "$(cat "$key/job" 2>/dev/null)" ]; then
 			still="$still $run"
 		else
@@ -97,6 +116,18 @@ $(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.c
 		fi
 	done
 	running=$still
+	# The statistics of a report built again go once its GoAccess is done saving them, or it
+	# would write them back. With none left, it starts over from the logs, the rotated ones too
+	# when they are switched on.
+	still=""
+	for key in $rebuilding; do
+		if listed "$key" "$stopping"; then
+			still="$still $key"
+		else
+			rm -rf "$key"/*.db "$key/history"
+		fi
+	done
+	rebuilding=$still
 	for key in $wanted; do
 		case "$running " in *" $key:"*) continue ;; esac
 		# Not before the one that was stopped is done saving its statistics
@@ -160,6 +191,11 @@ $(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.c
 				kill "${run#*:}" 2>/dev/null
 			done
 			wait
+			# The reports still to be built again are asked for again, for the new script
+			mkdir -p rebuild
+			for key in $rebuilding; do
+				: >"rebuild/$key"
+			done
 			exec /bin/sh "$0"
 		fi
 	fi
