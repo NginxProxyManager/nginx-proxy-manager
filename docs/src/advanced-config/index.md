@@ -266,9 +266,16 @@ Each report keeps its statistics in `data/goaccess/<host id>`, so they survive r
 
 ### Who can see a report
 
-The users who can see the proxy host: admins, and the users it is shared with. Opening the report from the menu
-passes your session along in a cookie that is only sent to `/goaccess/`, and Nginx Proxy Manager checks it with the
-API before it serves the report or its live updates.
+The users who can see the proxy host: admins, and the users it is shared with.
+
+A browser can't send your session with a page it opens, so **Stats** asks the API for a ticket and puts it in a
+cookie for `/goaccess/`. The ticket is not your session. It lasts an hour and opens nothing but the reports of the
+hosts you can see, because a browser sends a cookie to every port of a hostname, and so to any other service that
+shares the hostname of the admin UI.
+
+Nginx Proxy Manager checks the ticket with the API each time it serves a report or opens its live updates, so a
+report closes for a user once the host is no longer shared with them. Live updates that are already open keep
+coming until that tab is closed.
 
 ### Turning it off
 
@@ -280,7 +287,7 @@ Switch the report off on a proxy host and GoAccess stops for it within 10 second
 
 - **The stats stay on "Preparing the stats"**: GoAccess hasn't written the report. Check that the GoAccess container
   is running and look at its logs.
-- **403 Forbidden**: your session has expired, or you can't see this host. Open the report again from the host's
+- **403 Forbidden**: the ticket has expired, or you can't see this host. Open the report again from the host's
   menu.
 - **The report doesn't update**: check the logs of the GoAccess container.
 

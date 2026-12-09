@@ -2,6 +2,7 @@ export * from "./checkVersion";
 export * from "./createAccessList";
 export * from "./createCertificate";
 export * from "./createDeadHost";
+export * from "./createGoAccessTicket";
 export * from "./createProxyHost";
 export * from "./createRedirectionHost";
 export * from "./createStream";

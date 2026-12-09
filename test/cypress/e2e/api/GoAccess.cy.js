@@ -12,12 +12,25 @@ describe('GoAccess reports', () => {
 	let userId;
 	let userToken;
 	let hostId;
+	let ticket;
+	let userTicket;
 
-	// The admin UI opens a report with the session token in the npm_goaccess cookie
+	// The admin UI opens a report with a ticket from the API in the npm_goaccess cookie
 	const openReport = (cookie, path = '') => cy.request({
 		url:              `/goaccess/${hostId}/${path}`,
 		headers:          cookie ? { Cookie: `npm_goaccess=${cookie}` } : {},
 		failOnStatusCode: false,
+	});
+
+	const refused = (cookie) => {
+		openReport(cookie).its('status').should('equal', 403);
+		openReport(cookie, 'ws').its('status').should('equal', 403);
+	};
+
+	const share = (hostIds) => cy.task('backendApiPut', {
+		token: token,
+		path:  `/api/users/${userId}/permissions`,
+		data:  { visibility: 'user', proxy_hosts: 'view', meta: { proxy_host_ids: hostIds } },
 	});
 
 	before(() => {
@@ -111,37 +124,90 @@ describe('GoAccess reports', () => {
 		});
 	});
 
-	it('Refuse a request without a session', () => {
-		openReport().its('status').should('equal', 403);
-		openReport(null, 'ws').its('status').should('equal', 403);
+	it('Hand out a ticket for the reports', () => {
+		cy.task('backendApiPost', {
+			token: token,
+			path:  '/api/goaccess',
+		}).then((data) => {
+			cy.validateSwaggerSchema('post', 200, '/goaccess', data);
+			expect(data.token).to.be.a('string').and.not.equal(token);
+			ticket = data.token;
+		});
+		cy.task('backendApiPost', {
+			token: userToken,
+			path:  '/api/goaccess',
+		}).then((data) => {
+			userTicket = data.token;
+		});
 	});
 
-	it('Refuse a broken session', () => {
-		openReport('not-a-token').its('status').should('equal', 403);
-		openReport('not-a-token', 'ws').its('status').should('equal', 403);
+	it('Refuse a request without a ticket', () => {
+		refused();
+	});
+
+	it('Refuse a broken ticket', () => {
+		refused('not-a-token');
+	});
+
+	// A cookie goes to every port of the hostname, so the session token must not work as one
+	it('Refuse a session token in place of a ticket', () => {
+		refused(token);
+	});
+
+	it('Take a ticket nowhere else in the API', () => {
+		for (const path of ['/api/nginx/proxy-hosts', `/api/nginx/proxy-hosts/${hostId}`, '/api/users/me', '/api/tokens']) {
+			cy.task('backendApiGet', {
+				token:         ticket,
+				path:          path,
+				returnOnError: true,
+			}).then((data) => {
+				expect(data, path).to.have.property('error');
+				expect(data, path).to.not.have.property('token');
+			});
+		}
+		// Not even for another ticket
+		cy.task('backendApiPost', {
+			token:         ticket,
+			path:          '/api/goaccess',
+			returnOnError: true,
+		}).then((data) => {
+			expect(data).to.have.property('error');
+		});
 	});
 
 	it('Let an admin through', () => {
-		openReport(token).then((res) => {
+		openReport(ticket).then((res) => {
 			expect(res.status).to.equal(200);
 			expect(res.body).to.contain('goaccess-pending');
 		});
 	});
 
 	it('Refuse a user who cannot see the host', () => {
-		openReport(userToken).its('status').should('equal', 403);
-		openReport(userToken, 'ws').its('status').should('equal', 403);
+		refused(userTicket);
 	});
 
+	// The same ticket all along: what its user can see is checked on every request
 	it('Let a user through once the host is shared with them', () => {
-		cy.task('backendApiPut', {
-			token: token,
-			path:  `/api/users/${userId}/permissions`,
-			data:  { visibility: 'user', proxy_hosts: 'view', meta: { proxy_host_ids: [hostId] } },
-		});
-		openReport(userToken).then((res) => {
+		share([hostId]);
+		openReport(userTicket).then((res) => {
 			expect(res.status).to.equal(200);
 			expect(res.body).to.contain('goaccess-pending');
 		});
+	});
+
+	it('Refuse the user again once the host is no longer shared', () => {
+		share([]);
+		refused(userTicket);
+	});
+
+	it('Refuse the ticket of a disabled user', () => {
+		share([hostId]);
+		openReport(userTicket).its('status').should('equal', 200);
+		cy.task('backendApiPut', {
+			token: token,
+			path:  `/api/users/${userId}`,
+			data:  { is_disabled: true },
+		});
+		refused(userTicket);
 	});
 });

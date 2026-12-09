@@ -1,17 +1,22 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ProxyHost } from "src/api/backend";
 import { LocaleProvider } from "src/context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Table from "./Table";
 
-const { health } = vi.hoisted(() => ({ health: { goaccess: true } }));
+const { health, openGoAccessReport } = vi.hoisted(() => ({
+	health: { goaccess: true },
+	openGoAccessReport: vi.fn(async (_hostId: number) => {}),
+}));
 
 vi.mock("src/hooks", async (importOriginal) => ({
 	...(await importOriginal<typeof import("src/hooks")>()),
 	useHealth: () => ({ data: { status: "OK", setup: true, ...health }, isLoading: false }),
 	useUser: () => ({ data: { roles: ["admin"], permissions: {} }, isLoading: false }),
 }));
+
+vi.mock("src/modules/GoAccess", () => ({ openGoAccessReport }));
 
 const host = (overrides: Partial<ProxyHost> = {}) =>
 	({
@@ -55,6 +60,7 @@ describe("Proxy host GoAccess report action", () => {
 
 	afterEach(() => {
 		cleanup();
+		openGoAccessReport.mockClear();
 	});
 
 	it("opens the report of a host that has it switched on", () => {
@@ -62,6 +68,14 @@ describe("Proxy host GoAccess report action", () => {
 		expect(link).toBeInTheDocument();
 		expect(link).toHaveAttribute("target", "_blank");
 		expect(link).toHaveAttribute("rel", "noreferrer");
+	});
+
+	it("opens it with a ticket, not by following the link with whatever cookie is left", () => {
+		const link = reportLink(host());
+		const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+		fireEvent(link as Element, click);
+		expect(click.defaultPrevented).toBe(true);
+		expect(openGoAccessReport).toHaveBeenCalledExactlyOnceWith(7);
 	});
 
 	it("is hidden for a host without the report", () => {

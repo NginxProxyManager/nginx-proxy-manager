@@ -6,6 +6,7 @@ import pjson from "../package.json" with { type: "json" };
 import { isSetup } from "../setup.js";
 import auditLogRoutes from "./audit-log.js";
 import ciRoutes from "./ci.js";
+import goaccessRoutes from "./goaccess.js";
 import logsRoutes from "./logs.js";
 import accessListsRoutes from "./nginx/access_lists.js";
 import certificatesHostsRoutes from "./nginx/certificates.js";
@@ -62,6 +63,11 @@ router.use("/nginx/dead-hosts", deadHostsRoutes);
 router.use("/nginx/streams", streamsRoutes);
 router.use("/nginx/access-lists", accessListsRoutes);
 router.use("/nginx/certificates", certificatesHostsRoutes);
+
+// Only include the GoAccess routes if the reports are switched on
+if (isGoAccessEnabled()) {
+	router.use("/goaccess", goaccessRoutes);
+}
 
 // Only include CI routes if we're in a CI environment
 if (isCI()) {

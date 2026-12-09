@@ -1,0 +1,71 @@
+import Access from "../lib/access.js";
+import errs from "../lib/error.js";
+import { parseDatePeriod } from "../lib/helpers.js";
+import TokenModel from "../models/token.js";
+import internalProxyHost from "./proxy-host.js";
+
+// A browser can't send the Authorization header when it opens a page or a WebSocket, only a
+// cookie. And a cookie is not kept to the admin UI: the browser sends it to every port of the
+// same hostname, so to any other service running there. So the cookie can't hold the session
+// token. It holds a ticket, a token with its own scope that no other route accepts (lib/access
+// refuses a scope the user doesn't have) and that only opens GoAccess reports.
+const SCOPE = "goaccess";
+const EXPIRY = "1h";
+
+const internalGoAccess = {
+	/**
+	 * A ticket for the GoAccess reports of the proxy hosts the user can see
+	 *
+	 * @param   {Access}  access
+	 * @returns {Promise<{token: string, expires: string}>}
+	 */
+	createTicket: async (access) => {
+		const userId = access.token.getUserId(0);
+		if (!userId) {
+			throw new errs.PermissionError("Permission Denied");
+		}
+
+		const signed = await TokenModel().create({
+			iss: "api",
+			scope: [SCOPE],
+			attrs: { id: userId },
+			expiresIn: EXPIRY,
+		});
+
+		return {
+			token: signed.token,
+			expires: parseDatePeriod(EXPIRY).toISOString(),
+		};
+	},
+
+	/**
+	 * Resolves when the ticket is good and its user can see the proxy host right now
+	 *
+	 * @param   {String}  ticket
+	 * @param   {Number}  hostId
+	 * @returns {Promise}
+	 */
+	checkTicket: async (ticket, hostId) => {
+		const data = await TokenModel().load(ticket);
+		if (!data.scope?.includes(SCOPE) || !data.attrs?.id) {
+			throw new errs.PermissionError("Permission Denied");
+		}
+
+		// The ticket only says who asked for it. Who can see the host may have changed since, so
+		// that is checked now, the way the API checks any request: as that user, with a session
+		// token that never leaves this function. It keeps the issue time of the ticket, so that a
+		// password change revokes the ticket like it revokes the sessions.
+		const session = await TokenModel().create({
+			iss: "api",
+			scope: ["user"],
+			attrs: { id: data.attrs.id },
+			iat: data.iat,
+			expiresIn: EXPIRY,
+		});
+		const access = new Access(session.token);
+		await access.load();
+		await internalProxyHost.get(access, { id: hostId });
+	},
+};
+
+export default internalGoAccess;

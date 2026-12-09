@@ -15,8 +15,9 @@ import { type Features, features } from "src/components/Table/features";
 import { TableLayout } from "src/components/Table/TableLayout";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
-import AuthStore from "src/modules/AuthStore";
+import { openGoAccessReport } from "src/modules/GoAccess";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
+import { showError } from "src/notifications";
 
 interface Props {
 	data: ProxyHost[];
@@ -152,7 +153,12 @@ export default function Table({
 											href={`/goaccess/${info.row.original.id}/`}
 											target="_blank"
 											rel="noreferrer"
-											onClick={() => AuthStore.setGoAccessCookie(AuthStore.token?.token)}
+											onClick={(e) => {
+												e.preventDefault();
+												openGoAccessReport(info.row.original.id).catch((err) =>
+													showError(err.message),
+												);
+											}}
 										>
 											<IconChartBar size={16} />
 											<T id="action.stats" />

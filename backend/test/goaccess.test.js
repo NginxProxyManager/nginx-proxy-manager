@@ -56,6 +56,15 @@ describe("GoAccess reports", async () => {
 		assert.ok(!health.required.includes("goaccess"), "older clients and servers don't send it");
 	});
 
+	it("are opened with a ticket, which the API hands out and checks", () => {
+		const ticket = compiled.paths["/goaccess"].post.responses["200"].content["application/json"].schema;
+		assert.deepEqual(ticket.required, ["expires", "token"]);
+		// nginx only tells a 2xx from a 403, so the check answers with nothing else
+		const check = compiled.paths["/goaccess/{hostID}"].get;
+		assert.deepEqual(Object.keys(check.responses), ["204", "403"]);
+		assert.equal(check.parameters[0].schema.minimum, 1);
+	});
+
 	it("mark the config of enabled hosts that have the option switched on", async () => {
 		assert.match(await render({ enabled: true, meta: { goaccess: true } }), MARKER);
 		assert.doesNotMatch(await render({ enabled: true, meta: { goaccess: false } }), MARKER);

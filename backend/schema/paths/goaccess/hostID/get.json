@@ -1,0 +1,49 @@
+{
+	"operationId": "checkGoAccessTicket",
+	"summary": "Check a ticket for the GoAccess report of a Proxy Host",
+	"description": "Used by nginx before it serves a report or its live updates. The bearer token is a ticket from `POST /goaccess`, not a session token. Answers 204 when the user of the ticket can see the proxy host, and 403 for anything else.",
+	"tags": ["reports"],
+	"security": [
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "hostID",
+			"description": "The ID of the Proxy Host",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 1
+		}
+	],
+	"responses": {
+		"204": {
+			"description": "The ticket opens the report of this proxy host"
+		},
+		"403": {
+			"description": "The ticket is not valid, or its user can't see this proxy host",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"error": {
+									"code": 403,
+									"message": "Permission Denied"
+								}
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/error.json"
+					}
+				}
+			}
+		}
+	}
+}
