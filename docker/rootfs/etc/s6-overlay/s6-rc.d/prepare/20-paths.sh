@@ -47,6 +47,9 @@ read -r stats_enabled <<< "${STATS_ENABLED:-}" || true
 if [ "$(is_true "$stats_enabled")" = '1' ]; then
 	mkdir -p /data/stats
 	cp /usr/share/nginx-proxy-manager/stats/goaccess.sh /data/stats/goaccess.sh
+	# The backend writes which reports are switched on into this folder, and it may not run as
+	# root. The ownership step only goes through /data when /data itself has the wrong owner.
+	chown "$PUID:$PGID" /data/stats
 fi
 
 # nginx has not been started yet, so any pid file here is stale. Remove it,

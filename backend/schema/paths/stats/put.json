@@ -1,0 +1,73 @@
+{
+	"operationId": "updateStats",
+	"summary": "Switch the reports over several logs on and off",
+	"description": "`reports` replaces the list of reports that are switched on. Each one is a GoAccess that reads the access logs of every host of its kind.",
+	"tags": [
+		"reports"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"description": "Stats Payload",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"reports": {
+							"$ref": "../../components/stats-object.json#/properties/reports"
+						},
+						"rotated": {
+							"$ref": "../../components/stats-object.json#/properties/rotated"
+						}
+					}
+				},
+				"example": {
+					"reports": [
+						"proxy",
+						"fallback"
+					]
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"reports": [
+									"proxy",
+									"fallback"
+								],
+								"rotated": false,
+								"hosts": [
+									{
+										"id": 1,
+										"domain_names": [
+											"example.com"
+										]
+									}
+								]
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../components/stats-object.json"
+					}
+				}
+			}
+		}
+	}
+}

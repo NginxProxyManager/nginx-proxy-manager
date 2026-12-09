@@ -1,0 +1,64 @@
+{
+	"type": "object",
+	"description": "What the Stats page offers",
+	"required": [
+		"reports",
+		"rotated",
+		"hosts"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"reports": {
+			"description": "The reports over several logs that are switched on",
+			"type": "array",
+			"uniqueItems": true,
+			"items": {
+				"type": "string",
+				"enum": [
+					"proxy",
+					"redirection",
+					"dead",
+					"default",
+					"fallback"
+				]
+			},
+			"example": [
+				"proxy",
+				"fallback"
+			]
+		},
+		"rotated": {
+			"description": "Read the logs that logrotate has put away too, when a report is built for the first time",
+			"type": "boolean",
+			"example": false
+		},
+		"hosts": {
+			"description": "The proxy hosts that have a report of their own",
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [
+					"id",
+					"domain_names"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"id": {
+						"$ref": "../common.json#/properties/id"
+					},
+					"domain_names": {
+						"$ref": "../common.json#/properties/domain_names"
+					}
+				}
+			},
+			"example": [
+				{
+					"id": 1,
+					"domain_names": [
+						"example.com"
+					]
+				}
+			]
+		}
+	}
+}

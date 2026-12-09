@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs a GoAccess for each proxy host with the traffic stats switched on.
+# Runs a GoAccess for each report that is switched on: one per proxy host with the traffic stats
+# switched on, and the reports over several logs that are switched on in the Stats page.
 #
 # This script is run by the GoAccess container, not by Nginx Proxy Manager.
 # With STATS_ENABLED on, Nginx Proxy Manager copies it to
@@ -9,9 +10,14 @@
 cd /data/stats || exit 1
 trap 'trap "" TERM; kill 0; wait; exit' INT TERM
 
-# The name a report goes by: the first one nginx serves the host under, in place of the path of
-# its log. GoAccess writes its title into the page as it is, so only the characters of a domain
-# name get through, and what is left has to start like one or the host goes by its id.
+# The log formats of conf.d/include/log-proxy.conf. The default site logs in nginx's own.
+PROXY='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"'
+STANDARD='[%d:%t %^] %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] "%u" "%R"'
+
+# The name the report of a proxy host goes by: the first one nginx serves the host under, in
+# place of the path of its log. GoAccess writes its title into the page as it is, so only the
+# characters of a domain name get through, and what is left has to start like one or the host
+# goes by its id.
 name_of() {
 	name=$(sed -n 's/^ *server_name  *\([^ ;]*\).*/\1/p' "/data/nginx/proxy_host/$1.conf" 2>/dev/null |
 		head -n 1 | tr -cd 'A-Za-z0-9.*_-')
@@ -21,48 +27,110 @@ name_of() {
 	esac
 }
 
+# What a report is made of: its title, the format of its logs, and the logs themselves. Nothing
+# but the reports listed here and the ids of proxy hosts is ever run, whatever was asked for.
+plan() {
+	case "$1" in
+	proxy) title='All proxy hosts' format=$PROXY logs=$(ls /data/logs/proxy-host-*_access.log 2>/dev/null) ;;
+	redirection) title='Redirection hosts' format=$STANDARD logs=$(ls /data/logs/redirection-host-*_access.log 2>/dev/null) ;;
+	dead) title='404 hosts' format=$STANDARD logs=$(ls /data/logs/dead-host-*_access.log 2>/dev/null) ;;
+	default) title='Default site' format=COMBINED logs=$(ls /data/logs/default-host_access.log 2>/dev/null) ;;
+	fallback) title='Unmatched requests' format=$STANDARD logs=$(ls /data/logs/fallback_http_access.log 2>/dev/null) ;;
+	*[!0-9]* | '') return 1 ;;
+	*) title=$(name_of "$1") format=$PROXY logs=/data/logs/proxy-host-${1}_access.log ;;
+	esac
+	# Started again when any of this changes: a host renamed, or the log of a new host
+	job="$title $logs"
+}
+
+# What GoAccess is given to read: a link to each log, named after what the report shows as its
+# source. A host goes by its name, the logs of the other reports by theirs without the ending.
+link() {
+	rm -rf "$1/log"
+	mkdir -p "$1/log"
+	for log in $logs; do
+		source=${log##*/}
+		case "$1" in
+		*[!0-9]*) source=${source%_access.log} ;;
+		*) source=$title ;;
+		esac
+		ln -s "$log" "$1/log/$source"
+	done
+}
+
+# The logs that logrotate has put away, oldest first
+rotated_of() {
+	for log in $logs; do
+		ls -r "$log".* 2>/dev/null
+	done
+}
+
 running=""
 while :; do
-	enabled=$(grep -l '^# stats$' /data/nginx/proxy_host/*.conf 2>/dev/null | sed 's|.*/||; s|\.conf$||')
+	# The reports that are switched on: in the Stats page, and on each proxy host
+	wanted=$(grep -hx '[a-z]*' reports.conf 2>/dev/null)
+	rotated=$(echo "$wanted" | grep -x rotated)
+	wanted="$(echo "$wanted" | grep -vx rotated)
+$(grep -l '^# stats$' /data/nginx/proxy_host/*.conf 2>/dev/null | sed 's|.*/||; s|\.conf$||')"
 	still=""
 	stopped=""
-	for job in $running; do
-		id=${job%:*}
-		# The link to the log is named after the host: once it is gone, the host has been renamed
-		if echo "$enabled" | grep -qx "$id" && kill -0 "${job#*:}" 2>/dev/null && [ -L "$id/log/$(name_of "$id")" ]; then
-			still="$still $job"
+	for run in $running; do
+		key=${run%:*}
+		if echo "$wanted" | grep -qx "$key" && kill -0 "${run#*:}" 2>/dev/null &&
+			plan "$key" && [ "$job" = "$(cat "$key/job" 2>/dev/null)" ]; then
+			still="$still $run"
 		else
-			kill "${job#*:}" 2>/dev/null
-			stopped="$stopped $id"
+			kill "${run#*:}" 2>/dev/null
+			stopped="$stopped $key"
 		fi
 	done
 	running=$still
-	for id in $enabled; do
-		case "$running " in *" $id:"*) continue ;; esac
+	for key in $wanted; do
+		case "$running " in *" $key:"*) continue ;; esac
 		# Not in the pass that stopped it: GoAccess is still saving the statistics the next one restores
-		case "$stopped " in *" $id "*) continue ;; esac
+		case "$stopped " in *" $key "*) continue ;; esac
+		# Nothing to report on yet, as with the 404 hosts when there is none
+		plan "$key" && [ -n "$logs" ] || continue
 		# GoAccess writes the report and opens its socket only once it has read the whole log.
 		# Until index.html is back, nginx shows a page that says the stats are being prepared.
-		rm -rf "$id/index.html" "$id.sock" "$id/log"
-		mkdir -p "$id/log"
-		# GoAccess shows the path it was given as the source of the report. It reads the log
-		# through a link named after the host, from the folder of that link, to show that name.
-		name=$(name_of "$id")
-		ln -s "/data/logs/proxy-host-${id}_access.log" "$id/log/$name"
+		rm -f "$key/index.html" "$key.sock"
+		link "$key"
+		echo "$job" >"$key/job"
 		# stderr is kept: when GoAccess can't read a log or write its report, the container logs say why
 		(
-			cd "$id/log" && exec goaccess "$name" --real-time-html -o ../report.html --html-report-title="$name" \
-				--log-format='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"' \
-				--date-format=%d/%b/%Y --time-format=%T --unix-socket="/data/stats/$id.sock" \
-				--persist --restore --db-path=.. --no-progress >/dev/null
+			cd "$key/log" || exit 1
+			set -- --log-format="$format" --no-progress --persist
+			[ "$format" = COMBINED ] || set -- "$@" --date-format=%d/%b/%Y --time-format=%T
+			# The logs that were put away can only go into statistics that are still empty:
+			# GoAccess can't tell what it has already counted in them. They are read apart, so
+			# that a report stopped halfway doesn't keep half of them.
+			if [ -n "$rotated" ] && [ -n "$(rotated_of)" ] && ! ls ../*.db >/dev/null 2>&1; then
+				rm -rf ../history
+				mkdir ../history
+				for old in $(rotated_of); do
+					case "$old" in
+					*.gz) zcat "$old" ;;
+					*) cat "$old" ;;
+					esac
+				done | goaccess - "$@" --db-path=../history -o ../history/report.json >/dev/null &
+				history=$!
+				trap 'kill $history 2>/dev/null; exit' TERM
+				wait $history
+				trap - TERM
+				mv ../history/*.db .. 2>/dev/null
+				rm -rf ../history
+			fi
+			# GoAccess shows the path it was given as the source of the report, hence the links
+			exec goaccess * "$@" --db-path=.. --restore --real-time-html -o ../report.html \
+				--html-report-title="$title" --unix-socket="/data/stats/$key.sock" >/dev/null
 		) &
 		pid=$!
-		running="$running $id:$pid"
+		running="$running $key:$pid"
 		# nginx may run as another user (PUID), it needs write access to the socket to connect.
 		# Only publish the report once it can, or the report fails to open its WebSocket.
 		(
-			while kill -0 "$pid" 2>/dev/null && [ ! -S "$id.sock" ]; do sleep 1; done
-			chmod 666 "$id.sock" 2>/dev/null && ln -sf report.html "$id/index.html"
+			while kill -0 "$pid" 2>/dev/null && [ ! -S "$key.sock" ]; do sleep 1; done
+			chmod 666 "$key.sock" 2>/dev/null && ln -sf report.html "$key/index.html"
 		) &
 	done
 	sleep 10 &

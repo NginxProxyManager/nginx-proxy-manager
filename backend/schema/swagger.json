@@ -86,13 +86,19 @@
 			}
 		},
 		"/stats": {
+			"get": {
+				"$ref": "./paths/stats/get.json"
+			},
+			"put": {
+				"$ref": "./paths/stats/put.json"
+			},
 			"post": {
 				"$ref": "./paths/stats/post.json"
 			}
 		},
-		"/stats/{hostID}": {
+		"/stats/{report}": {
 			"get": {
-				"$ref": "./paths/stats/hostID/get.json"
+				"$ref": "./paths/stats/report/get.json"
 			}
 		},
 		"/logs/sources": {

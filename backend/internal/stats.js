@@ -1,6 +1,8 @@
+import fs from "node:fs";
 import Access from "../lib/access.js";
 import errs from "../lib/error.js";
 import { parseDatePeriod } from "../lib/helpers.js";
+import { formatReports, parseReports, REPORTS } from "../lib/stats-reports.js";
 import TokenModel from "../models/token.js";
 import internalProxyHost from "./proxy-host.js";
 
@@ -12,7 +14,59 @@ import internalProxyHost from "./proxy-host.js";
 const SCOPE = "stats";
 const EXPIRY = "1h";
 
+// Which of the reports over several logs are switched on. The GoAccess container reads this.
+const REPORTS_FILE = "/data/stats/reports.conf";
+
+const readReports = () => {
+	try {
+		return parseReports(fs.readFileSync(REPORTS_FILE, "utf8"));
+	} catch (err) {
+		if (err.code === "ENOENT") {
+			return parseReports("");
+		}
+		throw err;
+	}
+};
+
 const internalStats = {
+	/**
+	 * What the Stats page offers: the reports over several logs that are switched on, and the
+	 * proxy hosts that have a report of their own. The reports over several logs show the
+	 * traffic of every host, so they are for whoever can read every log.
+	 *
+	 * @param   {Access}  access
+	 * @returns {Promise<{reports: String[], rotated: Boolean, hosts: Array}>}
+	 */
+	get: async (access) => {
+		await access.can("logs:list");
+		const hosts = await internalProxyHost.getAll(access);
+		return {
+			...readReports(),
+			hosts: hosts
+				.filter((host) => host.enabled && host.meta?.stats)
+				.map((host) => ({ id: host.id, domain_names: host.domain_names })),
+		};
+	},
+
+	/**
+	 * Switch the reports over several logs on and off
+	 *
+	 * @param   {Access}   access
+	 * @param   {Object}   data
+	 * @param   {String[]} [data.reports]
+	 * @param   {Boolean}  [data.rotated]
+	 * @returns {Promise}
+	 */
+	update: async (access, data) => {
+		await access.can("settings:update", "stats");
+		// Written next to the old one and moved over it, so that the GoAccess container never
+		// reads half a file
+		const next = formatReports({ ...readReports(), ...data });
+		fs.writeFileSync(`${REPORTS_FILE}.tmp`, next, { encoding: "utf8" });
+		fs.renameSync(`${REPORTS_FILE}.tmp`, REPORTS_FILE);
+		return internalStats.get(access);
+	},
+
 	/**
 	 * A ticket for the stats reports of the proxy hosts the user can see
 	 *
@@ -39,19 +93,19 @@ const internalStats = {
 	},
 
 	/**
-	 * Resolves when the ticket is good and its user can see the proxy host right now
+	 * Resolves when the ticket is good and its user can see the report right now
 	 *
-	 * @param   {String}  ticket
-	 * @param   {Number}  hostId
+	 * @param   {String}         ticket
+	 * @param   {Number|String}  report  The id of a proxy host, or the name of a report over several logs
 	 * @returns {Promise}
 	 */
-	checkTicket: async (ticket, hostId) => {
+	checkTicket: async (ticket, report) => {
 		const data = await TokenModel().load(ticket);
 		if (!data.scope?.includes(SCOPE) || !data.attrs?.id) {
 			throw new errs.PermissionError("Permission Denied");
 		}
 
-		// The ticket only says who asked for it. Who can see the host may have changed since, so
+		// The ticket only says who asked for it. Who can see the report may have changed since, so
 		// that is checked now, the way the API checks any request: as that user, with a session
 		// token that never leaves this function. It keeps the issue time of the ticket, which
 		// jsonwebtoken only stamps on a payload that has none, so that a password change revokes
@@ -65,7 +119,16 @@ const internalStats = {
 		});
 		const access = new Access(session.token);
 		await access.load();
-		const host = await internalProxyHost.get(access, { id: hostId });
+
+		if (typeof report !== "number") {
+			await access.can("logs:list");
+			if (!REPORTS.includes(report) || !readReports().reports.includes(report)) {
+				throw new errs.PermissionError("Permission Denied");
+			}
+			return;
+		}
+
+		const host = await internalProxyHost.get(access, { id: report });
 
 		// What is left of a report that was switched off is out of date, and nothing updates it
 		if (!host.enabled || !host.meta?.stats) {

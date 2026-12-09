@@ -16,15 +16,16 @@ describe('Traffic stats', () => {
 	let userTicket;
 
 	// The admin UI opens a report with a ticket from the API in the npm_stats cookie
-	const openReport = (cookie, path = '') => cy.request({
-		url:              `/stats/${hostId}/${path}`,
+	// A report is that of a proxy host, by its id, or one over several logs, by its name
+	const openReport = (cookie, path = '', report = hostId) => cy.request({
+		url:              `/stats/${report}/${path}`,
 		headers:          cookie ? { Cookie: `npm_stats=${cookie}` } : {},
 		failOnStatusCode: false,
 	});
 
-	const refused = (cookie) => {
-		openReport(cookie).its('status').should('equal', 403);
-		openReport(cookie, 'ws').its('status').should('equal', 403);
+	const refused = (cookie, report = hostId) => {
+		openReport(cookie, '', report).its('status').should('equal', 403);
+		openReport(cookie, 'ws', report).its('status').should('equal', 403);
 	};
 
 	const share = (hostIds) => cy.task('backendApiPut', {
@@ -221,6 +222,101 @@ describe('Traffic stats', () => {
 		refused(ticket);
 		host('enable');
 		openReport(ticket).its('status').should('equal', 200);
+	});
+
+	it('List what the Stats page offers', () => {
+		cy.task('backendApiGet', {
+			token: token,
+			path:  '/api/stats',
+		}).then((data) => {
+			cy.validateSwaggerSchema('get', 200, '/stats', data);
+			expect(data.reports).to.deep.equal([]);
+			expect(data.rotated).to.equal(false);
+			expect(data.hosts.map((host) => host.id)).to.include(hostId);
+		});
+	});
+
+	it('Refuse a report over several logs that is switched off', () => {
+		for (const report of ['proxy', 'redirection', 'dead', 'default', 'fallback']) {
+			refused(ticket, report);
+		}
+	});
+
+	it('Switch reports over several logs on', () => {
+		cy.task('backendApiPut', {
+			token: token,
+			path:  '/api/stats',
+			data:  { reports: ['fallback', 'proxy'], rotated: true },
+		}).then((data) => {
+			cy.validateSwaggerSchema('put', 200, '/stats', data);
+			expect(data.reports).to.deep.equal(['proxy', 'fallback']);
+			expect(data.rotated).to.equal(true);
+		});
+		for (const report of ['proxy', 'fallback']) {
+			openReport(ticket, '', report).then((res) => {
+				expect(res.status).to.equal(200);
+				expect(res.body).to.contain('stats-pending');
+			});
+		}
+		refused(ticket, 'dead');
+	});
+
+	// They show the traffic of every host, whoever it belongs to
+	it('Keep the reports over several logs to admins', () => {
+		share([hostId]);
+		openReport(userTicket).its('status').should('equal', 200);
+		refused(userTicket, 'proxy');
+		refused(userTicket, 'fallback');
+
+		cy.task('backendApiGet', {
+			token:         userToken,
+			path:          '/api/stats',
+			returnOnError: true,
+		}).then((data) => {
+			expect(data).to.have.property('error');
+		});
+		cy.task('backendApiPut', {
+			token:         userToken,
+			path:          '/api/stats',
+			data:          { reports: ['dead'] },
+			returnOnError: true,
+		}).then((data) => {
+			expect(data).to.have.property('error');
+		});
+		refused(ticket, 'dead');
+	});
+
+	it('Take no report that does not exist', () => {
+		for (const data of [{ reports: ['proxy', 'everything'] }, { reports: ['../../etc'] }, { reports: 'proxy' }, { hosts: [] }, {}]) {
+			cy.task('backendApiPut', {
+				token:         token,
+				path:          '/api/stats',
+				data:          data,
+				returnOnError: true,
+			}).then((res) => {
+				expect(res, JSON.stringify(data)).to.have.property('error');
+			});
+		}
+		cy.task('backendApiGet', {
+			token: token,
+			path:  '/api/stats',
+		}).then((data) => {
+			expect(data.reports).to.deep.equal(['proxy', 'fallback']);
+		});
+	});
+
+	it('Switch a report over several logs off again', () => {
+		cy.task('backendApiPut', {
+			token: token,
+			path:  '/api/stats',
+			data:  { reports: ['fallback'] },
+		}).then((data) => {
+			expect(data.reports).to.deep.equal(['fallback']);
+			// What was not sent stays as it was
+			expect(data.rotated).to.equal(true);
+		});
+		refused(ticket, 'proxy');
+		openReport(ticket, '', 'fallback').its('status').should('equal', 200);
 	});
 
 	it('Refuse a ticket from before a password change', () => {

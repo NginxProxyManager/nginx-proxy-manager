@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { afterEach, describe, it } from "node:test";
 import { isStatsEnabled } from "../lib/config.js";
+import { formatReports, parseReports, REPORTS } from "../lib/stats-reports.js";
 import utils from "../lib/utils.js";
 import apiValidator from "../lib/validator/api.js";
 import { getCompiledSchema, getValidationSchema } from "../schema/index.js";
@@ -60,9 +61,52 @@ describe("Traffic stats", async () => {
 		const ticket = compiled.paths["/stats"].post.responses["200"].content["application/json"].schema;
 		assert.deepEqual(ticket.required, ["expires", "token"]);
 		// nginx only tells a 2xx from a 403, so the check answers with nothing else
-		const check = compiled.paths["/stats/{hostID}"].get;
+		const check = compiled.paths["/stats/{report}"].get;
 		assert.deepEqual(Object.keys(check.responses), ["204", "403"]);
-		assert.equal(check.parameters[0].schema.minimum, 1);
+		// A report is that of a proxy host, or one of the reports over several logs
+		const [host, named] = check.parameters[0].schema.oneOf;
+		assert.equal(host.minimum, 1);
+		assert.deepEqual(named.enum, REPORTS);
+	});
+
+	it("only take the reports over several logs that exist", () => {
+		const body = getValidationSchema("/stats", "put");
+		const valid = (data) => apiValidator(body, data);
+		const page = compiled.paths["/stats"].get.responses["200"].content["application/json"].schema;
+		assert.deepEqual(page.properties.reports.items.enum, REPORTS);
+
+		return Promise.all([
+			valid({ reports: ["proxy", "fallback"] }),
+			valid({ reports: [] }),
+			valid({ rotated: true }),
+			assert.rejects(valid({ reports: ["proxy", "everything"] })),
+			assert.rejects(valid({ reports: ["../../etc/passwd"] })),
+			assert.rejects(valid({ reports: "proxy" })),
+			assert.rejects(valid({ rotated: "yes" })),
+			assert.rejects(valid({ hosts: [] })),
+			assert.rejects(valid({})),
+		]);
+	});
+
+	// The GoAccess container runs what this file lists, as root
+	it("write nothing but the names of reports into the file the GoAccess container reads", () => {
+		const text = formatReports({ reports: ["fallback", "proxy; rm -rf /", "$(id)", "proxy"], rotated: true });
+		const lines = text.split("\n").filter((line) => line && !line.startsWith("#"));
+		assert.deepEqual(lines, ["proxy", "fallback", "rotated"]);
+		assert.deepEqual(parseReports(text), { reports: ["proxy", "fallback"], rotated: true });
+	});
+
+	it("read that file back, whatever else is in it", () => {
+		assert.deepEqual(parseReports(""), { reports: [], rotated: false });
+		assert.deepEqual(parseReports(undefined), { reports: [], rotated: false });
+		assert.deepEqual(parseReports("# rotated\n dead \r\nnonsense\nproxy extra\n"), {
+			reports: ["dead"],
+			rotated: false,
+		});
+		assert.deepEqual(parseReports(formatReports({ reports: [], rotated: false })), {
+			reports: [],
+			rotated: false,
+		});
 	});
 
 	it("mark the config of enabled hosts that have the option switched on", async () => {
