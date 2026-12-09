@@ -229,6 +229,8 @@ export default function StatsViewer() {
 				// with the cookie, both of which need the origin of the admin UI
 				<iframe
 					key={selected}
+					// The report leaves out its side bar in a frame by this name (stats/theme.js)
+					name="stats-report"
 					className={styles.report}
 					src={`/stats/${selected}/`}
 					title={intl.formatMessage({ id: "action.stats" })}

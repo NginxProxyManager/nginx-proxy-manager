@@ -1,6 +1,8 @@
 // Added by Nginx Proxy Manager to every GoAccess report, see conf.d/include/stats.conf.
 // The report follows the admin UI theme: dark gray when it is dark, bright when it is light.
 // GoAccess's own theme choice is hidden, the admin UI theme switcher drives it instead.
+// Inside the Stats page the report also leaves out its side bar, which sits next to the admin
+// UI's menu. A report opened in a tab of its own keeps it, with GoAccess's options.
 (() => {
 	const theme = () => {
 		const ui =
@@ -39,5 +41,13 @@
 
 	const style = document.createElement("style");
 	style.textContent = "h3:has(+ ul .theme-bright), ul:has(.theme-bright) { display: none; }";
+	// The Stats page names the frame it opens the report in (pages/Stats/StatsViewer.tsx)
+	if (window.name === "stats-report") {
+		// The side bar, the menu button and connection dot that replace it on a narrow screen,
+		// and the room the page keeps for it
+		style.textContent +=
+			"nav, .nav-minibars, .nav-ws-status.mini { display: none !important; }" +
+			".container-fluid { margin-left: auto !important; }";
+	}
 	document.head.append(style);
 })();

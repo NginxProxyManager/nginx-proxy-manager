@@ -121,6 +121,8 @@ describe("Stats page", () => {
 
 		hand(true);
 		await waitFor(() => expect(report()).toHaveAttribute("src", "/stats/proxy/"));
+		// The name tells the report it is inside the Stats page, see stats/theme.js
+		expect(report()).toHaveAttribute("name", "stats-report");
 	});
 
 	it("opens no report when the ticket was not kept", async () => {
