@@ -2,7 +2,7 @@ import fs from "node:fs";
 import Access from "../lib/access.js";
 import errs from "../lib/error.js";
 import { parseDatePeriod } from "../lib/helpers.js";
-import { formatReports, parseReports, REPORTS } from "../lib/stats-reports.js";
+import { emptyReports, formatReports, parseReports, REPORTS } from "../lib/stats-reports.js";
 import TokenModel from "../models/token.js";
 import internalProxyHost from "./proxy-host.js";
 
@@ -16,6 +16,9 @@ const EXPIRY = "1h";
 
 // Which of the reports over several logs are switched on. The GoAccess container reads this.
 const REPORTS_FILE = "/data/stats/reports.conf";
+
+// Where nginx writes the logs the reports are built from
+const LOGS_DIR = "/data/logs";
 
 const readReports = () => {
 	try {
@@ -32,19 +35,27 @@ const internalStats = {
 	/**
 	 * What the Stats page offers: the reports over several logs that are switched on, and the
 	 * proxy hosts that have a report of their own. The reports over several logs show the
-	 * traffic of every host, so they are for whoever can read every log.
+	 * traffic of every host, so they are for whoever can read every log. It also says which
+	 * reports have no log entry to show yet, so that the page can say so, like the Logs page
+	 * does, instead of opening a report that has nothing in it or that will never be built.
 	 *
 	 * @param   {Access}  access
-	 * @returns {Promise<{reports: String[], rotated: Boolean, hosts: Array}>}
+	 * @returns {Promise<{reports: String[], rotated: Boolean, empty: String[], hosts: Array}>}
 	 */
 	get: async (access) => {
 		await access.can("logs:list");
-		const hosts = await internalProxyHost.getAll(access);
+		const { reports, rotated } = readReports();
+		const hosts = (await internalProxyHost.getAll(access)).filter((host) => host.enabled && host.meta?.stats);
+		const empty = await emptyReports([...reports, ...hosts.map((host) => host.id)], LOGS_DIR);
 		return {
-			...readReports(),
-			hosts: hosts
-				.filter((host) => host.enabled && host.meta?.stats)
-				.map((host) => ({ id: host.id, domain_names: host.domain_names })),
+			reports,
+			rotated,
+			empty: reports.filter((report) => empty.includes(report)),
+			hosts: hosts.map((host) => ({
+				id: host.id,
+				domain_names: host.domain_names,
+				empty: empty.includes(host.id),
+			})),
 		};
 	},
 

@@ -23,7 +23,8 @@ vi.mock("src/modules/Stats", () => ({ takeStatsTicket, openStatsReport }));
 const stats = (overrides: Partial<Stats> = {}): Stats => ({
 	reports: [],
 	rotated: false,
-	hosts: [{ id: 7, domainNames: ["app.example.com", "www.example.com"] }],
+	empty: [],
+	hosts: [{ id: 7, domainNames: ["app.example.com", "www.example.com"], empty: false }],
 	...overrides,
 });
 
@@ -44,6 +45,7 @@ const view = (data: Stats) => {
 		open: container.querySelector("button") as HTMLButtonElement,
 		report: () => container.querySelector("iframe"),
 		off: () => container.querySelector('[data-translation-id="stats.off"]'),
+		noEntries: () => container.querySelector('[data-translation-id="logs.empty"]'),
 	};
 };
 
@@ -114,6 +116,38 @@ describe("Stats page", () => {
 		expect(report()).toBeNull();
 		expect(off()).toBeInTheDocument();
 		expect(open).toBeDisabled();
+	});
+
+	it("says that a report has no log entries yet, like the Logs page, and opens nothing", async () => {
+		const { select, report, noEntries, off, open } = view(stats({ reports: ["default", "fallback"], empty: ["default"] }));
+		await waitFor(() => expect(takeStatsTicket).toHaveBeenCalledOnce());
+		expect(select.value).toBe("default");
+		expect(noEntries()).toBeInTheDocument();
+		expect(off()).toBeNull();
+		expect(report()).toBeNull();
+		expect(open).toBeDisabled();
+
+		fireEvent.change(select, { target: { value: "fallback" } });
+		expect(noEntries()).toBeNull();
+		expect(open).toBeEnabled();
+		await waitFor(() => expect(report()).toHaveAttribute("src", "/stats/fallback/"));
+	});
+
+	it("says the same for a host that has had no request yet", async () => {
+		const { report, noEntries, open } = view(
+			stats({ hosts: [{ id: 7, domainNames: ["app.example.com"], empty: true }] }),
+		);
+		await waitFor(() => expect(takeStatsTicket).toHaveBeenCalledOnce());
+		expect(noEntries()).toBeInTheDocument();
+		expect(report()).toBeNull();
+		expect(open).toBeDisabled();
+	});
+
+	it("says that a report is switched off rather than empty, when it is both", () => {
+		const { select, noEntries, off } = view(stats({ reports: ["fallback"] }));
+		fireEvent.change(select, { target: { value: "default" } });
+		expect(off()).toBeInTheDocument();
+		expect(noEntries()).toBeNull();
 	});
 
 	it("switches a report on and off, and leaves the others as they are", () => {

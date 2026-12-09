@@ -52,12 +52,16 @@
 									"fallback"
 								],
 								"rotated": false,
+								"empty": [
+									"fallback"
+								],
 								"hosts": [
 									{
 										"id": 1,
 										"domain_names": [
 											"example.com"
-										]
+										],
+										"empty": false
 									}
 								]
 							}

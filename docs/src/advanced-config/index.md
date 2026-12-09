@@ -284,7 +284,11 @@ it on the page and switches it on:
 | Unmatched Requests | `fallback_http_access.log`: the same requests while **Default Site** is the Congratulations page |
 
 Each one that is on is one more GoAccess process reading every log in its row, so on a busy install switch on
-only the ones you look at. A report that has no log to read yet stays on "Preparing the stats".
+only the ones you look at.
+
+While a report has no log entry to read, the page says "No log entries yet" in its place, as the **Logs** page
+does, and opens the report by itself once there is one. This goes for the report of a proxy host that has had no
+request yet too.
 
 **Include rotated logs** makes a report start from the logs that were already rotated (`*.log.1`, `*.log.2.gz`
 and so on) instead of from the current one only. It applies to every report, but only when the report is first
@@ -316,7 +320,7 @@ and the GoAccess container.
 ### Troubleshooting
 
 - **The stats stay on "Preparing the stats"**: GoAccess hasn't written the report. Check that the GoAccess container
-  is running and look at its logs.
+  is running and look at its logs. A report from a bookmark also stays there while it has no log to read.
 - **403 Forbidden**: the ticket has expired, the report is switched off, or you can't see it. Open the report again
   from the host's menu or from the **Stats** page.
 - **The report doesn't update**: check the logs of the GoAccess container.

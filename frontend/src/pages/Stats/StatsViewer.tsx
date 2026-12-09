@@ -1,7 +1,7 @@
 import cn from "classnames";
 import { useEffect, useState } from "react";
 import Alert from "react-bootstrap/Alert";
-import type { StatsReport } from "src/api/backend";
+import type { Stats, StatsReport } from "src/api/backend";
 import { Loading } from "src/components";
 import { useSetStats, useStats } from "src/hooks";
 import { intl, T } from "src/locale";
@@ -21,12 +21,31 @@ const REPORTS: { report: StatsReport; labelId: string }[] = [
 // A ticket lasts an hour, and the report asks for its live updates again when it loses them
 const TICKET_REFRESH_MS = 30 * 60 * 1000;
 
+// A report that has no log entry yet is asked about again, to open it once it has one
+const EMPTY_REFRESH_MS = 10 * 1000;
+
 const isReport = (value: string): value is StatsReport => REPORTS.some(({ report }) => report === value);
 
+// The report the page is on, whether it is switched on, and whether it has no log entry to show
+const pick = ({ reports, empty, hosts }: Stats, chosen?: string) => {
+	// Until one is chosen: a report that has something to show, if there is one
+	const selected = chosen ?? reports[0] ?? (hosts.length ? `${hosts[0].id}` : REPORTS[0].report);
+	if (isReport(selected)) {
+		return { selected, on: reports.includes(selected), empty: empty.includes(selected) };
+	}
+	const host = hosts.find(({ id }) => `${id}` === selected);
+	return { selected, on: !!host, empty: !!host?.empty };
+};
+
 export default function StatsViewer() {
-	const stats = useStats();
-	const { mutate: setStats, isPending } = useSetStats();
 	const [chosen, setChosen] = useState<string>();
+	const stats = useStats({
+		refetchInterval: ({ state }: { state: { data?: Stats } }) => {
+			const report = state.data && pick(state.data, chosen);
+			return report?.on && report.empty ? EMPTY_REFRESH_MS : false;
+		},
+	});
+	const { mutate: setStats, isPending } = useSetStats();
 	const [ticket, setTicket] = useState(false);
 
 	// The report can't be opened before its ticket is in the cookie
@@ -61,9 +80,7 @@ export default function StatsViewer() {
 	}
 
 	const { reports, rotated, hosts } = stats.data;
-	// Until one is chosen: a report that has something to show, if there is one
-	const selected = chosen ?? reports[0] ?? (hosts.length ? `${hosts[0].id}` : REPORTS[0].report);
-	const on = isReport(selected) ? reports.includes(selected) : hosts.some((host) => `${host.id}` === selected);
+	const { selected, on, empty } = pick(stats.data, chosen);
 	const save = (values: Parameters<typeof setStats>[0]) =>
 		setStats(values, { onError: (err) => showError(err.message) });
 
@@ -142,7 +159,7 @@ export default function StatsViewer() {
 						<button
 							type="button"
 							className="btn btn-sm btn-outline-secondary"
-							disabled={!on}
+							disabled={!on || empty}
 							onClick={() =>
 								openStatsReport(isReport(selected) ? selected : Number(selected)).catch((err) =>
 									showError(err.message),
@@ -161,13 +178,20 @@ export default function StatsViewer() {
 				</div>
 			)}
 
-			{on && !ticket && (
+			{/* Like the Logs page: GoAccess has nothing to build a report from */}
+			{on && empty && (
+				<div className="card-body text-secondary">
+					<T id="logs.empty" />
+				</div>
+			)}
+
+			{on && !empty && !ticket && (
 				<div className="card-body">
 					<Loading noLogo />
 				</div>
 			)}
 
-			{on && ticket && (
+			{on && !empty && ticket && (
 				// Not sandboxed: the report follows the admin UI theme and opens its WebSocket
 				// with the cookie, both of which need the origin of the admin UI
 				<iframe

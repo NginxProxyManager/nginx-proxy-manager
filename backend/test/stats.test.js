@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, it } from "node:test";
 import { isStatsEnabled } from "../lib/config.js";
-import { formatReports, parseReports, REPORTS } from "../lib/stats-reports.js";
+import { emptyReports, formatReports, logsOf, parseReports, REPORTS } from "../lib/stats-reports.js";
 import utils from "../lib/utils.js";
 import apiValidator from "../lib/validator/api.js";
 import { getCompiledSchema, getValidationSchema } from "../schema/index.js";
@@ -107,6 +109,61 @@ describe("Traffic stats", async () => {
 			reports: [],
 			rotated: false,
 		});
+	});
+
+	it("know the logs of a report from those of another", () => {
+		assert.ok(REPORTS.every((report) => logsOf(report)));
+		assert.equal(logsOf("everything"), undefined);
+		assert.equal(logsOf("constructor"), undefined);
+
+		const logs = (report, name) => logsOf(report).test(name);
+		assert.ok(logs(1, "proxy-host-1_access.log"));
+		assert.ok(logs(1, "proxy-host-1_access.log.1"));
+		assert.ok(logs(1, "proxy-host-1_access.log.2.gz"));
+		assert.ok(!logs(1, "proxy-host-11_access.log"));
+		assert.ok(!logs(1, "proxy-host-1_error.log"));
+		assert.ok(!logs(1, "redirection-host-1_access.log"));
+		assert.ok(!logs(1, "proxy-host-1_access.logs"));
+		assert.ok(logs("proxy", "proxy-host-11_access.log.3.gz"));
+		assert.ok(!logs("proxy", "proxy-host-11_error.log"));
+		assert.ok(logs("redirection", "redirection-host-2_access.log"));
+		assert.ok(logs("dead", "dead-host-3_access.log"));
+		assert.ok(logs("default", "default-host_access.log"));
+		assert.ok(!logs("default", "default-host_error.log"));
+		assert.ok(logs("fallback", "fallback_http_access.log"));
+		assert.ok(!logs("fallback", "fallback_stream_access.log"));
+	});
+
+	it("say which reports have no log entry to show", async (t) => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "npm-stats-"));
+		t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+		const log = (name, text) => fs.writeFileSync(path.join(dir, name), text);
+		const all = [...REPORTS, 1, 2, 3, 11];
+
+		// No log at all
+		assert.deepEqual(await emptyReports(all, dir), all);
+		assert.deepEqual(await emptyReports(all, path.join(dir, "missing")), all);
+
+		// Logs that nginx has made and nothing was written to yet, and those of other things
+		log("proxy-host-1_access.log", "");
+		log("proxy-host-2_access.log", "");
+		log("proxy-host-1_error.log", "an error\n");
+		log("fallback_stream_access.log", "a stream\n");
+		log("default-host_access.log", "");
+		assert.deepEqual(await emptyReports(all, dir), all);
+
+		// An entry in the log of one host is one for the report over all of them, not for the others
+		log("proxy-host-11_access.log", "a request\n");
+		assert.deepEqual(await emptyReports(all, dir), ["redirection", "dead", "default", "fallback", 1, 2, 3]);
+
+		// A log that was rotated has entries too, even when the one after it is still empty
+		log("proxy-host-2_access.log.2.gz", "a week of requests");
+		log("dead-host-4_access.log.1", "a request\n");
+		log("fallback_http_access.log", "a request\n");
+		assert.deepEqual(await emptyReports(all, dir), ["redirection", "default", 1, 3]);
+
+		// What is not a report has nothing to show
+		assert.deepEqual(await emptyReports(["everything", "../logs", 1.5], dir), ["everything", "../logs", 1.5]);
 	});
 
 	it("mark the config of enabled hosts that have the option switched on", async () => {

@@ -232,7 +232,9 @@ describe('Traffic stats', () => {
 			cy.validateSwaggerSchema('get', 200, '/stats', data);
 			expect(data.reports).to.deep.equal([]);
 			expect(data.rotated).to.equal(false);
-			expect(data.hosts.map((host) => host.id)).to.include(hostId);
+			expect(data.empty).to.deep.equal([]);
+			// Nothing was requested from this host yet, so the page has no report to open for it
+			expect(data.hosts.find((host) => host.id === hostId).empty).to.equal(true);
 		});
 	});
 
@@ -251,6 +253,8 @@ describe('Traffic stats', () => {
 			cy.validateSwaggerSchema('put', 200, '/stats', data);
 			expect(data.reports).to.deep.equal(['proxy', 'fallback']);
 			expect(data.rotated).to.equal(true);
+			// Only a report that is switched on is said to have no log entries
+			expect(['proxy', 'fallback']).to.include.members(data.empty);
 		});
 		for (const report of ['proxy', 'fallback']) {
 			openReport(ticket, '', report).then((res) => {

@@ -4,6 +4,7 @@
 	"required": [
 		"reports",
 		"rotated",
+		"empty",
 		"hosts"
 	],
 	"additionalProperties": false,
@@ -32,6 +33,24 @@
 			"type": "boolean",
 			"example": false
 		},
+		"empty": {
+			"description": "The reports among `reports` that have no log entry to show yet",
+			"type": "array",
+			"uniqueItems": true,
+			"items": {
+				"type": "string",
+				"enum": [
+					"proxy",
+					"redirection",
+					"dead",
+					"default",
+					"fallback"
+				]
+			},
+			"example": [
+				"fallback"
+			]
+		},
 		"hosts": {
 			"description": "The proxy hosts that have a report of their own",
 			"type": "array",
@@ -39,7 +58,8 @@
 				"type": "object",
 				"required": [
 					"id",
-					"domain_names"
+					"domain_names",
+					"empty"
 				],
 				"additionalProperties": false,
 				"properties": {
@@ -48,6 +68,11 @@
 					},
 					"domain_names": {
 						"$ref": "../common.json#/properties/domain_names"
+					},
+					"empty": {
+						"description": "The log of this host has no entry to show yet",
+						"type": "boolean",
+						"example": false
 					}
 				}
 			},
@@ -56,7 +81,8 @@
 					"id": 1,
 					"domain_names": [
 						"example.com"
-					]
+					],
+					"empty": false
 				}
 			]
 		}
