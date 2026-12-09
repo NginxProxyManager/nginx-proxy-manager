@@ -70,11 +70,14 @@ rotated_of() {
 
 running=""
 while :; do
-	# The reports that are switched on: in the Stats page, and on each proxy host
+	# The reports that are switched on: in the Stats page, and on each proxy host. The mark of a
+	# host comes after the comment its config starts with, which holds its domain names: a host
+	# named "stats" puts the same line there.
 	wanted=$(grep -hx '[a-z]*' reports.conf 2>/dev/null)
 	rotated=$(echo "$wanted" | grep -x rotated)
 	wanted="$(echo "$wanted" | grep -vx rotated)
-$(grep -l '^# stats$' /data/nginx/proxy_host/*.conf 2>/dev/null | sed 's|.*/||; s|\.conf$||')"
+$(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.conf 2>/dev/null |
+		sed 's|.*/||; s|\.conf$||')"
 	still=""
 	stopped=""
 	for run in $running; do
