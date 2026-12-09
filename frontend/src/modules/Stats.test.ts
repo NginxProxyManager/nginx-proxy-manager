@@ -6,6 +6,12 @@ const { createStatsTicket } = vi.hoisted(() => ({ createStatsTicket: vi.fn() }))
 
 vi.mock("src/api/backend", () => ({ createStatsTicket }));
 
+// Tokens the way the API signs them, as far as the admin UI reads them: for a user
+const tokenOf = (userId: number, name: string) =>
+	`header.${btoa(JSON.stringify({ attrs: { id: userId }, name }))}.signature`;
+const session = tokenOf(1, "session");
+const ticket = tokenOf(1, "ticket");
+
 // What the browser would send with a request for the report
 const statsCookie = () => {
 	window.history.replaceState(null, "", "/stats/7/");
@@ -25,7 +31,7 @@ describe("Opening a stats report", () => {
 		tab = { opener: window, location: { href: "" }, close: vi.fn() };
 		open = vi.fn(() => tab);
 		vi.stubGlobal("open", open);
-		AuthStore.set({ token: "the-session-token", expires: 0 });
+		AuthStore.set({ token: session, expires: 0 });
 	});
 
 	afterEach(() => {
@@ -36,9 +42,9 @@ describe("Opening a stats report", () => {
 	});
 
 	it("puts a ticket in the cookie, never the session token", async () => {
-		createStatsTicket.mockResolvedValue({ token: "the-ticket", expires: 0 });
+		createStatsTicket.mockResolvedValue({ token: ticket, expires: 0 });
 		await openStatsReport(7);
-		expect(statsCookie()).toBe("the-ticket");
+		expect(statsCookie()).toBe(ticket);
 	});
 
 	it("opens the tab with the click, and the report once the ticket is there", async () => {
@@ -54,7 +60,7 @@ describe("Opening a stats report", () => {
 		expect(open).toHaveBeenCalledExactlyOnceWith("", "_blank");
 		expect(tab.location.href).toBe("");
 
-		hand({ token: "the-ticket", expires: 0 });
+		hand({ token: ticket, expires: 0 });
 		await opening;
 		expect(tab.location.href).toBe("/stats/7/");
 		expect(tab.opener).toBeNull();
@@ -66,5 +72,46 @@ describe("Opening a stats report", () => {
 		expect(tab.close).toHaveBeenCalledOnce();
 		expect(tab.location.href).toBe("");
 		expect(statsCookie()).toBeFalsy();
+	});
+
+	describe("when the session changes while the ticket is on its way", () => {
+		let hand: (ticket: { token: string; expires: number }) => void;
+
+		beforeEach(() => {
+			createStatsTicket.mockReturnValue(
+				new Promise((resolve) => {
+					hand = resolve;
+				}),
+			);
+		});
+
+		it("leaves the reports closed after a logout", async () => {
+			const opening = openStatsReport(7);
+			AuthStore.clear();
+			hand({ token: ticket, expires: 0 });
+			await opening;
+			expect(statsCookie()).toBeFalsy();
+			expect(tab.close).toHaveBeenCalledOnce();
+			expect(tab.location.href).toBe("");
+		});
+
+		it("doesn't hand the ticket of one user to the next one to log in", async () => {
+			const opening = openStatsReport(7);
+			AuthStore.clear();
+			AuthStore.set({ token: tokenOf(2, "session"), expires: 0 });
+			hand({ token: ticket, expires: 0 });
+			await opening;
+			expect(statsCookie()).toBeFalsy();
+			expect(tab.close).toHaveBeenCalledOnce();
+		});
+
+		it("still opens the report when the session was only refreshed", async () => {
+			const opening = openStatsReport(7);
+			AuthStore.set({ token: tokenOf(1, "refreshed session"), expires: 0 });
+			hand({ token: ticket, expires: 0 });
+			await opening;
+			expect(statsCookie()).toBe(ticket);
+			expect(tab.location.href).toBe("/stats/7/");
+		});
 	});
 });
