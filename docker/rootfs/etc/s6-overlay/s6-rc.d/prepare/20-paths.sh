@@ -40,6 +40,12 @@ chmod 777 /var/log/nginx/error.log || true
 chmod -R 777 /var/cache/nginx || true
 chmod 644 /etc/logrotate.d/nginx-proxy-manager
 
+# GoAccess reports: the GoAccess container runs this copy, see the docs
+if [ "$(is_true "${GOACCESS_ENABLED:-}")" = '1' ]; then
+	mkdir -p /data/goaccess
+	cp /usr/share/nginx-proxy-manager/goaccess.sh /data/goaccess/goaccess.sh
+fi
+
 # nginx has not been started yet, so any pid file here is stale. Remove it,
 # otherwise a pid file owned by another user stops nginx starting as PUID:PGID
 rm -f /run/nginx/nginx.pid

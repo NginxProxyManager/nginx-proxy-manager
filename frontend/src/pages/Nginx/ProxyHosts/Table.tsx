@@ -13,6 +13,7 @@ import {
 } from "src/components";
 import { type Features, features } from "src/components/Table/features";
 import { TableLayout } from "src/components/Table/TableLayout";
+import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
 import AuthStore from "src/modules/AuthStore";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
@@ -37,6 +38,7 @@ export default function Table({
 	onNew,
 	isFiltered,
 }: Props) {
+	const goaccess = !!useHealth().data?.goaccess;
 	const columnHelper = createColumnHelper<Features, ProxyHost>();
 	const columns = useMemo(
 		() => [
@@ -144,7 +146,7 @@ export default function Table({
 										<IconFileText size={16} />
 										<T id="action.logs" />
 									</a>
-									{info.row.original.enabled && info.row.original.meta?.goaccess && (
+									{goaccess && info.row.original.enabled && info.row.original.meta?.goaccess && (
 										<a
 											className="dropdown-item"
 											href={`/goaccess/${info.row.original.id}/`}
@@ -189,7 +191,7 @@ export default function Table({
 				},
 			}),
 		],
-		[columnHelper, onEdit, onDisableToggle, onDelete, onLogs],
+		[columnHelper, onEdit, onDisableToggle, onDelete, onLogs, goaccess],
 	);
 
 	const [sorting, setSorting] = useState<SortingState>([]);
