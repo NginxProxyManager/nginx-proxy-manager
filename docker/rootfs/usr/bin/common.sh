@@ -74,3 +74,13 @@ is_true () {
 is_mounted() {
 	awk -v p="$1" '$5 == p { found=1 } END { exit !found }' /proc/self/mountinfo
 }
+
+# chown -R to the npm user, leaving out read-only mounts inside the folder
+# (a file or folder mounted with :ro): chown fails on them and stops startup
+chown_npm() {
+	local path="$1" skip=() mnt
+	while read -r mnt; do
+		skip+=(-path "$mnt" -prune -o)
+	done < <(awk -v p="$path" '($5 == p || index($5, p "/") == 1) && $6 ~ /(^|,)ro(,|$)/ { print $5 }' /proc/self/mountinfo)
+	find "$path" "${skip[@]}" -exec chown -h "$PUID:$PGID" {} +
+}

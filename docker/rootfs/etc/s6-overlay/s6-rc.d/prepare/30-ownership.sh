@@ -32,7 +32,7 @@ chownit() {
 
 	if [ "$have" != "$PUID:$PGID" ]; then
 		if [ "$recursive" = 'true' ] && [ -d "$dir" ]; then
-			chown -R "$PUID:$PGID" "$dir"
+			chown_npm "$dir"
 		else
 			chown "$PUID:$PGID" "$dir"
 		fi
