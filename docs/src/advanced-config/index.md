@@ -254,7 +254,8 @@ if you don't use it.
    from your logs can't leave it.
 
 2. Edit a proxy host and switch on **Traffic Stats** in the Details tab.
-3. Open **Stats** from the host's menu. The report updates live and follows the theme of the admin UI.
+3. Open **Stats** from the host's menu. The report updates live, follows the theme of the admin UI and goes by the
+   first domain name of the host.
 
 The first report takes a moment: GoAccess has to pick up the change and read the host's log first, up to a minute
 on a busy host. Until then the page says the stats are being prepared and reloads by itself.

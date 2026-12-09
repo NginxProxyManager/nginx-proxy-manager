@@ -8,29 +8,54 @@
 
 cd /data/stats || exit 1
 trap 'trap "" TERM; kill 0; wait; exit' INT TERM
+
+# The name a report goes by: the first one nginx serves the host under, in place of the path of
+# its log. GoAccess writes its title into the page as it is, so only the characters of a domain
+# name get through, and what is left has to start like one or the host goes by its id.
+name_of() {
+	name=$(sed -n 's/^ *server_name  *\([^ ;]*\).*/\1/p' "/data/nginx/proxy_host/$1.conf" 2>/dev/null |
+		head -n 1 | tr -cd 'A-Za-z0-9.*_-')
+	case "$name" in
+	[A-Za-z0-9*]*) echo "$name" ;;
+	*) echo "proxy-host-$1" ;;
+	esac
+}
+
 running=""
 while :; do
 	enabled=$(grep -l '^# stats$' /data/nginx/proxy_host/*.conf 2>/dev/null | sed 's|.*/||; s|\.conf$||')
 	still=""
+	stopped=""
 	for job in $running; do
-		if echo "$enabled" | grep -qx "${job%:*}" && kill -0 "${job#*:}" 2>/dev/null; then
+		id=${job%:*}
+		# The link to the log is named after the host: once it is gone, the host has been renamed
+		if echo "$enabled" | grep -qx "$id" && kill -0 "${job#*:}" 2>/dev/null && [ -L "$id/log/$(name_of "$id")" ]; then
 			still="$still $job"
 		else
 			kill "${job#*:}" 2>/dev/null
+			stopped="$stopped $id"
 		fi
 	done
 	running=$still
 	for id in $enabled; do
 		case "$running " in *" $id:"*) continue ;; esac
-		mkdir -p "$id"
+		# Not in the pass that stopped it: GoAccess is still saving the statistics the next one restores
+		case "$stopped " in *" $id "*) continue ;; esac
 		# GoAccess writes the report and opens its socket only once it has read the whole log.
 		# Until index.html is back, nginx shows a page that says the stats are being prepared.
-		rm -f "$id/index.html" "$id.sock"
+		rm -rf "$id/index.html" "$id.sock" "$id/log"
+		mkdir -p "$id/log"
+		# GoAccess shows the path it was given as the source of the report. It reads the log
+		# through a link named after the host, from the folder of that link, to show that name.
+		name=$(name_of "$id")
+		ln -s "/data/logs/proxy-host-${id}_access.log" "$id/log/$name"
 		# stderr is kept: when GoAccess can't read a log or write its report, the container logs say why
-		goaccess "/data/logs/proxy-host-${id}_access.log" --real-time-html -o "$id/report.html" \
-			--log-format='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"' \
-			--date-format=%d/%b/%Y --time-format=%T --unix-socket="/data/stats/$id.sock" \
-			--persist --restore --db-path="$id" --no-progress >/dev/null &
+		(
+			cd "$id/log" && exec goaccess "$name" --real-time-html -o ../report.html --html-report-title="$name" \
+				--log-format='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"' \
+				--date-format=%d/%b/%Y --time-format=%T --unix-socket="/data/stats/$id.sock" \
+				--persist --restore --db-path=.. --no-progress >/dev/null
+		) &
 		pid=$!
 		running="$running $id:$pid"
 		# nginx may run as another user (PUID), it needs write access to the socket to connect.
