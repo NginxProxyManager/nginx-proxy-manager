@@ -64,7 +64,12 @@ const internalStats = {
 		});
 		const access = new Access(session.token);
 		await access.load();
-		await internalProxyHost.get(access, { id: hostId });
+		const host = await internalProxyHost.get(access, { id: hostId });
+
+		// What is left of a report that was switched off is out of date, and nothing updates it
+		if (!host.enabled || !host.meta?.stats) {
+			throw new errs.PermissionError("Permission Denied");
+		}
 	},
 };
 

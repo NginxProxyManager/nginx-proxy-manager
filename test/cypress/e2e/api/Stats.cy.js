@@ -200,6 +200,29 @@ describe('Traffic stats', () => {
 		refused(userTicket);
 	});
 
+	// What is left of a report that was switched off is out of date, and nothing updates it
+	it('Refuse the report of a host that has it switched off, or that is disabled', () => {
+		const stats = (on) => cy.task('backendApiPut', {
+			token: token,
+			path:  `/api/nginx/proxy-hosts/${hostId}`,
+			data:  { meta: { stats: on } },
+		});
+		const host = (action) => cy.task('backendApiPost', {
+			token: token,
+			path:  `/api/nginx/proxy-hosts/${hostId}/${action}`,
+		});
+
+		stats(false);
+		refused(ticket);
+		stats(true);
+		openReport(ticket).its('status').should('equal', 200);
+
+		host('disable');
+		refused(ticket);
+		host('enable');
+		openReport(ticket).its('status').should('equal', 200);
+	});
+
 	it('Refuse the ticket of a disabled user', () => {
 		share([hostId]);
 		openReport(userTicket).its('status').should('equal', 200);
