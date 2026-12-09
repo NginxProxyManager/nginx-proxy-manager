@@ -148,6 +148,15 @@ export default function Table({
 												showError(err.message),
 											);
 										}}
+										// A middle click opens a tab too, and it needs the ticket as much
+										onAuxClick={(e) => {
+											if (e.button === 1) {
+												e.preventDefault();
+												openStatsReport(info.row.original.id).catch((err) =>
+													showError(err.message),
+												);
+											}
+										}}
 									>
 										<IconChartBar size={16} />
 										<T id="action.stats" />

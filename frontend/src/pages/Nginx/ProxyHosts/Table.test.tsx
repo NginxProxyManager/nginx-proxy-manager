@@ -84,6 +84,18 @@ describe("Proxy host stats action", () => {
 		expect(openStatsReport).toHaveBeenCalledExactlyOnceWith(7);
 	});
 
+	it("opens it with a ticket on a middle click as well", () => {
+		const link = reportLink(host());
+		const middle = new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 });
+		fireEvent(link as Element, middle);
+		expect(middle.defaultPrevented).toBe(true);
+		expect(openStatsReport).toHaveBeenCalledExactlyOnceWith(7);
+
+		// The right button opens the browser's own menu
+		fireEvent(link as Element, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 2 }));
+		expect(openStatsReport).toHaveBeenCalledOnce();
+	});
+
 	it("is there for a user who can see the host but not manage it", () => {
 		session.user = viewer;
 		const { container } = render(
