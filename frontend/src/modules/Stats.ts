@@ -1,4 +1,4 @@
-import { createStatsTicket } from "src/api/backend";
+import { createStatsTicket, type StatsReport } from "src/api/backend";
 import AuthStore from "src/modules/AuthStore";
 
 // The user a session token or a ticket belongs to. A session token is replaced on every refresh,
@@ -12,29 +12,36 @@ const userOf = (token?: string) => {
 	}
 };
 
-// Opens the stats report of a proxy host in its own tab, with a ticket for it in the cookie
-export async function openStatsReport(hostId: number) {
-	// The tab is opened before the ticket is asked for. After an await the browser no longer
-	// ties it to the click, and blocks it as a popup.
-	const tab = window.open("", "_blank");
-	let ticket: string;
-	try {
-		ticket = (await createStatsTicket()).token;
-	} catch (err) {
-		tab?.close();
-		throw err;
-	}
+// Puts a ticket for the stats reports in the cookie. False when there is no ticket to keep.
+export async function takeStatsTicket() {
+	const ticket = (await createStatsTicket()).token;
 
 	// The ticket was on its way for a moment. If its user logged out meanwhile, logging out has
 	// already removed the cookie, and the ticket must not put the reports back within reach.
 	const user = userOf(ticket);
 	if (user === undefined || user !== userOf(AuthStore.token?.token)) {
-		tab?.close();
-		return;
+		return false;
 	}
 	AuthStore.setStatsCookie(ticket);
+	return true;
+}
 
-	const url = `/stats/${hostId}/`;
+// Opens a stats report in its own tab: that of a proxy host, or one over several logs
+export async function openStatsReport(report: number | StatsReport) {
+	// The tab is opened before the ticket is asked for. After an await the browser no longer
+	// ties it to the click, and blocks it as a popup.
+	const tab = window.open("", "_blank");
+	try {
+		if (!(await takeStatsTicket())) {
+			tab?.close();
+			return;
+		}
+	} catch (err) {
+		tab?.close();
+		throw err;
+	}
+
+	const url = `/stats/${report}/`;
 	if (tab) {
 		// As with rel="noopener": the report gets no handle on the admin UI
 		tab.opener = null;

@@ -776,6 +776,24 @@
 	"ssl-certificate": {
 		"defaultMessage": "SSL-sertifikaat"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "Kõik hostid"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Hostita päringud"
+	},
+	"stats.off": {
+		"defaultMessage": "See aruanne on välja lülitatud. Sisselülitamisel loeb GoAccess selle koostamiseks kõigi nende hostide ligipääsulogisid."
+	},
+	"stats.open": {
+		"defaultMessage": "Ava uuel vahekaardil"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Kaasa roteeritud logid"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Loetakse üks kord, kui aruanne esimest korda koostatakse. Olemasolevasse aruandesse lisamiseks kustuta selle kaust asukohas data/stats."
+	},
 	"stream": {
 		"defaultMessage": "Voog"
 	},

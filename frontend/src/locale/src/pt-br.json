@@ -776,6 +776,24 @@
 	"ssl-certificate": {
 		"defaultMessage": "Certificado SSL"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "Todos os hosts"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Requisições sem host"
+	},
+	"stats.off": {
+		"defaultMessage": "Este relatório está desligado. Ao ligá-lo, o GoAccess lê os logs de acesso de todos esses hosts para montá-lo."
+	},
+	"stats.open": {
+		"defaultMessage": "Abrir em nova aba"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Incluir logs rotacionados"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Lidos uma única vez, quando um relatório é criado. Para incluí-los em um relatório que já existe, apague a pasta dele em data/stats."
+	},
 	"stream": {
 		"defaultMessage": "Stream"
 	},

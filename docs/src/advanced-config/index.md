@@ -257,6 +257,9 @@ if you don't use it.
 3. Open **Stats** from the host's menu. The report updates live, follows the theme of the admin UI and goes by the
    first domain name of the host.
 
+Admins also get a **Stats** page in the menu, after **Logs**. It shows the report of any host that has the stats
+switched on, without leaving the admin UI, and **Open in new tab** gives the report a page of its own.
+
 The first report takes a moment: GoAccess has to pick up the change and read the host's log first, up to a minute
 on a busy host. Until then the page says the stats are being prepared and reloads by itself.
 
@@ -264,11 +267,36 @@ With `STATS_ENABLED` on, Nginx Proxy Manager writes the
 [script](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/usr/share/nginx-proxy-manager/stats/goaccess.sh)
 the GoAccess container runs to `data/stats/goaccess.sh` on every start, so it always matches your version. Every
 10 seconds the script starts GoAccess for the hosts that have the report switched on, and stops it for the others.
-Each report keeps its statistics in `data/stats/<host id>`, so they survive restarts and log rotation.
+Each report keeps its statistics in its own folder in `data/stats`, named after the host id or after the report,
+so they survive restarts and log rotation.
+
+### Reports over all hosts
+
+The **Stats** page also offers five reports that are not about one proxy host. Each is off until an admin picks
+it on the page and switches it on:
+
+| Report | What it reads |
+| --- | --- |
+| Proxy Hosts | The log of every proxy host, including the ones without **Traffic Stats** |
+| Redirection Hosts | The log of every redirection host |
+| 404 Hosts | The log of every 404 host |
+| Default Site | `default-host_access.log`: requests for a name no host answers to, once **Default Site** in the settings is anything but the Congratulations page |
+| Unmatched Requests | `fallback_http_access.log`: the same requests while **Default Site** is the Congratulations page |
+
+Each one that is on is one more GoAccess process reading every log in its row, so on a busy install switch on
+only the ones you look at. A report that has no log to read yet stays on "Preparing the stats".
+
+**Include rotated logs** makes a report start from the logs that were already rotated (`*.log.1`, `*.log.2.gz`
+and so on) instead of from the current one only. It applies to every report, but only when the report is first
+built, which takes longer the more history there is. To rebuild a report that already exists, switch it off,
+delete its folder in `data/stats` and switch it on again.
+
+The page keeps these choices in `data/stats/reports.conf`, which the GoAccess container reads.
 
 ### Who can see a report
 
-The users who can see the proxy host: admins, and the users it is shared with.
+The report of a proxy host: the users who can see that host, so admins and the users it is shared with. The
+reports over all hosts, and the **Stats** page: admins only, as they show the traffic of every user's hosts.
 
 A browser can't send your session with a page it opens, so **Stats** asks the API for a ticket and puts it in a
 cookie for `/stats/`. The ticket is not your session. It lasts an hour and opens nothing but the reports of the
@@ -281,16 +309,16 @@ coming until that tab is closed.
 
 ### Turning it off
 
-Switch the report off on a proxy host and GoAccess stops for it within 10 seconds. Its statistics stay in
-`data/stats/<host id>` until you delete that folder. To turn the stats off altogether, remove `STATS_ENABLED`
+Switch a report off, on its proxy host or on the **Stats** page, and GoAccess stops for it within 10 seconds. Its
+statistics stay in its folder in `data/stats` until you delete that folder. To turn the stats off altogether, remove `STATS_ENABLED`
 and the GoAccess container.
 
 ### Troubleshooting
 
 - **The stats stay on "Preparing the stats"**: GoAccess hasn't written the report. Check that the GoAccess container
   is running and look at its logs.
-- **403 Forbidden**: the ticket has expired, or you can't see this host. Open the report again from the host's
-  menu.
+- **403 Forbidden**: the ticket has expired, the report is switched off, or you can't see it. Open the report again
+  from the host's menu or from the **Stats** page.
 - **The report doesn't update**: check the logs of the GoAccess container.
 
 ## Enabling the geoip2 module

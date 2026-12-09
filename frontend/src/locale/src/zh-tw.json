@@ -776,6 +776,24 @@
 	"ssl-certificate": {
 		"defaultMessage": "SSL 憑證"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "所有主機"
+	},
+	"stats.fallback": {
+		"defaultMessage": "未對應主機的請求"
+	},
+	"stats.off": {
+		"defaultMessage": "此報表已關閉。開啟後，GoAccess 會讀取所有這些主機的存取日誌來建立報表。"
+	},
+	"stats.open": {
+		"defaultMessage": "在新分頁開啟"
+	},
+	"stats.rotated": {
+		"defaultMessage": "包含已輪替的日誌"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "僅在首次建立報表時讀取一次。若要納入既有的報表，請刪除它在 data/stats 中的資料夾。"
+	},
 	"stream": {
 		"defaultMessage": "連接埠轉送"
 	},

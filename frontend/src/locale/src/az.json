@@ -776,6 +776,24 @@
 	"ssl-certificate": {
 		"defaultMessage": "SSL sertifikatı"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "Bütün hostlar"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Hostsuz sorğular"
+	},
+	"stats.off": {
+		"defaultMessage": "Bu hesabat söndürülüb. Yandırıldıqda GoAccess onu qurmaq üçün bütün bu hostların giriş loqlarını oxuyur."
+	},
+	"stats.open": {
+		"defaultMessage": "Yeni vərəqdə aç"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Rotasiya olunmuş loqları daxil et"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Hesabat ilk dəfə qurulanda bir dəfə oxunur. Mövcud hesabata daxil etmək üçün onun data/stats qovluğundakı qovluğunu silin."
+	},
 	"stream": {
 		"defaultMessage": "Axın"
 	},

@@ -776,6 +776,24 @@
 	"ssl-certificate": {
 		"defaultMessage": "SSL Certificate"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "All Hosts"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Unmatched Requests"
+	},
+	"stats.off": {
+		"defaultMessage": "This report is switched off. Once it is switched on, GoAccess reads the access logs of all these hosts to build it."
+	},
+	"stats.open": {
+		"defaultMessage": "Open in new tab"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Include rotated logs"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Read once, when a report is built for the first time. To read them into a report that already exists, delete its folder in data/stats."
+	},
 	"stream": {
 		"defaultMessage": "Stream"
 	},

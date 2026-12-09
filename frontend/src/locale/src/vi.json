@@ -776,6 +776,24 @@
 	"ssl-certificate": {
 		"defaultMessage": "Chứng chỉ SSL"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "Tất cả máy chủ"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Yêu cầu không khớp máy chủ"
+	},
+	"stats.off": {
+		"defaultMessage": "Báo cáo này đang tắt. Khi được bật, GoAccess sẽ đọc nhật ký truy cập của tất cả các máy chủ này để tạo báo cáo."
+	},
+	"stats.open": {
+		"defaultMessage": "Mở trong thẻ mới"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Bao gồm nhật ký đã xoay vòng"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Chỉ đọc một lần, khi báo cáo được tạo lần đầu. Để đưa chúng vào một báo cáo đã có, hãy xóa thư mục của báo cáo đó trong data/stats."
+	},
 	"stream": {
 		"defaultMessage": "Luồng TCP/UDP"
 	},

@@ -776,6 +776,24 @@
 	"ssl-certificate": {
 		"defaultMessage": "SSL-certificaat"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "Alle hosts"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Verzoeken zonder host"
+	},
+	"stats.off": {
+		"defaultMessage": "Dit rapport is uitgeschakeld. Na het inschakelen leest GoAccess de toegangslogboeken van al deze hosts om het op te bouwen."
+	},
+	"stats.open": {
+		"defaultMessage": "Openen in nieuw tabblad"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Geroteerde logboeken meenemen"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Worden één keer gelezen, wanneer een rapport voor het eerst wordt opgebouwd. Verwijder de map van een bestaand rapport in data/stats om ze er alsnog in op te nemen."
+	},
 	"stream": {
 		"defaultMessage": "Stream"
 	},
