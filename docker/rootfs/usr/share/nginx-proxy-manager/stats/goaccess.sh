@@ -40,7 +40,7 @@ plan() {
 	default) title='Default site' format=COMBINED logs=$(ls /data/logs/default-host_access.log 2>/dev/null) ;;
 	fallback) title='Unmatched requests' format=$STANDARD logs=$(ls /data/logs/fallback_http_access.log 2>/dev/null) ;;
 	*[!0-9]* | '') return 1 ;;
-	*) title=$(name_of "$1") format=$PROXY logs=/data/logs/proxy-host-${1}_access.log ;;
+	*) title=$(name_of "$1") format=$PROXY logs=$(ls "/data/logs/proxy-host-${1}_access.log" 2>/dev/null) ;;
 	esac
 	# Started again when any of this changes: a host renamed, or the log of a new host
 	job="$title $logs"
