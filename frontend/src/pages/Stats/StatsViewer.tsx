@@ -65,6 +65,8 @@ export default function StatsViewer() {
 	const [rebuilding, setRebuilding] = useState<string[]>([]);
 	const [reopened, setReopened] = useState<Record<string, number>>({});
 	const mounted = useRef(true);
+	// Checking the rotated logs only changes the reports built from then on, which is easy to miss
+	const [rotatedNotice, setRotatedNotice] = useState(false);
 
 	// The report can't be opened before its ticket is in the cookie
 	const take = useCallback(
@@ -138,8 +140,8 @@ export default function StatsViewer() {
 
 	const { reports, rotated, hosts } = stats.data;
 	const { selected, on, empty } = pick(stats.data, chosen);
-	const save = (values: Parameters<typeof setStats>[0]) =>
-		setStats(values, { onError: (err) => showError(err.message) });
+	const save = (values: Parameters<typeof setStats>[0], onSuccess?: () => void) =>
+		setStats(values, { onSuccess, onError: (err) => showError(err.message) });
 	const report = isReport(selected) ? selected : Number(selected);
 	const isRebuilding = rebuilding.includes(selected);
 	const rebuild = () =>
@@ -217,7 +219,10 @@ export default function StatsViewer() {
 								type="checkbox"
 								checked={rotated}
 								disabled={isPending}
-								onChange={(e) => save({ rotated: e.target.checked })}
+								onChange={(e) => {
+									const checked = e.target.checked;
+									save({ rotated: checked }, () => setRotatedNotice(checked));
+								}}
 							/>
 							<span className="form-check-label">
 								<T id="stats.rotated" />
@@ -244,6 +249,14 @@ export default function StatsViewer() {
 					</div>
 				</div>
 			</div>
+
+			{rotatedNotice && rotated && (
+				<div className="card-body pb-0">
+					<Alert variant="info" className="mb-0" dismissible onClose={() => setRotatedNotice(false)}>
+						<T id="stats.rotated.notice" />
+					</Alert>
+				</div>
+			)}
 
 			{!on && (
 				<div className="card-body text-secondary">

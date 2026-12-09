@@ -806,6 +806,9 @@
 	"stats.rotated.help": {
 		"defaultMessage": "Loetakse aruande koostamisel. Et lisada need aruandesse, millel on juba statistika, koosta see uuesti."
 	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Roteeritud logid lähevad aruannetesse, mis koostatakse nüüdsest. Et lisada need aruandesse, millel on juba statistika, kasuta sellel nuppu \"Koosta uuesti\"."
+	},
 	"stream": {
 		"defaultMessage": "Voog"
 	},

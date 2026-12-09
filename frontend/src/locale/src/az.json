@@ -806,6 +806,9 @@
 	"stats.rotated.help": {
 		"defaultMessage": "Hesabat qurulanda oxunur. Statistikası olan hesabata daxil etmək üçün onu yenidən qurun."
 	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Rotasiya olunmuş loqlar bundan sonra qurulan hesabatlara daxil olur. Onları statistikası olan hesabata daxil etmək üçün həmin hesabatda \"Yenidən qur\" düyməsindən istifadə edin."
+	},
 	"stream": {
 		"defaultMessage": "Axın"
 	},

@@ -806,6 +806,9 @@
 	"stats.rotated.help": {
 		"defaultMessage": "在建立報表時讀取。若要納入已有統計資料的報表，請重建該報表。"
 	},
+	"stats.rotated.notice": {
+		"defaultMessage": "已輪替的日誌會納入從現在起建立的報表。若要納入已有統計資料的報表，請對該報表使用「重建」。"
+	},
 	"stream": {
 		"defaultMessage": "連接埠轉送"
 	},

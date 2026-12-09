@@ -806,6 +806,9 @@
 	"stats.rotated.help": {
 		"defaultMessage": "Được đọc khi báo cáo được tạo. Để đưa chúng vào một báo cáo đã có thống kê, hãy tạo lại báo cáo đó."
 	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Nhật ký đã xoay vòng sẽ được đưa vào các báo cáo được tạo từ bây giờ. Để đưa chúng vào một báo cáo đã có thống kê, hãy dùng \"Tạo lại\" cho báo cáo đó."
+	},
 	"stream": {
 		"defaultMessage": "Luồng TCP/UDP"
 	},

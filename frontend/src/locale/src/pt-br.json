@@ -806,6 +806,9 @@
 	"stats.rotated.help": {
 		"defaultMessage": "Lidos quando um relatório é criado. Para incluí-los em um relatório que já tem estatísticas, reconstrua-o."
 	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Os logs rotacionados entram nos relatórios criados a partir de agora. Para incluí-los em um relatório que já tem estatísticas, use Reconstruir nele."
+	},
 	"stream": {
 		"defaultMessage": "Stream"
 	},

@@ -806,6 +806,9 @@
 	"stats.rotated.help": {
 		"defaultMessage": "Worden gelezen wanneer een rapport wordt opgebouwd. Bouw een rapport dat al statistieken heeft opnieuw op om ze erin op te nemen."
 	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Geroteerde logboeken gaan mee in de rapporten die vanaf nu worden opgebouwd. Gebruik \"Opnieuw opbouwen\" om ze op te nemen in een rapport dat al statistieken heeft."
+	},
 	"stream": {
 		"defaultMessage": "Stream"
 	},

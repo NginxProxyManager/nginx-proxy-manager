@@ -806,6 +806,9 @@
 	"stats.rotated.help": {
 		"defaultMessage": "Read when a report is built. To read them into a report that already has statistics, rebuild it."
 	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Rotated logs go into the reports built from now on. To read them into a report that already has statistics, use Rebuild on it."
+	},
 	"stream": {
 		"defaultMessage": "Stream"
 	},

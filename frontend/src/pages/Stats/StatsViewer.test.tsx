@@ -70,6 +70,14 @@ const view = (data: Stats) => {
 			page.data = next;
 			rerender(page_());
 		},
+		notice: () => container.querySelector('[data-translation-id="stats.rotated.notice"]'),
+		// The API took what was asked of it, and the page has it back
+		saved: (next: Stats) =>
+			act(() => {
+				page.data = next;
+				setStats.mock.lastCall?.[1].onSuccess();
+				rerender(page_());
+			}),
 		retry: () => container.querySelector('[data-translation-id="action.retry"]')?.closest("button") ?? null,
 	};
 };
@@ -268,6 +276,28 @@ describe("Stats page", () => {
 		const { rotated } = view(stats({ reports: ["proxy"] }));
 		fireEvent.click(rotated);
 		expect(setStats.mock.calls[0][0]).toEqual({ rotated: true });
+	});
+
+	it("says that a report with statistics takes in the rotated logs only once it is rebuilt", async () => {
+		const { container, rotated, notice, saved } = view(stats({ reports: ["proxy"] }));
+		expect(notice()).toBeNull();
+		fireEvent.click(rotated);
+		// Not before the API took it
+		expect(notice()).toBeNull();
+		await saved(stats({ reports: ["proxy"], rotated: true }));
+		expect(notice()).toBeInTheDocument();
+
+		fireEvent.click(container.querySelector(".alert .btn-close") as HTMLButtonElement);
+		expect(notice()).toBeNull();
+	});
+
+	it("says nothing about a rebuild when the rotated logs are unchecked, or were checked already", async () => {
+		const { rotated, notice, saved } = view(stats({ reports: ["proxy"], rotated: true }));
+		expect(notice()).toBeNull();
+		fireEvent.click(rotated);
+		expect(setStats.mock.calls[0][0]).toEqual({ rotated: false });
+		await saved(stats({ reports: ["proxy"], rotated: false }));
+		expect(notice()).toBeNull();
 	});
 
 	it("opens the chosen report in a tab of its own", async () => {
