@@ -449,14 +449,14 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Assets opslaan"
 	},
-	"host.flags.goaccess": {
-		"defaultMessage": "Verkeersstatistieken"
-	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Pad behouden"
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protocollen"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Verkeersstatistieken"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Websockets-ondersteuning"
@@ -858,4 +858,3 @@
 		"defaultMessage": "Gebruikers"
 	}
 }
-

@@ -449,14 +449,14 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Puhverda failid"
 	},
-	"host.flags.goaccess": {
-		"defaultMessage": "Liiklusstatistika"
-	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Säilita tee"
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protokollid"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Liiklusstatistika"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Websocketi tugi"

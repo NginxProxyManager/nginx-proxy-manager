@@ -2,9 +2,9 @@
 
 // GoAccess itself runs in its own container, which CI doesn't start. So a request that gets
 // past the access check gets the page that says the report is being prepared, instead of a 403.
-describe('GoAccess reports', () => {
+describe('Traffic stats', () => {
 	const nonAdmin = {
-		email:  'goaccess@example.com',
+		email:  'stats@example.com',
 		secret: 'changeme',
 	};
 
@@ -15,10 +15,10 @@ describe('GoAccess reports', () => {
 	let ticket;
 	let userTicket;
 
-	// The admin UI opens a report with a ticket from the API in the npm_goaccess cookie
+	// The admin UI opens a report with a ticket from the API in the npm_stats cookie
 	const openReport = (cookie, path = '') => cy.request({
-		url:              `/goaccess/${hostId}/${path}`,
-		headers:          cookie ? { Cookie: `npm_goaccess=${cookie}` } : {},
+		url:              `/stats/${hostId}/${path}`,
+		headers:          cookie ? { Cookie: `npm_stats=${cookie}` } : {},
 		failOnStatusCode: false,
 	});
 
@@ -42,13 +42,13 @@ describe('GoAccess reports', () => {
 				token: token,
 				path:  '/api/nginx/proxy-hosts',
 				data:  {
-					domain_names:   ['goaccess.example.com'],
+					domain_names:   ['stats.example.com'],
 					forward_scheme: 'http',
 					forward_host:   '1.1.1.1',
 					forward_port:   80,
 					access_list_id: '0',
 					certificate_id: 0,
-					meta:           { goaccess: true },
+					meta:           { stats: true },
 					advanced_config: '',
 					locations:       [],
 					block_exploits:  false,
@@ -67,7 +67,7 @@ describe('GoAccess reports', () => {
 					token: token,
 					path:  '/api/users',
 					data:  {
-						name:     'GoAccess Viewer',
+						name:     'Stats Viewer',
 						nickname: 'Viewer',
 						email:    nonAdmin.email,
 						roles:    [],
@@ -93,7 +93,7 @@ describe('GoAccess reports', () => {
 			path: '/api/',
 		}).then((data) => {
 			cy.validateSwaggerSchema('get', 200, '/', data);
-			expect(data.goaccess).to.equal(true);
+			expect(data.stats).to.equal(true);
 		});
 	});
 
@@ -103,39 +103,39 @@ describe('GoAccess reports', () => {
 			path:  `/api/nginx/proxy-hosts/${hostId}`,
 		}).then((data) => {
 			cy.validateSwaggerSchema('get', 200, '/nginx/proxy-hosts/{hostID}', data);
-			expect(data.meta.goaccess).to.equal(true);
+			expect(data.meta.stats).to.equal(true);
 		});
 
 		cy.task('backendApiPut', {
 			token: token,
 			path:  `/api/nginx/proxy-hosts/${hostId}`,
-			data:  { meta: { goaccess: false } },
+			data:  { meta: { stats: false } },
 		}).then((data) => {
 			cy.validateSwaggerSchema('put', 200, '/nginx/proxy-hosts/{hostID}', data);
-			expect(data.meta.goaccess).to.equal(false);
+			expect(data.meta.stats).to.equal(false);
 		});
 
 		cy.task('backendApiPut', {
 			token: token,
 			path:  `/api/nginx/proxy-hosts/${hostId}`,
-			data:  { meta: { goaccess: true } },
+			data:  { meta: { stats: true } },
 		}).then((data) => {
-			expect(data.meta.goaccess).to.equal(true);
+			expect(data.meta.stats).to.equal(true);
 		});
 	});
 
 	it('Hand out a ticket for the reports', () => {
 		cy.task('backendApiPost', {
 			token: token,
-			path:  '/api/goaccess',
+			path:  '/api/stats',
 		}).then((data) => {
-			cy.validateSwaggerSchema('post', 200, '/goaccess', data);
+			cy.validateSwaggerSchema('post', 200, '/stats', data);
 			expect(data.token).to.be.a('string').and.not.equal(token);
 			ticket = data.token;
 		});
 		cy.task('backendApiPost', {
 			token: userToken,
-			path:  '/api/goaccess',
+			path:  '/api/stats',
 		}).then((data) => {
 			userTicket = data.token;
 		});
@@ -168,7 +168,7 @@ describe('GoAccess reports', () => {
 		// Not even for another ticket
 		cy.task('backendApiPost', {
 			token:         ticket,
-			path:          '/api/goaccess',
+			path:          '/api/stats',
 			returnOnError: true,
 		}).then((data) => {
 			expect(data).to.have.property('error');
@@ -178,7 +178,7 @@ describe('GoAccess reports', () => {
 	it('Let an admin through', () => {
 		openReport(ticket).then((res) => {
 			expect(res.status).to.equal(200);
-			expect(res.body).to.contain('goaccess-pending');
+			expect(res.body).to.contain('stats-pending');
 		});
 	});
 
@@ -191,7 +191,7 @@ describe('GoAccess reports', () => {
 		share([hostId]);
 		openReport(userTicket).then((res) => {
 			expect(res.status).to.equal(200);
-			expect(res.body).to.contain('goaccess-pending');
+			expect(res.body).to.contain('stats-pending');
 		});
 	});
 

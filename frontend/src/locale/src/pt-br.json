@@ -449,14 +449,14 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Cache de Assets"
 	},
-	"host.flags.goaccess": {
-		"defaultMessage": "Estatísticas de tráfego"
-	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Preservar Caminho"
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protocolos"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Estatísticas de tráfego"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Suporte a WebSockets"

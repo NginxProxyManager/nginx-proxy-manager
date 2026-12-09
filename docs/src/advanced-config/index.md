@@ -218,19 +218,20 @@ You can customise the logrotate configuration through a mount (if your custom co
 
 For reference, the default configuration can be found [here](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/etc/logrotate.d/nginx-proxy-manager).
 
-## GoAccess reports
+## Traffic stats
 
-Nginx Proxy Manager can show a live [GoAccess](https://goaccess.io) report for the proxy hosts you choose. It is off
-by default, and GoAccess runs in its own container next to Nginx Proxy Manager, so nothing changes if you don't use it.
+Nginx Proxy Manager can show live traffic stats for the proxy hosts you choose, in a [GoAccess](https://goaccess.io)
+report. It is off by default, and GoAccess runs in its own container next to Nginx Proxy Manager, so nothing changes
+if you don't use it.
 
-1. Switch the reports on and add the GoAccess container to your stack:
+1. Switch the stats on and add the GoAccess container to your stack:
 
    ```yml
    services:
      app:
        image: 'jc21/nginx-proxy-manager:{{VERSION}}'
        environment:
-         GOACCESS_ENABLED: 'true'
+         STATS_ENABLED: 'true'
        volumes:
          - ./data:/data
          - ./letsencrypt:/etc/letsencrypt
@@ -240,12 +241,12 @@ by default, and GoAccess runs in its own container next to Nginx Proxy Manager, 
        restart: unless-stopped
        depends_on:
          - app
-       entrypoint: ['/bin/sh', '/data/goaccess/goaccess.sh']
+       entrypoint: ['/bin/sh', '/data/stats/goaccess.sh']
        network_mode: 'none'
        volumes:
          - ./data/logs:/data/logs:ro
          - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
-         - ./data/goaccess:/data/goaccess
+         - ./data/stats:/data/stats
    ```
 
    The folders on the left must be the ones Nginx Proxy Manager uses for `/data`. Keep `network_mode: 'none'`:
@@ -258,18 +259,18 @@ by default, and GoAccess runs in its own container next to Nginx Proxy Manager, 
 The first report takes a moment: GoAccess has to pick up the change and read the host's log first, up to a minute
 on a busy host. Until then the page says the stats are being prepared and reloads by itself.
 
-With `GOACCESS_ENABLED` on, Nginx Proxy Manager writes the
-[script](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/usr/share/nginx-proxy-manager/goaccess.sh)
-the GoAccess container runs to `data/goaccess/goaccess.sh` on every start, so it always matches your version. Every
+With `STATS_ENABLED` on, Nginx Proxy Manager writes the
+[script](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/usr/share/nginx-proxy-manager/stats/goaccess.sh)
+the GoAccess container runs to `data/stats/goaccess.sh` on every start, so it always matches your version. Every
 10 seconds the script starts GoAccess for the hosts that have the report switched on, and stops it for the others.
-Each report keeps its statistics in `data/goaccess/<host id>`, so they survive restarts and log rotation.
+Each report keeps its statistics in `data/stats/<host id>`, so they survive restarts and log rotation.
 
 ### Who can see a report
 
 The users who can see the proxy host: admins, and the users it is shared with.
 
 A browser can't send your session with a page it opens, so **Stats** asks the API for a ticket and puts it in a
-cookie for `/goaccess/`. The ticket is not your session. It lasts an hour and opens nothing but the reports of the
+cookie for `/stats/`. The ticket is not your session. It lasts an hour and opens nothing but the reports of the
 hosts you can see, because a browser sends a cookie to every port of a hostname, and so to any other service that
 shares the hostname of the admin UI.
 
@@ -280,8 +281,8 @@ coming until that tab is closed.
 ### Turning it off
 
 Switch the report off on a proxy host and GoAccess stops for it within 10 seconds. Its statistics stay in
-`data/goaccess/<host id>` until you delete that folder. To turn the reports off altogether, remove
-`GOACCESS_ENABLED` and the GoAccess container.
+`data/stats/<host id>` until you delete that folder. To turn the stats off altogether, remove `STATS_ENABLED`
+and the GoAccess container.
 
 ### Troubleshooting
 

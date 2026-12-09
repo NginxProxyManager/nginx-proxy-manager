@@ -449,14 +449,14 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "快取靜態資源"
 	},
-	"host.flags.goaccess": {
-		"defaultMessage": "流量統計"
-	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "保留路徑"
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "通訊協定"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "流量統計"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "WebSocket 支援"

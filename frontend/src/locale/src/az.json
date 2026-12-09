@@ -449,14 +449,14 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Statik faylları keşlə"
 	},
-	"host.flags.goaccess": {
-		"defaultMessage": "Trafik statistikası"
-	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Yolu saxla"
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protokollar"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Trafik statistikası"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Websocket dəstəyi"

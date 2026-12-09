@@ -81,22 +81,22 @@ export class AuthStore {
 		const t = this.tokens;
 		t.splice(-1, 1);
 		localStorage.setItem(TOKEN_KEY, JSON.stringify(t));
-		this.setGoAccessCookie();
+		this.setStatsCookie();
 	}
 
 	clear() {
 		localStorage.removeItem(TOKEN_KEY);
-		this.setGoAccessCookie();
+		this.setStatsCookie();
 	}
 
 	// Opening a page can't send the Authorization header, so nginx checks this cookie with the
-	// API before it serves a GoAccess report. It holds a ticket for the reports and never the
+	// API before it serves a stats report. It holds a ticket for the reports and never the
 	// session token: the browser sends a cookie to every port of this hostname, not only to the
 	// admin UI. Without a ticket the cookie is removed.
-	setGoAccessCookie(ticket = "") {
+	setStatsCookie(ticket = "") {
 		const secure = window.location.protocol === "https:" ? "; Secure" : "";
 		// biome-ignore lint/suspicious/noDocumentCookie: cookieStore is async, the report would open before it's set
-		document.cookie = `npm_goaccess=${ticket}; Path=/goaccess/; SameSite=Strict; Max-Age=${ticket ? 3600 : 0}${secure}`;
+		document.cookie = `npm_stats=${ticket}; Path=/stats/; SameSite=Strict; Max-Age=${ticket ? 3600 : 0}${secure}`;
 	}
 
 	count() {

@@ -1,5 +1,5 @@
 import express from "express";
-import internalGoAccess from "../internal/goaccess.js";
+import internalStats from "../internal/stats.js";
 import errs from "../lib/error.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import validator from "../lib/validator/index.js";
@@ -12,7 +12,7 @@ const router = express.Router({
 });
 
 /**
- * /api/goaccess
+ * /api/stats
  */
 router
 	.route("/")
@@ -22,13 +22,13 @@ router
 	.all(jwtdecode())
 
 	/**
-	 * POST /api/goaccess
+	 * POST /api/stats
 	 *
-	 * Get a ticket that opens the GoAccess reports of the proxy hosts the user can see
+	 * Get a ticket that opens the stats reports of the proxy hosts the user can see
 	 */
 	.post(async (req, res, next) => {
 		try {
-			const data = await internalGoAccess.createTicket(res.locals.access);
+			const data = await internalStats.createTicket(res.locals.access);
 			res.status(200).send(data);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
@@ -37,7 +37,7 @@ router
 	});
 
 /**
- * /api/goaccess/123
+ * /api/stats/123
  */
 router
 	.route("/:host_id")
@@ -46,9 +46,9 @@ router
 	})
 
 	/**
-	 * GET /api/goaccess/123
+	 * GET /api/stats/123
 	 *
-	 * Check a ticket for the GoAccess report of a proxy host. nginx asks this before it serves
+	 * Check a ticket for the stats report of a proxy host. nginx asks this before it serves
 	 * the report or its live updates. The ticket is the bearer token, not a session token, so
 	 * this route doesn't go through jwtdecode.
 	 */
@@ -68,7 +68,7 @@ router
 					host_id: req.params.host_id,
 				},
 			);
-			await internalGoAccess.checkTicket(res.locals.token, Number.parseInt(data.host_id, 10));
+			await internalStats.checkTicket(res.locals.token, Number.parseInt(data.host_id, 10));
 			res.sendStatus(204);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);

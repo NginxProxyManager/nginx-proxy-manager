@@ -1,12 +1,11 @@
 import express from "express";
-import { isCI, isGoAccessEnabled } from "../lib/config.js";
+import { isCI, isStatsEnabled } from "../lib/config.js";
 import errs from "../lib/error.js";
 import logRequest from "../lib/express/log-request.js";
 import pjson from "../package.json" with { type: "json" };
 import { isSetup } from "../setup.js";
 import auditLogRoutes from "./audit-log.js";
 import ciRoutes from "./ci.js";
-import goaccessRoutes from "./goaccess.js";
 import logsRoutes from "./logs.js";
 import accessListsRoutes from "./nginx/access_lists.js";
 import certificatesHostsRoutes from "./nginx/certificates.js";
@@ -17,6 +16,7 @@ import streamsRoutes from "./nginx/streams.js";
 import reportsRoutes from "./reports.js";
 import schemaRoutes from "./schema.js";
 import settingsRoutes from "./settings.js";
+import statsRoutes from "./stats.js";
 import tokensRoutes from "./tokens.js";
 import usersRoutes from "./users.js";
 import versionRoutes from "./version.js";
@@ -40,7 +40,7 @@ router.get("/", async (_, res /*, next*/) => {
 	res.status(200).send({
 		status: "OK",
 		setup,
-		goaccess: isGoAccessEnabled(),
+		stats: isStatsEnabled(),
 		version: {
 			major: Number.parseInt(version.shift(), 10),
 			minor: Number.parseInt(version.shift(), 10),
@@ -64,9 +64,9 @@ router.use("/nginx/streams", streamsRoutes);
 router.use("/nginx/access-lists", accessListsRoutes);
 router.use("/nginx/certificates", certificatesHostsRoutes);
 
-// Only include the GoAccess routes if the reports are switched on
-if (isGoAccessEnabled()) {
-	router.use("/goaccess", goaccessRoutes);
+// Only include the stats routes if the stats are switched on
+if (isStatsEnabled()) {
+	router.use("/stats", statsRoutes);
 }
 
 // Only include CI routes if we're in a CI environment

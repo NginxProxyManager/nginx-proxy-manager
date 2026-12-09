@@ -1,23 +1,23 @@
 import AuthStore from "src/modules/AuthStore";
-import { openGoAccessReport } from "src/modules/GoAccess";
+import { openStatsReport } from "src/modules/Stats";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createGoAccessTicket } = vi.hoisted(() => ({ createGoAccessTicket: vi.fn() }));
+const { createStatsTicket } = vi.hoisted(() => ({ createStatsTicket: vi.fn() }));
 
-vi.mock("src/api/backend", () => ({ createGoAccessTicket }));
+vi.mock("src/api/backend", () => ({ createStatsTicket }));
 
 // What the browser would send with a request for the report
-const goaccessCookie = () => {
-	window.history.replaceState(null, "", "/goaccess/7/");
+const statsCookie = () => {
+	window.history.replaceState(null, "", "/stats/7/");
 	const cookie = document.cookie
 		.split("; ")
-		.find((c) => c.startsWith("npm_goaccess="))
-		?.slice("npm_goaccess=".length);
+		.find((c) => c.startsWith("npm_stats="))
+		?.slice("npm_stats=".length);
 	window.history.replaceState(null, "", "/");
 	return cookie;
 };
 
-describe("Opening a GoAccess report", () => {
+describe("Opening a stats report", () => {
 	let tab: { opener: unknown; location: { href: string }; close: ReturnType<typeof vi.fn> };
 	let open: ReturnType<typeof vi.fn>;
 
@@ -30,41 +30,41 @@ describe("Opening a GoAccess report", () => {
 
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		createGoAccessTicket.mockReset();
-		AuthStore.setGoAccessCookie();
+		createStatsTicket.mockReset();
+		AuthStore.setStatsCookie();
 		localStorage.clear();
 	});
 
 	it("puts a ticket in the cookie, never the session token", async () => {
-		createGoAccessTicket.mockResolvedValue({ token: "the-ticket", expires: 0 });
-		await openGoAccessReport(7);
-		expect(goaccessCookie()).toBe("the-ticket");
+		createStatsTicket.mockResolvedValue({ token: "the-ticket", expires: 0 });
+		await openStatsReport(7);
+		expect(statsCookie()).toBe("the-ticket");
 	});
 
 	it("opens the tab with the click, and the report once the ticket is there", async () => {
 		let hand: (ticket: { token: string; expires: number }) => void = () => {};
-		createGoAccessTicket.mockReturnValue(
+		createStatsTicket.mockReturnValue(
 			new Promise((resolve) => {
 				hand = resolve;
 			}),
 		);
 
-		const opening = openGoAccessReport(7);
+		const opening = openStatsReport(7);
 		// A tab opened after the request would be blocked as a popup
 		expect(open).toHaveBeenCalledExactlyOnceWith("", "_blank");
 		expect(tab.location.href).toBe("");
 
 		hand({ token: "the-ticket", expires: 0 });
 		await opening;
-		expect(tab.location.href).toBe("/goaccess/7/");
+		expect(tab.location.href).toBe("/stats/7/");
 		expect(tab.opener).toBeNull();
 	});
 
 	it("closes the tab and leaves no cookie when there is no ticket", async () => {
-		createGoAccessTicket.mockRejectedValue(new Error("Permission Denied"));
-		await expect(openGoAccessReport(7)).rejects.toThrow("Permission Denied");
+		createStatsTicket.mockRejectedValue(new Error("Permission Denied"));
+		await expect(openStatsReport(7)).rejects.toThrow("Permission Denied");
 		expect(tab.close).toHaveBeenCalledOnce();
 		expect(tab.location.href).toBe("");
-		expect(goaccessCookie()).toBeFalsy();
+		expect(statsCookie()).toBeFalsy();
 	});
 });

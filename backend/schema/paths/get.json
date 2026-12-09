@@ -12,7 +12,7 @@
 							"value": {
 								"status": "OK",
 								"setup": true,
-								"goaccess": false,
+								"stats": false,
 								"version": {
 									"major": 2,
 									"minor": 1,

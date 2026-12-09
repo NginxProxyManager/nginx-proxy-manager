@@ -14,9 +14,9 @@
 			"description": "Whether the initial setup has been completed",
 			"example": true
 		},
-		"goaccess": {
+		"stats": {
 			"type": "boolean",
-			"description": "Whether GoAccess reports are switched on (GOACCESS_ENABLED)",
+			"description": "Whether the traffic stats are switched on (STATS_ENABLED)",
 			"example": false
 		},
 		"version": {

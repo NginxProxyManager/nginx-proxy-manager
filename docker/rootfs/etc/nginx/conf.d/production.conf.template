@@ -28,7 +28,7 @@ server {
 		proxy_send_timeout 15m;
 	}
 
-	include conf.d/include/goaccess.conf;
+	include conf.d/include/stats.conf;
 
 	location / {
 		index index.html;

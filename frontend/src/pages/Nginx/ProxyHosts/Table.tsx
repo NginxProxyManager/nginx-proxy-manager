@@ -15,8 +15,8 @@ import { type Features, features } from "src/components/Table/features";
 import { TableLayout } from "src/components/Table/TableLayout";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
-import { openGoAccessReport } from "src/modules/GoAccess";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
+import { openStatsReport } from "src/modules/Stats";
 import { showError } from "src/notifications";
 
 interface Props {
@@ -39,7 +39,7 @@ export default function Table({
 	onNew,
 	isFiltered,
 }: Props) {
-	const goaccess = !!useHealth().data?.goaccess;
+	const stats = !!useHealth().data?.stats;
 	const columnHelper = createColumnHelper<Features, ProxyHost>();
 	const columns = useMemo(
 		() => [
@@ -136,15 +136,15 @@ export default function Table({
 									<T id="action.edit" />
 								</a>
 								{/* Not inside the manage-only actions: the report is for everyone who can see the host */}
-								{goaccess && info.row.original.enabled && info.row.original.meta?.goaccess && (
+								{stats && info.row.original.enabled && info.row.original.meta?.stats && (
 									<a
 										className="dropdown-item"
-										href={`/goaccess/${info.row.original.id}/`}
+										href={`/stats/${info.row.original.id}/`}
 										target="_blank"
 										rel="noreferrer"
 										onClick={(e) => {
 											e.preventDefault();
-											openGoAccessReport(info.row.original.id).catch((err) =>
+											openStatsReport(info.row.original.id).catch((err) =>
 												showError(err.message),
 											);
 										}}
@@ -198,7 +198,7 @@ export default function Table({
 				},
 			}),
 		],
-		[columnHelper, onEdit, onDisableToggle, onDelete, onLogs, goaccess],
+		[columnHelper, onEdit, onDisableToggle, onDelete, onLogs, stats],
 	);
 
 	const [sorting, setSorting] = useState<SortingState>([]);

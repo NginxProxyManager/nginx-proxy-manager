@@ -1,7 +1,7 @@
 {
-	"operationId": "checkGoAccessTicket",
-	"summary": "Check a ticket for the GoAccess report of a Proxy Host",
-	"description": "Used by nginx before it serves a report or its live updates. The bearer token is a ticket from `POST /goaccess`, not a session token. Answers 204 when the user of the ticket can see the proxy host, and 403 for anything else.",
+	"operationId": "checkStatsTicket",
+	"summary": "Check a ticket for the stats report of a Proxy Host",
+	"description": "Used by nginx before it serves a report or its live updates. The bearer token is a ticket from `POST /stats`, not a session token. Answers 204 when the user of the ticket can see the proxy host, and 403 for anything else.",
 	"tags": ["reports"],
 	"security": [
 		{

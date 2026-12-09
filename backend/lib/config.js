@@ -233,11 +233,11 @@ const isDebugMode = () => !!process.env.DEBUG;
 const isCI = () => process.env.CI === "true" && process.env.DEBUG === "true";
 
 /**
- * Are GoAccess reports switched on? GoAccess itself runs in its own container.
+ * Are the traffic stats switched on? GoAccess, which builds them, runs in its own container.
  *
  * @returns {boolean}
  */
-const isGoAccessEnabled = () => toBool(process.env.GOACCESS_ENABLED);
+const isStatsEnabled = () => toBool(process.env.STATS_ENABLED);
 
 /**
  * Returns a public key
@@ -282,7 +282,7 @@ export {
 	isMysql,
 	isPostgres,
 	isDebugMode,
-	isGoAccessEnabled,
+	isStatsEnabled,
 	getPrivateKey,
 	getPublicKey,
 	useLetsencryptStaging,

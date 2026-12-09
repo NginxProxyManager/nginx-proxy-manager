@@ -85,14 +85,14 @@
 				"$ref": "./paths/audit-log/id/get.json"
 			}
 		},
-		"/goaccess": {
+		"/stats": {
 			"post": {
-				"$ref": "./paths/goaccess/post.json"
+				"$ref": "./paths/stats/post.json"
 			}
 		},
-		"/goaccess/{hostID}": {
+		"/stats/{hostID}": {
 			"get": {
-				"$ref": "./paths/goaccess/hostID/get.json"
+				"$ref": "./paths/stats/hostID/get.json"
 			}
 		},
 		"/logs/sources": {

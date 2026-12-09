@@ -8,13 +8,13 @@ import internalProxyHost from "./proxy-host.js";
 // cookie. And a cookie is not kept to the admin UI: the browser sends it to every port of the
 // same hostname, so to any other service running there. So the cookie can't hold the session
 // token. It holds a ticket, a token with its own scope that no other route accepts (lib/access
-// refuses a scope the user doesn't have) and that only opens GoAccess reports.
-const SCOPE = "goaccess";
+// refuses a scope the user doesn't have) and that only opens the stats reports.
+const SCOPE = "stats";
 const EXPIRY = "1h";
 
-const internalGoAccess = {
+const internalStats = {
 	/**
-	 * A ticket for the GoAccess reports of the proxy hosts the user can see
+	 * A ticket for the stats reports of the proxy hosts the user can see
 	 *
 	 * @param   {Access}  access
 	 * @returns {Promise<{token: string, expires: string}>}
@@ -68,4 +68,4 @@ const internalGoAccess = {
 	},
 };
 
-export default internalGoAccess;
+export default internalStats;

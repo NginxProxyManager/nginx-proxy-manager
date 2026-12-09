@@ -40,13 +40,13 @@ chmod 777 /var/log/nginx/error.log || true
 chmod -R 777 /var/cache/nginx || true
 chmod 644 /etc/logrotate.d/nginx-proxy-manager
 
-# GoAccess reports: the GoAccess container runs this copy, see the docs.
+# Traffic stats: the GoAccess container runs this copy, see the docs.
 # The backend trims the value before it reads it, and so does read here. They have to agree,
 # or the UI offers reports that have no script to run them.
-read -r goaccess_enabled <<< "${GOACCESS_ENABLED:-}" || true
-if [ "$(is_true "$goaccess_enabled")" = '1' ]; then
-	mkdir -p /data/goaccess
-	cp /usr/share/nginx-proxy-manager/goaccess.sh /data/goaccess/goaccess.sh
+read -r stats_enabled <<< "${STATS_ENABLED:-}" || true
+if [ "$(is_true "$stats_enabled")" = '1' ]; then
+	mkdir -p /data/stats
+	cp /usr/share/nginx-proxy-manager/stats/goaccess.sh /data/stats/goaccess.sh
 fi
 
 # nginx has not been started yet, so any pid file here is stale. Remove it,

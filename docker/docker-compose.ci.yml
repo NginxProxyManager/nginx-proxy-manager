@@ -13,8 +13,8 @@ services:
       # Required for DNS Certificate provisioning in CI
       LE_SERVER: "https://ca.internal/acme/acme/directory"
       REQUESTS_CA_BUNDLE: "/etc/ssl/certs/NginxProxyManager.crt"
-      # GoAccess reports, the GoAccess container itself is not started in CI
-      GOACCESS_ENABLED: "true"
+      # Traffic stats, the GoAccess container that builds them is not started in CI
+      STATS_ENABLED: "true"
     volumes:
       - "npm_data_ci:/data"
       - "npm_le_ci:/etc/letsencrypt"

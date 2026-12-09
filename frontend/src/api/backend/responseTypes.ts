@@ -4,7 +4,7 @@ export interface HealthResponse {
 	status: string;
 	version: AppVersion;
 	setup: boolean;
-	goaccess?: boolean;
+	stats?: boolean;
 }
 
 export interface TokenResponse {

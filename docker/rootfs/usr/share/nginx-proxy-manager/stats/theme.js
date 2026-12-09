@@ -1,4 +1,4 @@
-// Added by Nginx Proxy Manager to every GoAccess report, see conf.d/include/goaccess.conf.
+// Added by Nginx Proxy Manager to every GoAccess report, see conf.d/include/stats.conf.
 // The report follows the admin UI theme: dark gray when it is dark, bright when it is light.
 // GoAccess's own theme choice is hidden, the admin UI theme switcher drives it instead.
 (() => {

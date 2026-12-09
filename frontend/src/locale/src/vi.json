@@ -449,14 +449,14 @@
 	"host.flags.cache-assets": {
 		"defaultMessage": "Bộ nhớ đệm tài nguyên"
 	},
-	"host.flags.goaccess": {
-		"defaultMessage": "Thống kê lưu lượng"
-	},
 	"host.flags.preserve-path": {
 		"defaultMessage": "Giữ nguyên đường dẫn"
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Giao thức"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Thống kê lưu lượng"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Hỗ trợ Websockets"

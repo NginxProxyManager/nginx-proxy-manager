@@ -1,7 +1,7 @@
 {
-	"operationId": "createGoAccessTicket",
-	"summary": "Get a ticket for the GoAccess reports",
-	"description": "The ticket opens the GoAccess reports of the proxy hosts you can see, for an hour. The admin UI puts it in the `npm_goaccess` cookie, because a browser can't send the Authorization header when it opens a page. It is not a session token: no other endpoint accepts it.",
+	"operationId": "createStatsTicket",
+	"summary": "Get a ticket for the stats reports",
+	"description": "The ticket opens the stats reports of the proxy hosts you can see, for an hour. The admin UI puts it in the `npm_stats` cookie, because a browser can't send the Authorization header when it opens a page. It is not a session token: no other endpoint accepts it.",
 	"tags": ["reports"],
 	"security": [
 		{

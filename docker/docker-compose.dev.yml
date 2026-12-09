@@ -26,7 +26,7 @@ services:
       DEBUG: "true"
       DEVELOPMENT: "true"
       LE_STAGING: "true"
-      GOACCESS_ENABLED: "true"
+      STATS_ENABLED: "true"
       # db:
       # DB_MYSQL_HOST: 'db'
       # DB_MYSQL_PORT: '3306'

@@ -9,10 +9,10 @@ const admin = { roles: ["admin"], permissions: {} };
 // Someone the host is shared with: they can see it, and can't change it
 const viewer = { roles: [], permissions: { visibility: "user", proxyHosts: "view" } };
 
-const { health, session, openGoAccessReport } = vi.hoisted(() => ({
-	health: { goaccess: true },
+const { health, session, openStatsReport } = vi.hoisted(() => ({
+	health: { stats: true },
 	session: { user: {} },
-	openGoAccessReport: vi.fn(async (_hostId: number) => {}),
+	openStatsReport: vi.fn(async (_hostId: number) => {}),
 }));
 
 vi.mock("src/hooks", async (importOriginal) => ({
@@ -21,7 +21,7 @@ vi.mock("src/hooks", async (importOriginal) => ({
 	useUser: () => ({ data: session.user, isLoading: false }),
 }));
 
-vi.mock("src/modules/GoAccess", () => ({ openGoAccessReport }));
+vi.mock("src/modules/Stats", () => ({ openStatsReport }));
 
 const host = (overrides: Partial<ProxyHost> = {}) =>
 	({
@@ -39,7 +39,7 @@ const host = (overrides: Partial<ProxyHost> = {}) =>
 		cachingEnabled: false,
 		blockExploits: false,
 		advancedConfig: "",
-		meta: { goaccess: true },
+		meta: { stats: true },
 		allowWebsocketUpgrade: false,
 		http2Support: false,
 		enabled: true,
@@ -55,18 +55,18 @@ const reportLink = (row: ProxyHost) => {
 			<Table data={[row]} />
 		</LocaleProvider>,
 	);
-	return container.querySelector('a[href="/goaccess/7/"]');
+	return container.querySelector('a[href="/stats/7/"]');
 };
 
-describe("Proxy host GoAccess report action", () => {
+describe("Proxy host stats action", () => {
 	beforeEach(() => {
-		health.goaccess = true;
+		health.stats = true;
 		session.user = admin;
 	});
 
 	afterEach(() => {
 		cleanup();
-		openGoAccessReport.mockClear();
+		openStatsReport.mockClear();
 	});
 
 	it("opens the report of a host that has it switched on", () => {
@@ -81,7 +81,7 @@ describe("Proxy host GoAccess report action", () => {
 		const click = new MouseEvent("click", { bubbles: true, cancelable: true });
 		fireEvent(link as Element, click);
 		expect(click.defaultPrevented).toBe(true);
-		expect(openGoAccessReport).toHaveBeenCalledExactlyOnceWith(7);
+		expect(openStatsReport).toHaveBeenCalledExactlyOnceWith(7);
 	});
 
 	it("is there for a user who can see the host but not manage it", () => {
@@ -91,7 +91,7 @@ describe("Proxy host GoAccess report action", () => {
 				<Table data={[host()]} />
 			</LocaleProvider>,
 		);
-		expect(container.querySelector('a[href="/goaccess/7/"]')).toBeInTheDocument();
+		expect(container.querySelector('a[href="/stats/7/"]')).toBeInTheDocument();
 		// The manage-only actions next to it stay hidden
 		expect(container.querySelector('[data-translation-id="action.delete"]')).toBeNull();
 		expect(container.querySelector('[data-translation-id="action.stats"]')).not.toBeNull();
@@ -105,8 +105,8 @@ describe("Proxy host GoAccess report action", () => {
 		expect(reportLink(host({ enabled: false }))).toBeNull();
 	});
 
-	it("is hidden while GOACCESS_ENABLED is off", () => {
-		health.goaccess = false;
+	it("is hidden while STATS_ENABLED is off", () => {
+		health.stats = false;
 		expect(reportLink(host())).toBeNull();
 	});
 });

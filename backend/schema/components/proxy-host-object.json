@@ -76,8 +76,8 @@
 		"meta": {
 			"type": "object",
 			"properties": {
-				"goaccess": {
-					"description": "Generate a GoAccess report from the access log of this host",
+				"stats": {
+					"description": "Build traffic stats from the access log of this host",
 					"type": "boolean"
 				}
 			},

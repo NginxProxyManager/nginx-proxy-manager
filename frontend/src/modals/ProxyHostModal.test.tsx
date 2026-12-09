@@ -10,7 +10,7 @@ const { setProxyHost } = vi.hoisted(() => ({ setProxyHost: vi.fn() }));
 
 vi.mock("src/hooks", async (importOriginal) => ({
 	...(await importOriginal<typeof import("src/hooks")>()),
-	useHealth: () => ({ data: { status: "OK", setup: true, goaccess: true }, isLoading: false }),
+	useHealth: () => ({ data: { status: "OK", setup: true, stats: true }, isLoading: false }),
 	useUser: () => ({ data: { id: 1, roles: ["admin"], permissions: {} }, isLoading: false }),
 	useProxyHost: () => ({
 		data: {
@@ -19,7 +19,7 @@ vi.mock("src/hooks", async (importOriginal) => ({
 			forwardScheme: "http",
 			forwardHost: "backend",
 			forwardPort: 80,
-			// A host saved before the GoAccess option existed has no meta.goaccess
+			// A host saved before the stats option existed has no meta.stats
 			meta: { letsencryptAgree: false, dnsChallenge: false },
 		},
 		isLoading: false,
@@ -59,16 +59,16 @@ const openAndToggle = async (clicks: number) => {
 	return { toggle, payload: setProxyHost.mock.calls[0][0] };
 };
 
-describe("Proxy host GoAccess report option", () => {
+describe("Proxy host stats option", () => {
 	it("switches on as a boolean for a host that never had it", async () => {
 		const { toggle, payload } = await openAndToggle(1);
 		expect(toggle).toBeChecked();
-		expect(payload.meta.goaccess).toBe(true);
+		expect(payload.meta.stats).toBe(true);
 	});
 
 	it("switches back off after being switched on", async () => {
 		const { toggle, payload } = await openAndToggle(2);
 		expect(toggle).not.toBeChecked();
-		expect(payload.meta.goaccess).toBe(false);
+		expect(payload.meta.stats).toBe(false);
 	});
 });
