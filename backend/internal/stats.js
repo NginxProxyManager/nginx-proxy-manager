@@ -53,8 +53,9 @@ const internalStats = {
 
 		// The ticket only says who asked for it. Who can see the host may have changed since, so
 		// that is checked now, the way the API checks any request: as that user, with a session
-		// token that never leaves this function. It keeps the issue time of the ticket, so that a
-		// password change revokes the ticket like it revokes the sessions.
+		// token that never leaves this function. It keeps the issue time of the ticket, which
+		// jsonwebtoken only stamps on a payload that has none, so that a password change revokes
+		// the ticket like it revokes the sessions.
 		const session = await TokenModel().create({
 			iss: "api",
 			scope: ["user"],

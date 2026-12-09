@@ -223,6 +223,33 @@ describe('Traffic stats', () => {
 		openReport(ticket).its('status').should('equal', 200);
 	});
 
+	it('Refuse a ticket from before a password change', () => {
+		const secret = 'changeme-too';
+
+		share([hostId]);
+		openReport(userTicket).its('status').should('equal', 200);
+
+		// The change and the ticket are both stamped in whole seconds
+		cy.wait(1100);
+		cy.task('backendApiPut', {
+			token: token,
+			path:  `/api/users/${userId}/auth`,
+			data:  { type: 'password', secret: secret },
+		});
+		refused(userTicket);
+
+		// A ticket from after it works
+		cy.getToken(null, { identity: nonAdmin.email, secret: secret }).then((tok2) => {
+			cy.task('backendApiPost', {
+				token: tok2,
+				path:  '/api/stats',
+			}).then((data) => {
+				userTicket = data.token;
+				openReport(userTicket).its('status').should('equal', 200);
+			});
+		});
+	});
+
 	it('Refuse the ticket of a disabled user', () => {
 		share([hostId]);
 		openReport(userTicket).its('status').should('equal', 200);
