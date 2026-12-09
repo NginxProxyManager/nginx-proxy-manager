@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Yenilə"
 	},
+	"action.retry": {
+		"defaultMessage": "Yenidən cəhd et"
+	},
 	"action.stats": {
 		"defaultMessage": "Statistika"
 	},

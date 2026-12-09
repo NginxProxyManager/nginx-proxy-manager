@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Uuenda"
 	},
+	"action.retry": {
+		"defaultMessage": "Proovi uuesti"
+	},
 	"action.stats": {
 		"defaultMessage": "Statistika"
 	},

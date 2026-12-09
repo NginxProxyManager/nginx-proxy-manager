@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Renovar"
 	},
+	"action.retry": {
+		"defaultMessage": "Tentar novamente"
+	},
 	"action.stats": {
 		"defaultMessage": "Estatísticas"
 	},

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Stats } from "src/api/backend";
 import { LocaleProvider } from "src/context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,6 +46,7 @@ const view = (data: Stats) => {
 		report: () => container.querySelector("iframe"),
 		off: () => container.querySelector('[data-translation-id="stats.off"]'),
 		noEntries: () => container.querySelector('[data-translation-id="logs.empty"]'),
+		retry: () => container.querySelector('[data-translation-id="action.retry"]')?.closest("button") ?? null,
 	};
 };
 
@@ -106,6 +107,57 @@ describe("Stats page", () => {
 		const { report } = view(stats({ reports: ["proxy"] }));
 		await waitFor(() => expect(takeStatsTicket).toHaveBeenCalledOnce());
 		expect(report()).toBeNull();
+	});
+
+	it("says why a ticket could not be taken, and takes one with Retry", async () => {
+		takeStatsTicket.mockRejectedValueOnce(new Error("Network Error"));
+		const { container, report, retry } = view(stats({ reports: ["proxy"] }));
+		await waitFor(() => expect(retry()).toBeInTheDocument());
+		expect(container).toHaveTextContent("Network Error");
+		expect(report()).toBeNull();
+
+		fireEvent.click(retry() as HTMLButtonElement);
+		await waitFor(() => expect(report()).toHaveAttribute("src", "/stats/proxy/"));
+		expect(retry()).toBeNull();
+		expect(takeStatsTicket).toHaveBeenCalledTimes(2);
+	});
+
+	it("asks for a ticket again by itself soon after one could not be taken", async () => {
+		vi.useFakeTimers();
+		try {
+			takeStatsTicket.mockRejectedValueOnce(new Error("Network Error"));
+			const { report, retry } = view(stats({ reports: ["proxy"] }));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+			expect(retry()).toBeInTheDocument();
+
+			await act(() => vi.advanceTimersByTimeAsync(29 * 1000));
+			expect(takeStatsTicket).toHaveBeenCalledOnce();
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(takeStatsTicket).toHaveBeenCalledTimes(2);
+			expect(report()).toHaveAttribute("src", "/stats/proxy/");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("keeps an open report when its ticket can't be renewed, and asks again soon", async () => {
+		vi.useFakeTimers();
+		try {
+			const { report, retry } = view(stats({ reports: ["proxy"] }));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+			expect(report()).toHaveAttribute("src", "/stats/proxy/");
+
+			takeStatsTicket.mockRejectedValueOnce(new Error("Network Error"));
+			await act(() => vi.advanceTimersByTimeAsync(30 * 60 * 1000));
+			expect(takeStatsTicket).toHaveBeenCalledTimes(2);
+			expect(report()).toHaveAttribute("src", "/stats/proxy/");
+			expect(retry()).toBeNull();
+
+			await act(() => vi.advanceTimersByTimeAsync(30 * 1000));
+			expect(takeStatsTicket).toHaveBeenCalledTimes(3);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("says that a report is switched off, and shows nothing of it", async () => {

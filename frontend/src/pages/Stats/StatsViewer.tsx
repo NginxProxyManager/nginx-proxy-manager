@@ -1,5 +1,5 @@
 import cn from "classnames";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import type { Stats, StatsReport } from "src/api/backend";
 import { Loading } from "src/components";
@@ -20,6 +20,9 @@ const REPORTS: { report: StatsReport; labelId: string }[] = [
 
 // A ticket lasts an hour, and the report asks for its live updates again when it loses them
 const TICKET_REFRESH_MS = 30 * 60 * 1000;
+
+// A ticket that could not be taken is asked for again this soon, not at the next refresh
+const TICKET_RETRY_MS = 30 * 1000;
 
 // A report that has no log entry yet is asked about again, to open it once it has one
 const EMPTY_REFRESH_MS = 10 * 1000;
@@ -47,17 +50,34 @@ export default function StatsViewer() {
 	});
 	const { mutate: setStats, isPending } = useSetStats();
 	const [ticket, setTicket] = useState(false);
+	const [ticketError, setTicketError] = useState<Error>();
 
 	// The report can't be opened before its ticket is in the cookie
-	useEffect(() => {
-		const take = () =>
+	const take = useCallback(
+		() =>
 			takeStatsTicket()
-				.then(setTicket)
-				.catch((err) => showError(err.message));
+				.then((kept) => {
+					setTicket(kept);
+					setTicketError(undefined);
+				})
+				.catch(setTicketError),
+		[],
+	);
+	useEffect(() => {
 		take();
 		const timer = setInterval(take, TICKET_REFRESH_MS);
 		return () => clearInterval(timer);
-	}, []);
+	}, [take]);
+
+	// A ticket that could not be taken is asked for again soon. A report that is already open
+	// keeps working meanwhile: the ticket it has lasts another half hour.
+	useEffect(() => {
+		if (!ticketError) {
+			return;
+		}
+		const timer = setTimeout(take, TICKET_RETRY_MS);
+		return () => clearTimeout(timer);
+	}, [ticketError, take]);
 
 	if (stats.isError) {
 		return (
@@ -185,7 +205,18 @@ export default function StatsViewer() {
 				</div>
 			)}
 
-			{on && !empty && !ticket && (
+			{on && !empty && !ticket && ticketError && (
+				<div className="card-body">
+					<Alert variant="danger" className="d-flex align-items-center gap-3">
+						<span className="me-auto">{ticketError.message}</span>
+						<button type="button" className="btn btn-sm" onClick={take}>
+							<T id="action.retry" />
+						</button>
+					</Alert>
+				</div>
+			)}
+
+			{on && !empty && !ticket && !ticketError && (
 				<div className="card-body">
 					<Loading noLogo />
 				</div>

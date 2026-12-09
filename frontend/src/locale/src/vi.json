@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "Gia hạn"
 	},
+	"action.retry": {
+		"defaultMessage": "Thử lại"
+	},
 	"action.stats": {
 		"defaultMessage": "Thống kê"
 	},

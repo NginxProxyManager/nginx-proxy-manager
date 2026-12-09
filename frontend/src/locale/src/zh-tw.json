@@ -140,6 +140,9 @@
 	"action.renew": {
 		"defaultMessage": "續期"
 	},
+	"action.retry": {
+		"defaultMessage": "重試"
+	},
 	"action.stats": {
 		"defaultMessage": "統計"
 	},
