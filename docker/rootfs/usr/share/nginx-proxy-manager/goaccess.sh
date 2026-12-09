@@ -26,10 +26,11 @@ while :; do
 		# GoAccess writes the report and opens its socket only once it has read the whole log.
 		# Until index.html is back, nginx shows a page that says the stats are being prepared.
 		rm -f "$id/index.html" "$id.sock"
+		# stderr is kept: when GoAccess can't read a log or write its report, the container logs say why
 		goaccess "/data/logs/proxy-host-${id}_access.log" --real-time-html -o "$id/report.html" \
 			--log-format='[%d:%t %^] %^ %^ %s - %m %^ %v "%U" [Client %h] [Length %b] [Gzip %^] [Sent-to %^] "%u" "%R"' \
 			--date-format=%d/%b/%Y --time-format=%T --unix-socket="/data/goaccess/$id.sock" \
-			--persist --restore --db-path="$id" >/dev/null 2>&1 &
+			--persist --restore --db-path="$id" --no-progress >/dev/null &
 		pid=$!
 		running="$running $id:$pid"
 		# nginx may run as another user (PUID), it needs write access to the socket to connect.
