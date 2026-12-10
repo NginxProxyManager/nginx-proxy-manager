@@ -105,7 +105,7 @@
 		"defaultMessage": "CA komplekt"
 	},
 	"acme-server.ca-bundle.help": {
-		"defaultMessage": "Valikuline. PEM-vormingus juursertifikaat(id), mida selle ACME serveriga ühendudes usaldada, privaatse sertifitseerimiskeskuse jaoks. Kui see on määratud, asendab see selle serveri jaoks vaikimisi usaldatud juured. Avalikult usaldatud serverite puhul jäta tühjaks."
+		"defaultMessage": "Valikuline. Lisab need juursertifikaadid Certboti olemasolevatele usaldatud juurtele."
 	},
 	"acme-server.default": {
 		"defaultMessage": "Let's Encrypt (vaikimisi)"
@@ -118,6 +118,15 @@
 	},
 	"acme-server.directory-url.invalid": {
 		"defaultMessage": "Peab olema https:// URL"
+	},
+	"acme-server.invalid-selection": {
+		"defaultMessage": "Vali saadaolev sertifitseerimiskeskus."
+	},
+	"acme-server.load-error": {
+		"defaultMessage": "Sertifitseerimiskeskuste laadimine ebaõnnestus."
+	},
+	"acme-server.retry": {
+		"defaultMessage": "Proovi uuesti"
 	},
 	"acme-servers": {
 		"defaultMessage": "ACME serverid"

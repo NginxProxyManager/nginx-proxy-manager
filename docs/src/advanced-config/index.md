@@ -178,8 +178,7 @@ Each ACME server has:
 
  - **Directory URL**: the CA's ACME directory, for example `https://ca.example.com/acme/acme/directory`. It must be `https://`.
  - **CA Bundle** (optional): the PEM root certificate(s) that signed the ACME server's own HTTPS certificate.
-   Use this for a private CA. It **replaces** the default trusted roots when talking to that server, so
-   include every root it needs. Leave it empty for publicly trusted servers.
+   Use this for a private CA. Certbot adds these roots to its existing trust bundle for the certificate operation, so the DNS plugin can still reach its provider over HTTPS.
 
 Once a server exists, the Let's Encrypt certificate forms show a **Certificate Authority** choice.
 The chosen server issues, renews and revokes that certificate and can't be changed afterwards.

@@ -122,9 +122,8 @@ describe('ACME Servers endpoints', () => {
 			cy.validateSwaggerSchema('get', 200, '/nginx/acme-servers', data);
 			const server = data.find((s) => s.id === serverID);
 			expect(server).to.deep.equal({
-				id:            serverID,
-				name:          'Step CA (internal)',
-				directory_url: directoryUrl,
+				id:   serverID,
+				name: 'Step CA (internal)',
 			});
 		});
 
@@ -194,9 +193,8 @@ describe('ACME Servers endpoints', () => {
 			}).then((cert) => {
 				cy.validateSwaggerSchema('get', 200, '/nginx/certificates/{certID}', cert);
 				expect(cert.acme_server).to.deep.equal({
-					id:            serverID,
-					name:          'Step CA (internal)',
-					directory_url: directoryUrl,
+					id:   serverID,
+					name: 'Step CA (internal)',
 				});
 			});
 		});

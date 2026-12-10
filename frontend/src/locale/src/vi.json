@@ -105,7 +105,7 @@
 		"defaultMessage": "Gói CA"
 	},
 	"acme-server.ca-bundle.help": {
-		"defaultMessage": "Không bắt buộc. (Các) chứng chỉ gốc PEM cần tin cậy khi kết nối tới máy chủ ACME này, dành cho Tổ chức chứng thực riêng. Khi được đặt, nó thay thế các chứng chỉ gốc tin cậy mặc định cho máy chủ này. Để trống đối với các máy chủ được tin cậy công khai."
+		"defaultMessage": "Không bắt buộc. Bổ sung các chứng chỉ gốc này vào danh sách tin cậy của Certbot."
 	},
 	"acme-server.default": {
 		"defaultMessage": "Let's Encrypt (mặc định)"
@@ -118,6 +118,15 @@
 	},
 	"acme-server.directory-url.invalid": {
 		"defaultMessage": "Phải là một URL https://"
+	},
+	"acme-server.invalid-selection": {
+		"defaultMessage": "Chọn một tổ chức chứng thực có sẵn."
+	},
+	"acme-server.load-error": {
+		"defaultMessage": "Không thể tải danh sách tổ chức chứng thực."
+	},
+	"acme-server.retry": {
+		"defaultMessage": "Thử lại"
 	},
 	"acme-servers": {
 		"defaultMessage": "Máy chủ ACME"

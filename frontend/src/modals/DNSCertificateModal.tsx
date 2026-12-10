@@ -6,8 +6,8 @@ import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
 import { createCertificate } from "src/api/backend";
 import { Button, DNSProviderFields, DomainNamesField } from "src/components";
-import { AcmeServerField, FormModal, withAcmeServerId } from "src/components/Form";
-import { useAcmeCertificateLabels } from "src/hooks";
+import { AcmeServerField, FormModal, isAcmeSelectionValid, withAcmeServerId } from "src/components/Form";
+import { useAcmeCertificateLabels, useAcmeServers } from "src/hooks";
 import { T } from "src/locale";
 import { showObjectSuccess } from "src/notifications";
 
@@ -17,12 +17,14 @@ const showDNSCertificateModal = () => {
 
 const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
 	const labels = useAcmeCertificateLabels();
+	const acmeServers = useAcmeServers();
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const onSubmit = async (values: any, { setSubmitting }: any) => {
-		if (isSubmitting) return;
+		if (isSubmitting || !acmeServers.isSuccess || !isAcmeSelectionValid(acmeServers.data, values.acmeServerId))
+			return;
 		setIsSubmitting(true);
 		setErrorMsg(null);
 
@@ -69,7 +71,7 @@ const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPro
 						<div className="card m-0 border-0">
 							<div className="card-body">
 								<DomainNamesField isWildcardPermitted dnsProviderWildcardSupported />
-								<AcmeServerField />
+								<AcmeServerField query={acmeServers} />
 								<Field name="meta.keyType">
 									{({ field }: any) => (
 										<div className="mb-3">
@@ -104,7 +106,7 @@ const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPro
 							className="ms-auto bg-pink"
 							data-bs-dismiss="modal"
 							isLoading={isSubmitting}
-							disabled={isSubmitting}
+							disabled={isSubmitting || !acmeServers.isSuccess}
 						>
 							<T id="save" />
 						</Button>

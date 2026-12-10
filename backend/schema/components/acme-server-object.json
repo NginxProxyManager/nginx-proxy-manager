@@ -1,6 +1,6 @@
 {
 	"type": "object",
-	"description": "ACME Server object. Users who are not admins only receive id, name and directory_url.",
+	"description": "ACME server management record for administrators.",
 	"required": ["id", "name", "directory_url"],
 	"additionalProperties": false,
 	"properties": {

@@ -2,6 +2,9 @@
 	"type": "array",
 	"description": "ACME Servers list",
 	"items": {
-		"$ref": "./acme-server-object.json"
+		"oneOf": [
+			{ "$ref": "./acme-server-object.json" },
+			{ "$ref": "./acme-server-summary.json" }
+		]
 	}
 }

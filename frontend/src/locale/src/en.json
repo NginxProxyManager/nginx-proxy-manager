@@ -105,7 +105,7 @@
 		"defaultMessage": "CA Bundle"
 	},
 	"acme-server.ca-bundle.help": {
-		"defaultMessage": "Optional. The PEM root certificate(s) to trust when connecting to this ACME server, for a private Certificate Authority. When set, it replaces the default trusted roots for this server. Leave empty for publicly trusted servers."
+		"defaultMessage": "Optional. Adds these roots to Certbot’s existing trusted roots."
 	},
 	"acme-server.default": {
 		"defaultMessage": "Let's Encrypt (default)"
@@ -118,6 +118,15 @@
 	},
 	"acme-server.directory-url.invalid": {
 		"defaultMessage": "Must be an https:// URL"
+	},
+	"acme-server.invalid-selection": {
+		"defaultMessage": "Select an available certificate authority."
+	},
+	"acme-server.load-error": {
+		"defaultMessage": "Could not load certificate authorities."
+	},
+	"acme-server.retry": {
+		"defaultMessage": "Retry"
 	},
 	"acme-servers": {
 		"defaultMessage": "ACME Servers"

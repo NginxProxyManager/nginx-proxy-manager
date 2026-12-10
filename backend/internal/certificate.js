@@ -166,8 +166,32 @@ const certbotFailureMessage = (stderr, dnsProvider, secrets) => {
  * @param   {String} [credentials]  The DNS credentials file contents, so its values are redacted from errors
  * @returns {Promise}
  */
-const runCertbot = async (args, opts, dnsProvider, credentials) => {
+const runCertbot = async (args, { caBundle, ...opts }, dnsProvider, credentials) => {
+	let directory;
 	try {
+		if (caBundle) {
+			const baselinePath =
+				opts.env.REQUESTS_CA_BUNDLE ||
+				opts.env.CURL_CA_BUNDLE ||
+				(
+					await utils.execFile(
+						"/opt/certbot/bin/python",
+						["-c", "import requests; print(requests.certs.where())"],
+						opts,
+					)
+				).trim();
+			const baseline = fs.statSync(baselinePath).isDirectory()
+				? fs
+						.readdirSync(baselinePath)
+						.filter((name) => /^[a-f0-9]{8}\.\d+$/i.test(name))
+						.map((name) => fs.readFileSync(path.join(baselinePath, name), "utf8"))
+						.join("\n")
+				: fs.readFileSync(baselinePath, "utf8");
+			directory = fs.mkdtempSync("/tmp/npm-acme-ca-");
+			const bundlePath = path.join(directory, "bundle.pem");
+			fs.writeFileSync(bundlePath, `${baseline}\n${caBundle}\n`, { mode: 0o600 });
+			opts.env.REQUESTS_CA_BUNDLE = bundlePath;
+		}
 		return await utils.execFile(certbotCommand, args, opts);
 	} catch (err) {
 		if (err instanceof error.CommandError) {
@@ -178,6 +202,10 @@ const runCertbot = async (args, opts, dnsProvider, credentials) => {
 			throw new error.ValidationError(certbotFailureMessage(err.message, dnsProvider, secrets));
 		}
 		throw err;
+	} finally {
+		if (directory) {
+			fs.rmSync(directory, { recursive: true, force: true });
+		}
 	}
 };
 
@@ -288,20 +316,21 @@ const internalCertificate = {
 			data.nice_name = data.domain_names.join(", ");
 		}
 
+		let certificate;
 		if (data.acme_server_id) {
 			if (data.provider !== "letsencrypt") {
 				throw new error.ValidationError("An ACME server can only be chosen for ACME certificates");
 			}
-			const acmeServer = await internalAcmeServer.getInternal(data.acme_server_id);
-			if (!acmeServer || acmeServer.is_deleted) {
-				throw new error.ValidationError("The chosen ACME server does not exist");
-			}
+			certificate = await internalAcmeServer.withLockedServer(data.acme_server_id, (server, trx) => {
+				if (!server) {
+					throw new error.ValidationError("The chosen ACME server does not exist");
+				}
+				return certificateModel.query(trx).insertAndFetch(data);
+			});
 		} else {
 			data.acme_server_id = null;
+			certificate = await certificateModel.query().insertAndFetch(data);
 		}
-
-		// this command really should clean up and delete the cert if it can't fully succeed
-		const certificate = await certificateModel.query().insertAndFetch(data);
 
 		try {
 			if (certificate.provider === "letsencrypt") {
@@ -497,7 +526,7 @@ const internalCertificate = {
 	cleanExpansions: (row) => {
 		if (row.acme_server) {
 			// The CA bundle and other server details are for admins, from the ACME servers endpoint
-			row.acme_server = _.pick(row.acme_server, ["id", "name", "directory_url"]);
+			row.acme_server = _.pick(row.acme_server, ["id", "name"]);
 		} else if (typeof row.acme_server !== "undefined") {
 			delete row.acme_server;
 		}
@@ -608,6 +637,7 @@ const internalCertificate = {
 			delete row[rel];
 		}
 
+		const acmeServer = await internalAcmeServer.getInternal(row.acme_server_id);
 		await certificateModel.query().where("id", row.id).patch({
 			is_deleted: 1,
 		});
@@ -624,7 +654,7 @@ const internalCertificate = {
 
 		if (row.provider === "letsencrypt") {
 			// Revoke the cert. Errors are logged by revokeLetsEncryptSsl.
-			await internalCertificate.revokeLetsEncryptSsl(row);
+			await internalCertificate.revokeLetsEncryptSsl(row, false, acmeServer);
 			// Certbot leaves the files behind when it can't revoke (e.g. a broken renewal config),
 			// so remove them either way. No host uses them; that was checked above.
 			// The row is already deleted and audited, so leftover files are logged, not thrown:
@@ -1396,7 +1426,7 @@ const internalCertificate = {
 	 * @param   {Boolean} [throwErrors]
 	 * @returns {Promise}
 	 */
-	revokeLetsEncryptSsl: async (certificate, throwErrors) => {
+	revokeLetsEncryptSsl: async (certificate, throwErrors, acmeServer) => {
 		logger.info(
 			`Revoking LetsEncrypt certificates for Cert #${certificate.id}: ${certificate.domain_names.join(", ")}`,
 		);
@@ -1416,7 +1446,7 @@ const internalCertificate = {
 
 		try {
 			// Inside the try: a revoke that can't be set up is logged like one that fails
-			const adds = await internalCertificate.getAdditionalCertbotArgs(certificate);
+			const adds = await internalCertificate.getAdditionalCertbotArgs(certificate, acmeServer);
 			args.push(...adds.args);
 
 			logger.info(`Command: ${certbotCommand} ${args ? args.join(" ") : ""}`);
@@ -1621,32 +1651,28 @@ const internalCertificate = {
 	 * @param   {Object}  certificate  the certificate row
 	 * @returns {Promise<{args: String[], opts: Object}>}
 	 */
-	getAdditionalCertbotArgs: async (certificate) => {
+	getAdditionalCertbotArgs: async (certificate, acmeServer) => {
 		const certificate_id = certificate.id;
 		const dns_provider = certificate.meta?.dns_provider;
 
 		let server = null;
-		let caBundlePath = null;
 		if (certificate.acme_server_id) {
-			server = await internalAcmeServer.getInternal(certificate.acme_server_id);
+			server = acmeServer ?? (await internalAcmeServer.getInternal(certificate.acme_server_id));
 			if (!server) {
 				throw new error.ValidationError(`ACME server #${certificate.acme_server_id} could not be found`);
 			}
-			// Written before every run, so an edited bundle applies to the next renewal
-			caBundlePath = internalAcmeServer.writeCaBundle(server);
 		}
 
 		const acme = buildAcmeArgs({
 			server,
 			envServer: useLetsencryptServer(),
 			staging: useLetsencryptStaging(),
-			caBundlePath,
 		});
 		const args = acme.args;
 
 		// Each run gets its own copy of the environment, so a variable set for one
 		// certificate can never leak into the next certbot run.
-		const opts = { env: acme.env };
+		const opts = { env: acme.env, caBundle: server?.ca_bundle };
 		if (certificate_id && dns_provider === "route53") {
 			// For route53, the credentials file is passed as an environment variable
 			opts.env.AWS_CONFIG_FILE = `/etc/letsencrypt/credentials/credentials-${certificate_id}`;

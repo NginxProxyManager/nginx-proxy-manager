@@ -54,7 +54,7 @@
 			"example": null
 		},
 		"acme_server": {
-			"$ref": "./acme-server-object.json"
+			"$ref": "./acme-server-summary.json"
 		},
 		"owner": {
 			"$ref": "./user-object.json"

@@ -7,8 +7,8 @@ import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
 import { createCertificate, testHttpCertificate } from "src/api/backend";
 import { Button, DomainNamesField } from "src/components";
-import { AcmeServerField, FormModal, withAcmeServerId } from "src/components/Form";
-import { useAcmeCertificateLabels } from "src/hooks";
+import { AcmeServerField, FormModal, isAcmeSelectionValid, withAcmeServerId } from "src/components/Form";
+import { useAcmeCertificateLabels, useAcmeServers } from "src/hooks";
 import { T } from "src/locale";
 import { showObjectSuccess } from "src/notifications";
 
@@ -18,6 +18,7 @@ const showHTTPCertificateModal = () => {
 
 const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
 	const labels = useAcmeCertificateLabels();
+	const acmeServers = useAcmeServers();
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,7 +27,8 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 	const [testResults, setTestResults] = useState(null as Record<string, string> | null);
 
 	const onSubmit = async (values: any, { setSubmitting }: any) => {
-		if (isSubmitting) return;
+		if (isSubmitting || !acmeServers.isSuccess || !isAcmeSelectionValid(acmeServers.data, values.acmeServerId))
+			return;
 		setIsSubmitting(true);
 		setErrorMsg(null);
 
@@ -150,7 +152,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 										setTestResults(null);
 									}}
 								/>
-								<AcmeServerField />
+								<AcmeServerField query={acmeServers} />
 								<Field name="meta.keyType">
 									{({ field }: any) => (
 										<div className="mb-3">
@@ -204,7 +206,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 								className="bg-pink"
 								data-bs-dismiss="modal"
 								isLoading={isSubmitting}
-								disabled={isSubmitting || isTesting}
+								disabled={isSubmitting || isTesting || !acmeServers.isSuccess}
 							>
 								<T id="save" />
 							</Button>

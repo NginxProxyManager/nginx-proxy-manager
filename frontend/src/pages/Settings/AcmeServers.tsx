@@ -65,7 +65,7 @@ export default function AcmeServers() {
 								<tr key={server.id}>
 									<td>{server.name}</td>
 									<td className="text-break">
-										<code>{server.directoryUrl}</code>
+										<code>{"directoryUrl" in server ? server.directoryUrl : null}</code>
 									</td>
 									<td className="text-nowrap">
 										<Button

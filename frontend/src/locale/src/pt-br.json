@@ -105,7 +105,7 @@
 		"defaultMessage": "Pacote de CA"
 	},
 	"acme-server.ca-bundle.help": {
-		"defaultMessage": "Opcional. O(s) certificado(s) raiz em PEM a confiar ao conectar a este servidor ACME, para uma Autoridade Certificadora privada. Quando definido, substitui as raízes confiáveis padrão para este servidor. Deixe em branco para servidores confiáveis publicamente."
+		"defaultMessage": "Opcional. Adiciona essas raízes às já confiáveis pelo Certbot."
 	},
 	"acme-server.default": {
 		"defaultMessage": "Let's Encrypt (padrão)"
@@ -118,6 +118,15 @@
 	},
 	"acme-server.directory-url.invalid": {
 		"defaultMessage": "Deve ser uma URL https://"
+	},
+	"acme-server.invalid-selection": {
+		"defaultMessage": "Selecione uma autoridade certificadora disponível."
+	},
+	"acme-server.load-error": {
+		"defaultMessage": "Não foi possível carregar as autoridades certificadoras."
+	},
+	"acme-server.retry": {
+		"defaultMessage": "Tentar novamente"
 	},
 	"acme-servers": {
 		"defaultMessage": "Servidores ACME"

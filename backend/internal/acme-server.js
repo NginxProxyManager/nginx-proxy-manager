@@ -8,11 +8,10 @@ import acmeServerModel from "../models/acme_server.js";
 import certificateModel from "../models/certificate.js";
 import internalAuditLog from "./audit-log.js";
 
-const caBundleDir = "/data/acme-ca";
 const maxCaBundleLength = 65536;
 
 // Fields a non-admin may see. They only need enough to pick a server for a certificate.
-const publicFields = ["id", "name", "directory_url"];
+const publicFields = ["id", "name"];
 
 const omissions = () => {
 	return ["is_deleted"];
@@ -25,6 +24,15 @@ const omissions = () => {
 const isAdmin = (accessData) => accessData === true || !!accessData?.roles?.includes("admin");
 
 const internalAcmeServer = {
+	withLockedServer: (id, callback) =>
+		acmeServerModel.transaction(async (trx) => {
+			// Start with a write so SQLite acquires its write lock before reading.
+			// On MySQL and Postgres this locks the server row until commit.
+			await trx("acme_server").where({ id, is_deleted: 0 }).update({ is_deleted: 0 });
+			const server = await internalAcmeServer.getInternal(id, trx);
+			return callback(server?.is_deleted ? null : server, trx);
+		}),
+
 	/**
 	 * @param   {String}  directoryUrl
 	 */
@@ -65,9 +73,9 @@ const internalAcmeServer = {
 	 * @param   {Number}  id
 	 * @returns {Promise<Number>}
 	 */
-	getUsageCount: async (id) => {
+	getUsageCount: async (id, trx) => {
 		const row = await certificateModel
-			.query()
+			.query(trx)
 			.count("id as count")
 			.where("is_deleted", 0)
 			.andWhere("acme_server_id", id)
@@ -115,23 +123,14 @@ const internalAcmeServer = {
 	 */
 	update: async (access, data) => {
 		await access.can("acme_servers:update", data.id);
-		const row = await internalAcmeServer.get(access, { id: data.id });
 
 		const patch = {};
 		if (typeof data.name !== "undefined") {
 			patch.name = data.name;
 		}
 
-		if (typeof data.directory_url !== "undefined" && data.directory_url !== row.directory_url) {
+		if (typeof data.directory_url !== "undefined") {
 			internalAcmeServer.assertDirectoryUrl(data.directory_url);
-			// Renewals and revocations go to the server a certificate was issued by. Moving the URL
-			// under existing certificates would send them to a CA that has no account for them.
-			const inUse = await internalAcmeServer.getUsageCount(row.id);
-			if (inUse) {
-				throw new error.ValidationError(
-					`The Directory URL can't be changed while ${inUse} certificate${inUse === 1 ? "" : "s"} use this ACME server`,
-				);
-			}
 			patch.directory_url = data.directory_url;
 		}
 
@@ -144,15 +143,27 @@ const internalAcmeServer = {
 			}
 		}
 
-		const savedRow = await acmeServerModel
-			.query()
-			.patchAndFetchById(row.id, patch)
-			.then(utils.omitRow(omissions()));
+		const savedRow = await internalAcmeServer.withLockedServer(data.id, async (row, trx) => {
+			if (!row) {
+				throw new error.ItemNotFoundError(data.id);
+			}
+			if (typeof data.directory_url !== "undefined" && data.directory_url !== row.directory_url) {
+				// Renewals and revocations go to the server a certificate was issued by. Moving the URL
+				// under existing certificates would send them to a CA that has no account for them.
+				const inUse = await internalAcmeServer.getUsageCount(row.id, trx);
+				if (inUse) {
+					throw new error.ValidationError(
+						`The Directory URL can't be changed while ${inUse} certificate${inUse === 1 ? "" : "s"} use this ACME server`,
+					);
+				}
+			}
+			return acmeServerModel.query(trx).patchAndFetchById(row.id, patch).then(utils.omitRow(omissions()));
+		});
 
 		await internalAuditLog.add(access, {
 			action: "updated",
 			object_type: "acme-server",
-			object_id: row.id,
+			object_id: savedRow.id,
 			meta: _.omit(savedRow, ["ca_bundle"]),
 		});
 
@@ -186,11 +197,11 @@ const internalAcmeServer = {
 	 * @param   {Number}  id
 	 * @returns {Promise<Object|null>}
 	 */
-	getInternal: async (id) => {
+	getInternal: async (id, trx) => {
 		if (!id) {
 			return null;
 		}
-		const row = await acmeServerModel.query().where("id", id).first();
+		const row = await acmeServerModel.query(trx).where("id", id).first();
 		return row || null;
 	},
 
@@ -222,49 +233,28 @@ const internalAcmeServer = {
 	 */
 	delete: async (access, data) => {
 		await access.can("acme_servers:delete", data.id);
-		const row = await internalAcmeServer.get(access, { id: data.id });
-
-		const inUse = await internalAcmeServer.getUsageCount(row.id);
-		if (inUse) {
-			throw new error.ValidationError(
-				`ACME server is in use by ${inUse} certificate${inUse === 1 ? "" : "s"}. Delete them before deleting it.`,
-			);
-		}
-
-		await acmeServerModel.query().where("id", row.id).patch({ is_deleted: 1 });
-		fs.rmSync(internalAcmeServer.getCaBundlePath(row.id), { force: true });
+		const row = await internalAcmeServer.withLockedServer(data.id, async (server, trx) => {
+			if (!server) {
+				throw new error.ItemNotFoundError(data.id);
+			}
+			const inUse = await internalAcmeServer.getUsageCount(server.id, trx);
+			if (inUse) {
+				throw new error.ValidationError(
+					`ACME server is in use by ${inUse} certificate${inUse === 1 ? "" : "s"}. Delete them before deleting it.`,
+				);
+			}
+			await acmeServerModel.query(trx).where("id", server.id).patch({ is_deleted: 1 });
+			return server;
+		});
 
 		await internalAuditLog.add(access, {
 			action: "deleted",
 			object_type: "acme-server",
 			object_id: row.id,
-			meta: _.omit(row, ["ca_bundle"]),
+			meta: _.omit(row, ["ca_bundle", "is_deleted"]),
 		});
 
 		return true;
-	},
-
-	/**
-	 * @param   {Number}  id
-	 * @returns {String}
-	 */
-	getCaBundlePath: (id) => `${caBundleDir}/acme-server-${id}.pem`,
-
-	/**
-	 * Writes the server's CA bundle where certbot can read it, or removes a stale one.
-	 *
-	 * @param   {Object}  server  the ACME server row
-	 * @returns {String|null}  the path written, or null when the server has no bundle
-	 */
-	writeCaBundle: (server) => {
-		const bundlePath = internalAcmeServer.getCaBundlePath(server.id);
-		if (!server.ca_bundle) {
-			fs.rmSync(bundlePath, { force: true });
-			return null;
-		}
-		fs.mkdirSync(caBundleDir, { recursive: true });
-		fs.writeFileSync(bundlePath, `${server.ca_bundle}\n`, { mode: 0o644 });
-		return bundlePath;
 	},
 };
 
