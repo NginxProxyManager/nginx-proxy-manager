@@ -302,6 +302,67 @@ logrotate has kept is lost. Until the report is built again, it says the stats a
 
 The page keeps these choices in `data/stats/reports.conf`, which the GoAccess container reads.
 
+### GoAccess options
+
+GoAccess reads `~/.goaccessrc` before its command line, for every report. Mount a file there to leave your own
+traffic out, add the country, city and ASN panels, and more:
+
+```yml
+services:
+  goaccess:
+    image: 'allinurl/goaccess:1.13.1'
+    restart: unless-stopped
+    depends_on:
+      - app
+    entrypoint: ['/bin/sh', '/data/stats/goaccess.sh']
+    network_mode: 'none'
+    environment:
+      # "Last Updated" and the clock of the report in your time zone instead of UTC
+      TZ: 'Europe/London'
+    volumes:
+      - ./data/logs:/data/logs:ro
+      - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
+      - ./data/stats:/data/stats
+      - ./goaccessrc:/root/.goaccessrc:ro
+      - ./geoip:/geoip:ro
+```
+
+And next to it, `goaccessrc`:
+
+```
+# Leave out your own traffic: one IP or one range a line, no CIDR
+exclude-ip 192.168.0.1-192.168.255.254
+exclude-ip 203.0.113.7
+
+# The country, city and ASN panels
+geoip-database /geoip/GeoLite2-City.mmdb
+geoip-database /geoip/GeoLite2-ASN.mmdb
+geoip-database /geoip/GeoLite2-Country.mmdb
+
+# Operating systems by the names people know: Windows 10, not Windows NT 10.0
+real-os true
+
+# Keep the last 90 days, so that the statistics don't grow without end
+keep-last 90
+
+# Time distribution in 10-minute steps instead of hours
+hour-spec min
+
+# Read the logs with 2 threads, up to the CPUs the container has
+jobs 2
+```
+
+- The GeoIP databases are MaxMind's free [GeoLite2](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data)
+  ones. The GoAccess container has no network, so download them into `geoip` yourself, and again from time to time
+  to keep them current. GoAccess doesn't start when one of them is missing, and then no report is built: leave the
+  `geoip-database` lines out until the files are there.
+- Leave out the options the script already sets: the log formats, where the report is written and where the
+  statistics are kept.
+- GoAccess reads `goaccessrc` when it starts, so restart the GoAccess container after changing it. Options only
+  apply to the log lines GoAccess reads from then on: to read the logs of a report again with them, use
+  **Rebuild** on the **Stats** page.
+- Every option is in the [GoAccess manual](https://goaccess.io/man).
+
 ### Who can see a report
 
 The report of a proxy host: the users who can see that host, so admins and the users it is shared with. The
