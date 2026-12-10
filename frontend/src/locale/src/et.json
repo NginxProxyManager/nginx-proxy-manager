@@ -125,6 +125,12 @@
 	"acme-servers.description": {
 		"defaultMessage": "Sertifitseerimiskeskused, kust saab lisaks Let's Encryptile ACME kaudu sertifikaate taotleda. Sertifikaati lisades saavad kasutajad valida ühe neist serveritest."
 	},
+	"acme-via-dns": {
+		"defaultMessage": "ACME DNS-iga"
+	},
+	"acme-via-http": {
+		"defaultMessage": "ACME HTTP-ga"
+	},
 	"action.add": {
 		"defaultMessage": "Lisa"
 	},

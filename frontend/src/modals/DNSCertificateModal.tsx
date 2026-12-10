@@ -7,6 +7,7 @@ import Modal from "react-bootstrap/Modal";
 import { createCertificate } from "src/api/backend";
 import { Button, DNSProviderFields, DomainNamesField } from "src/components";
 import { AcmeServerField, FormModal, withAcmeServerId } from "src/components/Form";
+import { useAcmeCertificateLabels } from "src/hooks";
 import { T } from "src/locale";
 import { showObjectSuccess } from "src/notifications";
 
@@ -15,6 +16,7 @@ const showDNSCertificateModal = () => {
 };
 
 const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
+	const labels = useAcmeCertificateLabels();
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,7 +59,7 @@ const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPro
 				<Form>
 					<Modal.Header closeButton>
 						<Modal.Title>
-							<T id="object.add" tData={{ object: "lets-encrypt-via-dns" }} />
+							<T id="object.add" tData={{ object: labels.dns }} />
 						</Modal.Title>
 					</Modal.Header>
 					<Modal.Body className="p-0">

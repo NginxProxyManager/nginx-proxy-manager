@@ -125,6 +125,12 @@
 	"acme-servers.description": {
 		"defaultMessage": "Autoridades Certificadoras das quais certificados podem ser solicitados via ACME, além do Let's Encrypt. Ao adicionar um certificado, os usuários podem escolher um desses servidores."
 	},
+	"acme-via-dns": {
+		"defaultMessage": "ACME via DNS"
+	},
+	"acme-via-http": {
+		"defaultMessage": "ACME via HTTP"
+	},
 	"action.add": {
 		"defaultMessage": "Adicionar"
 	},

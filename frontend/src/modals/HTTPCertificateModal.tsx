@@ -8,6 +8,7 @@ import Modal from "react-bootstrap/Modal";
 import { createCertificate, testHttpCertificate } from "src/api/backend";
 import { Button, DomainNamesField } from "src/components";
 import { AcmeServerField, FormModal, withAcmeServerId } from "src/components/Form";
+import { useAcmeCertificateLabels } from "src/hooks";
 import { T } from "src/locale";
 import { showObjectSuccess } from "src/notifications";
 
@@ -16,6 +17,7 @@ const showHTTPCertificateModal = () => {
 };
 
 const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
+	const labels = useAcmeCertificateLabels();
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -129,7 +131,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 				<Form>
 					<Modal.Header closeButton>
 						<Modal.Title>
-							<T id="object.add" tData={{ object: "lets-encrypt-via-http" }} />
+							<T id="object.add" tData={{ object: labels.http }} />
 						</Modal.Title>
 					</Modal.Header>
 					<Modal.Body className="p-0">

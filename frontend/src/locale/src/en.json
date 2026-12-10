@@ -125,6 +125,12 @@
 	"acme-servers.description": {
 		"defaultMessage": "Certificate Authorities that certificates can be requested from with ACME, in addition to Let's Encrypt. When adding a certificate, users can choose one of these servers."
 	},
+	"acme-via-dns": {
+		"defaultMessage": "ACME via DNS"
+	},
+	"acme-via-http": {
+		"defaultMessage": "ACME via HTTP"
+	},
 	"action.add": {
 		"defaultMessage": "Add"
 	},

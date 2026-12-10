@@ -125,6 +125,12 @@
 	"acme-servers.description": {
 		"defaultMessage": "Các Tổ chức chứng thực có thể yêu cầu chứng chỉ qua ACME, ngoài Let's Encrypt. Khi thêm chứng chỉ, người dùng có thể chọn một trong các máy chủ này."
 	},
+	"acme-via-dns": {
+		"defaultMessage": "ACME qua DNS"
+	},
+	"acme-via-http": {
+		"defaultMessage": "ACME qua HTTP"
+	},
 	"action.add": {
 		"defaultMessage": "Thêm"
 	},

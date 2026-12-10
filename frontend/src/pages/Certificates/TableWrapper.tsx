@@ -3,7 +3,7 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteCertificate, downloadCertificate } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useCertificates } from "src/hooks";
+import { useAcmeCertificateLabels, useCertificates } from "src/hooks";
 import { T } from "src/locale";
 import {
 	showCustomCertificateModal,
@@ -19,6 +19,7 @@ import Table from "./Table";
 
 export default function TableWrapper() {
 	const [search, setSearch] = useState("");
+	const acmeLabels = useAcmeCertificateLabels();
 	const { isFetching, isLoading, isError, error, data } = useCertificates([
 		"acme_server",
 		"owner",
@@ -110,7 +111,7 @@ export default function TableWrapper() {
 														showHTTPCertificateModal();
 													}}
 												>
-													<T id="lets-encrypt-via-http" />
+													<T id={acmeLabels.http} />
 												</a>
 												<a
 													className="dropdown-item"
@@ -120,7 +121,7 @@ export default function TableWrapper() {
 														showDNSCertificateModal();
 													}}
 												>
-													<T id="lets-encrypt-via-dns" />
+													<T id={acmeLabels.dns} />
 												</a>
 												<div className="dropdown-divider" />
 												<a
