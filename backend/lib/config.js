@@ -12,6 +12,8 @@ const legacySqliteClientName = "sqlite3";
 
 let instance = null;
 
+const toBool = (v) => /^(1|true|yes|on)$/i.test((v || "").trim());
+
 // 1. Load from config file first (not recommended anymore)
 // 2. Use config env variables next
 const configure = () => {
@@ -39,8 +41,6 @@ const configure = () => {
 			return;
 		}
 	}
-
-	const toBool = (v) => /^(1|true|yes|on)$/i.test((v || "").trim());
 
 	const envMysqlHost = process.env.DB_MYSQL_HOST || null;
 	const envMysqlUser = process.env.DB_MYSQL_USER || null;
@@ -233,6 +233,13 @@ const isDebugMode = () => !!process.env.DEBUG;
 const isCI = () => process.env.CI === "true" && process.env.DEBUG === "true";
 
 /**
+ * Are the traffic stats switched on? GoAccess, which builds them, runs in its own container.
+ *
+ * @returns {boolean}
+ */
+const isStatsEnabled = () => toBool(process.env.STATS_ENABLED);
+
+/**
  * Returns a public key
  *
  * @returns {string}
@@ -275,6 +282,7 @@ export {
 	isMysql,
 	isPostgres,
 	isDebugMode,
+	isStatsEnabled,
 	getPrivateKey,
 	getPublicKey,
 	useLetsencryptStaging,

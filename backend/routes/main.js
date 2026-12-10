@@ -1,5 +1,5 @@
 import express from "express";
-import { isCI } from "../lib/config.js";
+import { isCI, isStatsEnabled } from "../lib/config.js";
 import errs from "../lib/error.js";
 import logRequest from "../lib/express/log-request.js";
 import pjson from "../package.json" with { type: "json" };
@@ -16,6 +16,7 @@ import streamsRoutes from "./nginx/streams.js";
 import reportsRoutes from "./reports.js";
 import schemaRoutes from "./schema.js";
 import settingsRoutes from "./settings.js";
+import statsRoutes from "./stats.js";
 import tokensRoutes from "./tokens.js";
 import usersRoutes from "./users.js";
 import versionRoutes from "./version.js";
@@ -39,6 +40,7 @@ router.get("/", async (_, res /*, next*/) => {
 	res.status(200).send({
 		status: "OK",
 		setup,
+		stats: isStatsEnabled(),
 		version: {
 			major: Number.parseInt(version.shift(), 10),
 			minor: Number.parseInt(version.shift(), 10),
@@ -61,6 +63,11 @@ router.use("/nginx/dead-hosts", deadHostsRoutes);
 router.use("/nginx/streams", streamsRoutes);
 router.use("/nginx/access-lists", accessListsRoutes);
 router.use("/nginx/certificates", certificatesHostsRoutes);
+
+// Only include the stats routes if the stats are switched on
+if (isStatsEnabled()) {
+	router.use("/stats", statsRoutes);
+}
 
 // Only include CI routes if we're in a CI environment
 if (isCI()) {

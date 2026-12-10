@@ -140,6 +140,12 @@
 	"action.renew": {
 		"defaultMessage": "續期"
 	},
+	"action.retry": {
+		"defaultMessage": "重試"
+	},
+	"action.stats": {
+		"defaultMessage": "統計"
+	},
 	"action.view-details": {
 		"defaultMessage": "查看詳細資訊"
 	},
@@ -451,6 +457,9 @@
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "通訊協定"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "流量統計"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "WebSocket 支援"
@@ -769,6 +778,36 @@
 	},
 	"ssl-certificate": {
 		"defaultMessage": "SSL 憑證"
+	},
+	"stats.all-hosts": {
+		"defaultMessage": "所有主機"
+	},
+	"stats.fallback": {
+		"defaultMessage": "未對應主機的請求"
+	},
+	"stats.off": {
+		"defaultMessage": "此報表已關閉。開啟後，GoAccess 會讀取所有這些主機的存取日誌來建立報表。"
+	},
+	"stats.open": {
+		"defaultMessage": "在新分頁開啟"
+	},
+	"stats.rebuild": {
+		"defaultMessage": "重建"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "這會刪除此報表的統計資料，並從保留的存取日誌重新建立；勾選「包含已輪替的日誌」時也會讀取已輪替的日誌。早於這些日誌的資料將會遺失。"
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "正在重建報表…"
+	},
+	"stats.rotated": {
+		"defaultMessage": "包含已輪替的日誌"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "在建立報表時讀取。若要納入已有統計資料的報表，請重建該報表。"
+	},
+	"stats.rotated.notice": {
+		"defaultMessage": "已輪替的日誌會納入從現在起建立的報表。若要納入已有統計資料的報表，請對該報表使用「重建」。"
 	},
 	"stream": {
 		"defaultMessage": "連接埠轉送"

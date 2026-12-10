@@ -140,6 +140,12 @@
 	"action.renew": {
 		"defaultMessage": "Yenilə"
 	},
+	"action.retry": {
+		"defaultMessage": "Yenidən cəhd et"
+	},
+	"action.stats": {
+		"defaultMessage": "Statistika"
+	},
 	"action.view-details": {
 		"defaultMessage": "Ətraflı bax"
 	},
@@ -451,6 +457,9 @@
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protokollar"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Trafik statistikası"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Websocket dəstəyi"
@@ -769,6 +778,36 @@
 	},
 	"ssl-certificate": {
 		"defaultMessage": "SSL sertifikatı"
+	},
+	"stats.all-hosts": {
+		"defaultMessage": "Bütün hostlar"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Hostsuz sorğular"
+	},
+	"stats.off": {
+		"defaultMessage": "Bu hesabat söndürülüb. Yandırıldıqda GoAccess onu qurmaq üçün bütün bu hostların giriş loqlarını oxuyur."
+	},
+	"stats.open": {
+		"defaultMessage": "Yeni vərəqdə aç"
+	},
+	"stats.rebuild": {
+		"defaultMessage": "Yenidən qur"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "Bu, hesabatın statistikasını silir və onu saxlanılan giriş loqlarından yenidən qurur, \"Rotasiya olunmuş loqları daxil et\" seçiləndə rotasiya olunmuşlar da daxil olmaqla. Bu loqlardan köhnə olan hər şey itir."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Hesabat yenidən qurulur…"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Rotasiya olunmuş loqları daxil et"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Hesabat qurulanda oxunur. Statistikası olan hesabata daxil etmək üçün onu yenidən qurun."
+	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Rotasiya olunmuş loqlar bundan sonra qurulan hesabatlara daxil olur. Onları statistikası olan hesabata daxil etmək üçün həmin hesabatda \"Yenidən qur\" düyməsindən istifadə edin."
 	},
 	"stream": {
 		"defaultMessage": "Axın"

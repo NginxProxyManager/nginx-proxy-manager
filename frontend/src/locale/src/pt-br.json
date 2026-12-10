@@ -140,6 +140,12 @@
 	"action.renew": {
 		"defaultMessage": "Renovar"
 	},
+	"action.retry": {
+		"defaultMessage": "Tentar novamente"
+	},
+	"action.stats": {
+		"defaultMessage": "Estatísticas"
+	},
 	"action.view-details": {
 		"defaultMessage": "Ver Detalhes"
 	},
@@ -451,6 +457,9 @@
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protocolos"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Estatísticas de tráfego"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Suporte a WebSockets"
@@ -769,6 +778,36 @@
 	},
 	"ssl-certificate": {
 		"defaultMessage": "Certificado SSL"
+	},
+	"stats.all-hosts": {
+		"defaultMessage": "Todos os hosts"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Requisições sem host"
+	},
+	"stats.off": {
+		"defaultMessage": "Este relatório está desligado. Ao ligá-lo, o GoAccess lê os logs de acesso de todos esses hosts para montá-lo."
+	},
+	"stats.open": {
+		"defaultMessage": "Abrir em nova aba"
+	},
+	"stats.rebuild": {
+		"defaultMessage": "Reconstruir"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "Isso apaga as estatísticas deste relatório e o reconstrói a partir dos logs de acesso guardados, incluindo os rotacionados quando \"Incluir logs rotacionados\" estiver marcado. O que for mais antigo que esses logs será perdido."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Reconstruindo o relatório…"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Incluir logs rotacionados"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Lidos quando um relatório é criado. Para incluí-los em um relatório que já tem estatísticas, reconstrua-o."
+	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Os logs rotacionados entram nos relatórios criados a partir de agora. Para incluí-los em um relatório que já tem estatísticas, use Reconstruir nele."
 	},
 	"stream": {
 		"defaultMessage": "Stream"

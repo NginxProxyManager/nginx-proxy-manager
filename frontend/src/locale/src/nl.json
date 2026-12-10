@@ -140,6 +140,12 @@
 	"action.renew": {
 		"defaultMessage": "Vernieuwen"
 	},
+	"action.retry": {
+		"defaultMessage": "Opnieuw proberen"
+	},
+	"action.stats": {
+		"defaultMessage": "Statistieken"
+	},
 	"action.view-details": {
 		"defaultMessage": "Details weergeven"
 	},
@@ -451,6 +457,9 @@
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protocollen"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Verkeersstatistieken"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Websockets-ondersteuning"
@@ -770,6 +779,36 @@
 	"ssl-certificate": {
 		"defaultMessage": "SSL-certificaat"
 	},
+	"stats.all-hosts": {
+		"defaultMessage": "Alle hosts"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Verzoeken zonder host"
+	},
+	"stats.off": {
+		"defaultMessage": "Dit rapport is uitgeschakeld. Na het inschakelen leest GoAccess de toegangslogboeken van al deze hosts om het op te bouwen."
+	},
+	"stats.open": {
+		"defaultMessage": "Openen in nieuw tabblad"
+	},
+	"stats.rebuild": {
+		"defaultMessage": "Opnieuw opbouwen"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "Dit verwijdert de statistieken van dit rapport en bouwt het opnieuw op uit de bewaarde toegangslogboeken, ook de geroteerde als \"Geroteerde logboeken meenemen\" is aangevinkt. Alles wat ouder is dan die logboeken gaat verloren."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Rapport wordt opnieuw opgebouwd…"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Geroteerde logboeken meenemen"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Worden gelezen wanneer een rapport wordt opgebouwd. Bouw een rapport dat al statistieken heeft opnieuw op om ze erin op te nemen."
+	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Geroteerde logboeken gaan mee in de rapporten die vanaf nu worden opgebouwd. Gebruik \"Opnieuw opbouwen\" om ze op te nemen in een rapport dat al statistieken heeft."
+	},
 	"stream": {
 		"defaultMessage": "Stream"
 	},
@@ -852,4 +891,3 @@
 		"defaultMessage": "Gebruikers"
 	}
 }
-

@@ -218,6 +218,192 @@ You can customise the logrotate configuration through a mount (if your custom co
 
 For reference, the default configuration can be found [here](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/etc/logrotate.d/nginx-proxy-manager).
 
+## Traffic stats
+
+Nginx Proxy Manager can show live traffic stats for the proxy hosts you choose, in a [GoAccess](https://goaccess.io)
+report. It is off by default, and GoAccess runs in its own container next to Nginx Proxy Manager, so nothing changes
+if you don't use it.
+
+1. Switch the stats on and add the GoAccess container to your stack:
+
+   ```yml
+   services:
+     app:
+       image: 'jc21/nginx-proxy-manager:{{VERSION}}'
+       environment:
+         STATS_ENABLED: 'true'
+       volumes:
+         - ./data:/data
+         - ./letsencrypt:/etc/letsencrypt
+       # ...
+     goaccess:
+       image: 'allinurl/goaccess:1.13.1'
+       restart: unless-stopped
+       depends_on:
+         - app
+       entrypoint: ['/bin/sh', '/data/stats/goaccess.sh']
+       network_mode: 'none'
+       volumes:
+         - ./data/logs:/data/logs:ro
+         - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
+         - ./data/stats:/data/stats
+   ```
+
+   The folders on the left must be the ones Nginx Proxy Manager uses for `/data`. Keep `network_mode: 'none'`:
+   the GoAccess container only shares files with Nginx Proxy Manager, so it needs no network, and what it reads
+   from your logs can't leave it.
+
+2. Edit a proxy host and switch on **Traffic Stats** in the Details tab.
+3. Open **Stats** from the host's menu. The report updates live, follows the theme of the admin UI and goes by the
+   first domain name of the host.
+
+Admins also get a **Stats** page in the menu, after **Logs**. It shows the report of any host that has the stats
+switched on, without leaving the admin UI, and **Open in new tab** gives the report a page of its own.
+
+The first report takes a moment: GoAccess has to pick up the change and read the host's log first, up to a minute
+on a busy host. Until then the page says the stats are being prepared and reloads by itself.
+
+With `STATS_ENABLED` on, Nginx Proxy Manager writes the
+[script](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/develop/docker/rootfs/usr/share/nginx-proxy-manager/stats/goaccess.sh)
+the GoAccess container runs to `data/stats/goaccess.sh` on every start, so it always matches your version. Every
+10 seconds the script starts GoAccess for the hosts that have the report switched on, and stops it for the others.
+Each report keeps its statistics in its own folder in `data/stats`, named after the host id or after the report,
+so they survive restarts and log rotation.
+
+### Reports over all hosts
+
+The **Stats** page also offers five reports that are not about one proxy host. Each is off until an admin picks
+it on the page and switches it on:
+
+| Report | What it reads |
+| --- | --- |
+| Proxy Hosts | The log of every proxy host, including the ones without **Traffic Stats** |
+| Redirection Hosts | The log of every redirection host |
+| 404 Hosts | The log of every 404 host |
+| Default Site | `default-host_access.log`: requests for a name no host answers to, once **Default Site** in the settings is anything but the Congratulations page |
+| Unmatched Requests | `fallback_http_access.log`: the same requests while **Default Site** is the Congratulations page |
+
+Each one that is on is one more GoAccess process reading every log in its row, so on a busy install switch on
+only the ones you look at.
+
+While a report has no log entry to read, the page says "No log entries yet" in its place, as the **Logs** page
+does, and opens the report by itself once there is one. This goes for the report of a proxy host that has had no
+request yet too.
+
+**Include rotated logs** makes a report start from the logs that were already rotated (`*.log.1`, `*.log.2.gz`
+and so on) instead of from the current one only. It applies to every report, but only when the report is built,
+which takes longer the more history there is: GoAccess can't tell which of their lines a report that already has
+statistics has counted.
+
+**Rebuild**, next to **Open in new tab**, builds the report on the page again from its logs, the rotated ones too
+when they are included. Use it after checking **Include rotated logs** to bring the history into a report that
+already has statistics. The statistics of the report are deleted first, so anything older than the oldest log
+logrotate has kept is lost. Until the report is built again, it says the stats are being prepared.
+
+The page keeps these choices in `data/stats/reports.conf`, which the GoAccess container reads.
+
+### GoAccess options
+
+GoAccess reads `~/.goaccessrc` before its command line, for every report. Mount a file there to leave your own
+traffic out, add the country, city and ASN panels, and more:
+
+```yml
+services:
+  goaccess:
+    image: 'allinurl/goaccess:1.13.1'
+    restart: unless-stopped
+    depends_on:
+      - app
+    entrypoint: ['/bin/sh', '/data/stats/goaccess.sh']
+    network_mode: 'none'
+    environment:
+      # "Last Updated" and the clock of the report in your time zone instead of UTC
+      TZ: 'Europe/London'
+    volumes:
+      - ./data/logs:/data/logs:ro
+      - ./data/nginx/proxy_host:/data/nginx/proxy_host:ro
+      - ./data/stats:/data/stats
+      - ./goaccessrc:/root/.goaccessrc:ro
+      - ./geoip:/geoip:ro
+```
+
+And next to it, `goaccessrc`:
+
+```
+# Leave out your own traffic: one IP or one range a line, no CIDR
+exclude-ip 192.168.0.1-192.168.255.254
+exclude-ip 203.0.113.7
+
+# The country, city and ASN panels
+geoip-database /geoip/GeoLite2-City.mmdb
+geoip-database /geoip/GeoLite2-ASN.mmdb
+geoip-database /geoip/GeoLite2-Country.mmdb
+
+# Operating systems by the names people know: Windows 10, not Windows NT 10.0
+real-os true
+
+# Keep the last 90 days, so that the statistics don't grow without end
+keep-last 90
+
+# Time distribution in 10-minute steps instead of hours
+hour-spec min
+
+# Read the logs with 2 threads, up to the CPUs the container has
+jobs 2
+
+# 20 rows a panel in the report instead of 10
+html-prefs {"perPage":20}
+```
+
+- The GeoIP databases are MaxMind's free [GeoLite2](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data)
+  ones. The GoAccess container has no network, so download them into `geoip` yourself, and again from time to time
+  to keep them current. GoAccess doesn't start when one of them is missing, and then no report is built: leave the
+  `geoip-database` lines out until the files are there.
+- Leave out the options the script already sets: the log formats, where the report is written and where the
+  statistics are kept.
+- GoAccess reads `goaccessrc` when it starts, so restart the GoAccess container after changing it. Options only
+  apply to the log lines GoAccess reads from then on: to read the logs of a report again with them, use
+  **Rebuild** on the **Stats** page.
+- Without `html-prefs`, a report shows 10 rows a panel and, inside the **Stats** page, each chart above its table
+  (`"layout":"vertical"`). What `html-prefs` sets comes first, in the **Stats** page and in a tab of its own, before
+  these and before what is saved in the browser, apart from the theme, which follows the admin UI. It only changes
+  how the report looks: restarting the GoAccess container is enough, no **Rebuild** needed.
+- Every option is in the [GoAccess manual](https://goaccess.io/man).
+
+### Who can see a report
+
+The report of a proxy host: the users who can see that host, so admins and the users it is shared with. The
+reports over all hosts, and the **Stats** page: admins only, as they show the traffic of every user's hosts.
+
+A browser can't send your session with a page it opens, so **Stats** asks the API for a ticket and puts it in a
+cookie for `/stats/`. The ticket is not your session. It lasts an hour and opens nothing but the reports of the
+hosts you can see, because a browser sends a cookie to every port of a hostname, and so to any other service that
+shares the hostname of the admin UI.
+
+Nginx Proxy Manager checks the ticket with the API each time it serves a report or opens its live updates, so a
+report closes for a user once the host is no longer shared with them. Live updates that are already open keep
+coming until that tab is closed.
+
+The live updates are only opened for a page of the admin UI itself. A browser would otherwise let a page of any
+other service on the same domain open them with your cookie and read them.
+
+### Turning it off
+
+Switch a report off, on its proxy host or on the **Stats** page, and GoAccess stops for it within 10 seconds. Its
+statistics stay in its folder in `data/stats` until you delete that folder. To turn the stats off altogether, remove `STATS_ENABLED`
+and the GoAccess container.
+
+### Troubleshooting
+
+- **The stats stay on "Preparing the stats"**: GoAccess hasn't written the report. Check that the GoAccess container
+  is running and look at its logs. A report from a bookmark also stays there while it has no log to read.
+- **403 Forbidden**: the ticket has expired, the report is switched off, or you can't see it. Open the report again
+  from the host's menu or from the **Stats** page.
+- **The report doesn't update**: check the logs of the GoAccess container.
+- **The report stays on its loading screen behind another reverse proxy**: the live updates are refused when the
+  address in your browser is not the host the request arrives for. Have that proxy pass the `Host` header on, or
+  set `X-Forwarded-Host`.
+
 ## Enabling the geoip2 module
 
 To enable the geoip2 module, you can create the custom configuration file `/data/nginx/custom/root_top.conf` and include the following snippet:
