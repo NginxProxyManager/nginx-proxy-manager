@@ -42,6 +42,30 @@ chownit() {
 	fi
 }
 
+# For a folder whose files come from the image, such as certbot's site-packages. On overlayfs,
+# Docker's default storage driver, chown first copies each file whole into the container layer
+# and syncs it to disk, so the time goes into waiting on the disk rather than into chown.
+# Several chowns at a time finish much sooner: 4 per CPU the container may run on, as they
+# mostly wait on the disk, each given 4 times as many files as there are chowns running. The
+# folder itself is changed last, so a run that is cut short is not SKIPPED at the next start
+# but done again.
+chownit_parallel() {
+	local dir="$1"
+
+	local have jobs
+	have="$(stat -c '%u:%g' "$dir")"
+	jobs="$(($(nproc) * 4))"
+	echo "- $dir ... "
+
+	if [ "$have" != "$PUID:$PGID" ]; then
+		find "$dir" -mindepth 1 -print0 | xargs -0 -r -P "$jobs" -n "$((jobs * 4))" chown -h "$PUID:$PGID"
+		chown "$PUID:$PGID" "$dir"
+		echo "    DONE"
+	else
+		echo "    SKIPPED"
+	fi
+}
+
 for loc in "${locations[@]}"; do
 	chownit "$loc"
 done
@@ -63,6 +87,6 @@ else
 
 	# Handle all site-packages directories efficiently
 	find /opt/certbot/lib -type d -name "site-packages" | while read -r SITE_PACKAGES_DIR; do
-		chownit "$SITE_PACKAGES_DIR"
+		chownit_parallel "$SITE_PACKAGES_DIR"
 	done
 fi
