@@ -98,6 +98,33 @@
 	"access-lists": {
 		"defaultMessage": "Access Lists"
 	},
+	"acme-server": {
+		"defaultMessage": "ACME Server"
+	},
+	"acme-server.ca-bundle": {
+		"defaultMessage": "CA Bundle"
+	},
+	"acme-server.ca-bundle.help": {
+		"defaultMessage": "Optional. The PEM root certificate(s) to trust when connecting to this ACME server, for a private Certificate Authority. When set, it replaces the default trusted roots for this server. Leave empty for publicly trusted servers."
+	},
+	"acme-server.default": {
+		"defaultMessage": "Let's Encrypt (default)"
+	},
+	"acme-server.directory-url": {
+		"defaultMessage": "Directory URL"
+	},
+	"acme-server.directory-url.help": {
+		"defaultMessage": "The ACME directory of the Certificate Authority, for example https://ca.example.com/acme/acme/directory"
+	},
+	"acme-server.directory-url.invalid": {
+		"defaultMessage": "Must be an https:// URL"
+	},
+	"acme-servers": {
+		"defaultMessage": "ACME Servers"
+	},
+	"acme-servers.description": {
+		"defaultMessage": "Certificate Authorities that certificates can be requested from with ACME, in addition to Let's Encrypt. When adding a certificate, users can choose one of these servers."
+	},
 	"action.add": {
 		"defaultMessage": "Add"
 	},
@@ -184,6 +211,12 @@
 	},
 	"certificates": {
 		"defaultMessage": "Certificates"
+	},
+	"certificates.acme-server": {
+		"defaultMessage": "Certificate Authority"
+	},
+	"certificates.acme-server.description": {
+		"defaultMessage": "The ACME server that issues and renews this certificate. It can't be changed later."
 	},
 	"certificates.custom": {
 		"defaultMessage": "Custom Certificate"

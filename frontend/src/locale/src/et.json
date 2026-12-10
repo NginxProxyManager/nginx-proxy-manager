@@ -98,6 +98,33 @@
 	"access-lists": {
 		"defaultMessage": "Juurdepääsuloendid"
 	},
+	"acme-server": {
+		"defaultMessage": "ACME server"
+	},
+	"acme-server.ca-bundle": {
+		"defaultMessage": "CA komplekt"
+	},
+	"acme-server.ca-bundle.help": {
+		"defaultMessage": "Valikuline. PEM-vormingus juursertifikaat(id), mida selle ACME serveriga ühendudes usaldada, privaatse sertifitseerimiskeskuse jaoks. Kui see on määratud, asendab see selle serveri jaoks vaikimisi usaldatud juured. Avalikult usaldatud serverite puhul jäta tühjaks."
+	},
+	"acme-server.default": {
+		"defaultMessage": "Let's Encrypt (vaikimisi)"
+	},
+	"acme-server.directory-url": {
+		"defaultMessage": "Kataloogi URL"
+	},
+	"acme-server.directory-url.help": {
+		"defaultMessage": "Sertifitseerimiskeskuse ACME kataloog, näiteks https://ca.example.com/acme/acme/directory"
+	},
+	"acme-server.directory-url.invalid": {
+		"defaultMessage": "Peab olema https:// URL"
+	},
+	"acme-servers": {
+		"defaultMessage": "ACME serverid"
+	},
+	"acme-servers.description": {
+		"defaultMessage": "Sertifitseerimiskeskused, kust saab lisaks Let's Encryptile ACME kaudu sertifikaate taotleda. Sertifikaati lisades saavad kasutajad valida ühe neist serveritest."
+	},
 	"action.add": {
 		"defaultMessage": "Lisa"
 	},
@@ -184,6 +211,12 @@
 	},
 	"certificates": {
 		"defaultMessage": "Sertifikaadid"
+	},
+	"certificates.acme-server": {
+		"defaultMessage": "Sertifitseerimiskeskus"
+	},
+	"certificates.acme-server.description": {
+		"defaultMessage": "ACME server, mis selle sertifikaadi väljastab ja uuendab. Seda ei saa hiljem muuta."
 	},
 	"certificates.custom": {
 		"defaultMessage": "Kohandatud sertifikaat"

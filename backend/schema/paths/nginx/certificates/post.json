@@ -26,6 +26,9 @@
 						"domain_names": {
 							"$ref": "../../../components/certificate-object.json#/properties/domain_names"
 						},
+						"acme_server_id": {
+							"$ref": "../../../components/certificate-object.json#/properties/acme_server_id"
+						},
 						"meta": {
 							"$ref": "../../../components/certificate-object.json#/properties/meta"
 						}

@@ -41,6 +41,21 @@
 			"type": "string",
 			"example": "2025-10-28T04:17:54.000Z"
 		},
+		"acme_server_id": {
+			"description": "ACME server the certificate was issued by. Null means Let's Encrypt, or the server set by the LE_SERVER environment variable.",
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"$ref": "../common.json#/properties/id"
+				}
+			],
+			"example": null
+		},
+		"acme_server": {
+			"$ref": "./acme-server-object.json"
+		},
 		"owner": {
 			"$ref": "./user-object.json"
 		},

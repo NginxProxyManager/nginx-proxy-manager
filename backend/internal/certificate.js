@@ -7,6 +7,7 @@ import moment from "moment";
 import { ProxyAgent } from "proxy-agent";
 import tempWrite from "temp-write";
 import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
+import { buildAcmeArgs } from "../lib/acme.js";
 import { installPlugin } from "../lib/certbot.js";
 import { useLetsencryptServer, useLetsencryptStaging } from "../lib/config.js";
 import error from "../lib/error.js";
@@ -15,6 +16,7 @@ import { debug, ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
 import tokenModel from "../models/token.js";
 import userModel from "../models/user.js";
+import internalAcmeServer from "./acme-server.js";
 import internalAuditLog from "./audit-log.js";
 import internalHost from "./host.js";
 import internalNginx from "./nginx.js";
@@ -286,6 +288,18 @@ const internalCertificate = {
 			data.nice_name = data.domain_names.join(", ");
 		}
 
+		if (data.acme_server_id) {
+			if (data.provider !== "letsencrypt") {
+				throw new error.ValidationError("An ACME server can only be chosen for ACME certificates");
+			}
+			const acmeServer = await internalAcmeServer.getInternal(data.acme_server_id);
+			if (!acmeServer || acmeServer.is_deleted) {
+				throw new error.ValidationError("The chosen ACME server does not exist");
+			}
+		} else {
+			data.acme_server_id = null;
+		}
+
 		// this command really should clean up and delete the cert if it can't fully succeed
 		const certificate = await certificateModel.query().insertAndFetch(data);
 
@@ -309,7 +323,7 @@ const internalCertificate = {
 				const user = await userModel.query().where("is_deleted", 0).andWhere("id", data.owner_user_id).first();
 				if (!user?.email) {
 					throw new error.ValidationError(
-						"A valid email address must be set on your user account to use Let's Encrypt",
+						"A valid email address must be set on your user account to request ACME certificates",
 					);
 				}
 
@@ -457,7 +471,7 @@ const internalCertificate = {
 			.query()
 			.where("is_deleted", 0)
 			.andWhere("id", data.id)
-			.allowGraph("[owner,proxy_hosts,redirection_hosts,dead_hosts,streams]")
+			.allowGraph("[acme_server,owner,proxy_hosts,redirection_hosts,dead_hosts,streams]")
 			.first();
 
 		if (accessData.permission_visibility !== "all") {
@@ -481,6 +495,12 @@ const internalCertificate = {
 	},
 
 	cleanExpansions: (row) => {
+		if (row.acme_server) {
+			// The CA bundle and other server details are for admins, from the ACME servers endpoint
+			row.acme_server = _.pick(row.acme_server, ["id", "name", "directory_url"]);
+		} else if (typeof row.acme_server !== "undefined") {
+			delete row.acme_server;
+		}
 		if (typeof row.proxy_hosts !== "undefined") {
 			row.proxy_hosts = utils.omitRows(["is_deleted"])(row.proxy_hosts);
 		}
@@ -659,7 +679,7 @@ const internalCertificate = {
 			.query()
 			.where("is_deleted", 0)
 			.groupBy("id")
-			.allowGraph("[owner,proxy_hosts,redirection_hosts,dead_hosts,streams]")
+			.allowGraph("[acme_server,owner,proxy_hosts,redirection_hosts,dead_hosts,streams]")
 			.orderBy("nice_name", "ASC");
 
 		if (accessData.permission_visibility !== "all") {
@@ -1078,7 +1098,7 @@ const internalCertificate = {
 			args.push("--key-type", certificate.meta.key_type);
 		}
 
-		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id);
+		const adds = await internalCertificate.getAdditionalCertbotArgs(certificate);
 		args.push(...adds.args);
 
 		logger.info(`Command: ${certbotCommand} ${args ? args.join(" ") : ""}`);
@@ -1145,7 +1165,7 @@ const internalCertificate = {
 			args.push("--key-type", certificate.meta.key_type);
 		}
 
-		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id, certificate.meta.dns_provider);
+		const adds = await internalCertificate.getAdditionalCertbotArgs(certificate);
 		args.push(...adds.args);
 
 		logger.info(`Command: ${certbotCommand} ${args ? args.join(" ") : ""}`);
@@ -1219,7 +1239,7 @@ const internalCertificate = {
 			return updatedCertificate;
 		}
 
-		throw new error.ValidationError("Only Let'sEncrypt certificates can be renewed");
+		throw new error.ValidationError("Only ACME certificates can be renewed");
 	},
 
 	/**
@@ -1268,7 +1288,7 @@ const internalCertificate = {
 			args.push("--key-type", certificate.meta.key_type);
 		}
 
-		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id, certificate.meta.dns_provider);
+		const adds = await internalCertificate.getAdditionalCertbotArgs(certificate);
 		args.push(...adds.args);
 
 		logger.info(`Command: ${certbotCommand} ${args ? args.join(" ") : ""}`);
@@ -1351,7 +1371,7 @@ const internalCertificate = {
 			args.push("--key-type", certificate.meta.key_type);
 		}
 
-		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id, certificate.meta.dns_provider);
+		const adds = await internalCertificate.getAdditionalCertbotArgs(certificate);
 		args.push(...adds.args);
 
 		logger.info(`Command: ${certbotCommand} ${args ? args.join(" ") : ""}`);
@@ -1394,12 +1414,13 @@ const internalCertificate = {
 			"--delete-after-revoke",
 		];
 
-		const adds = internalCertificate.getAdditionalCertbotArgs(certificate.id);
-		args.push(...adds.args);
-
-		logger.info(`Command: ${certbotCommand} ${args ? args.join(" ") : ""}`);
-
 		try {
+			// Inside the try: a revoke that can't be set up is logged like one that fails
+			const adds = await internalCertificate.getAdditionalCertbotArgs(certificate);
+			args.push(...adds.args);
+
+			logger.info(`Command: ${certbotCommand} ${args ? args.join(" ") : ""}`);
+
 			const result = await runCertbot(args, adds.opts);
 			await utils.exec(`rm -f '/etc/letsencrypt/credentials/credentials-${certificate.id}' || true`);
 			logger.info(result);
@@ -1593,20 +1614,41 @@ const internalCertificate = {
 		return `other:${result.responsecode}`;
 	},
 
-	getAdditionalCertbotArgs: (certificate_id, dns_provider) => {
-		const args = [];
-		if (useLetsencryptServer() !== null) {
-			args.push("--server", useLetsencryptServer());
-		}
-		if (useLetsencryptStaging() && useLetsencryptServer() === null) {
-			args.push("--staging");
+	/**
+	 * Arguments and process options that every certbot run for a certificate needs: which ACME
+	 * server to use, and any DNS plugin specifics.
+	 *
+	 * @param   {Object}  certificate  the certificate row
+	 * @returns {Promise<{args: String[], opts: Object}>}
+	 */
+	getAdditionalCertbotArgs: async (certificate) => {
+		const certificate_id = certificate.id;
+		const dns_provider = certificate.meta?.dns_provider;
+
+		let server = null;
+		let caBundlePath = null;
+		if (certificate.acme_server_id) {
+			server = await internalAcmeServer.getInternal(certificate.acme_server_id);
+			if (!server) {
+				throw new error.ValidationError(`ACME server #${certificate.acme_server_id} could not be found`);
+			}
+			// Written before every run, so an edited bundle applies to the next renewal
+			caBundlePath = internalAcmeServer.writeCaBundle(server);
 		}
 
-		// For route53, add the credentials file as an environment variable,
-		// inheriting the process env
-		const opts = {};
+		const acme = buildAcmeArgs({
+			server,
+			envServer: useLetsencryptServer(),
+			staging: useLetsencryptStaging(),
+			caBundlePath,
+		});
+		const args = acme.args;
+
+		// Each run gets its own copy of the environment, so a variable set for one
+		// certificate can never leak into the next certbot run.
+		const opts = { env: acme.env };
 		if (certificate_id && dns_provider === "route53") {
-			opts.env = process.env;
+			// For route53, the credentials file is passed as an environment variable
 			opts.env.AWS_CONFIG_FILE = `/etc/letsencrypt/credentials/credentials-${certificate_id}`;
 		}
 

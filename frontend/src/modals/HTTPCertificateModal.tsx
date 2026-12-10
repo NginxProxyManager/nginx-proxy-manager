@@ -7,7 +7,7 @@ import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
 import { createCertificate, testHttpCertificate } from "src/api/backend";
 import { Button, DomainNamesField } from "src/components";
-import { FormModal } from "src/components/Form";
+import { AcmeServerField, FormModal, withAcmeServerId } from "src/components/Form";
 import { T } from "src/locale";
 import { showObjectSuccess } from "src/notifications";
 
@@ -29,7 +29,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 		setErrorMsg(null);
 
 		try {
-			await createCertificate(values);
+			await createCertificate(withAcmeServerId(values));
 			showObjectSuccess("certificate", "saved");
 			remove();
 		} catch (err: any) {
@@ -148,6 +148,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 										setTestResults(null);
 									}}
 								/>
+								<AcmeServerField />
 								<Field name="meta.keyType">
 									{({ field }: any) => (
 										<div className="mb-3">

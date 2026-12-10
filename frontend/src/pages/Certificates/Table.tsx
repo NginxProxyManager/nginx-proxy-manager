@@ -59,14 +59,16 @@ export default function Table({ data, isFetching, onDelete, onRenew, onDownload,
 				cell: (info: any) => {
 					const r = info.getValue();
 					if (r.provider === "letsencrypt") {
+						// Certificates from a custom ACME server show its name in place of Let's Encrypt
+						const issuer = r.acmeServer?.name ? r.acmeServer.name : <T id="lets-encrypt" />;
 						if (r.meta?.dnsChallenge && r.meta?.dnsProvider) {
 							return (
 								<>
-									<T id="lets-encrypt" /> &ndash; {r.meta?.dnsProvider}
+									{issuer} &ndash; {r.meta?.dnsProvider}
 								</>
 							);
 						}
-						return <T id="lets-encrypt" />;
+						return issuer;
 					}
 					if (r.provider === "other") {
 						return <T id="certificates.custom" />;

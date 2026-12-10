@@ -15,7 +15,12 @@ afterEach(() => {
 	fetchMock.mockReset();
 });
 async function openAndTest(domains: string[], payload: Record<string, string>) {
-	fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(payload), { status: 200 }));
+	// The modal also loads the ACME servers list for its Certificate Authority picker
+	fetchMock.mockImplementation(async (url) =>
+		String(url).includes("/nginx/acme-servers")
+			? new Response("[]", { status: 200 })
+			: new Response(JSON.stringify(payload), { status: 200 }),
+	);
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<EasyModal.Provider />
@@ -31,8 +36,9 @@ async function openAndTest(domains: string[], payload: Record<string, string>) {
 		await waitFor(() => expect(input).toHaveValue(""));
 	}
 	fireEvent.click(screen.getByRole("button", { name: "Test" }));
-	await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-	expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ domains });
+	const testCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).includes("/test-http"));
+	await waitFor(() => expect(testCalls()).toHaveLength(1));
+	expect(JSON.parse(String(testCalls()[0][1]?.body))).toEqual({ domains });
 }
 describe("mounted HTTP certificate modal", () => {
 	it("renders a hyphenated result without changing its label", async () => {

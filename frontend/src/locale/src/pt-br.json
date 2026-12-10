@@ -98,6 +98,33 @@
 	"access-lists": {
 		"defaultMessage": "Listas de Acesso"
 	},
+	"acme-server": {
+		"defaultMessage": "Servidor ACME"
+	},
+	"acme-server.ca-bundle": {
+		"defaultMessage": "Pacote de CA"
+	},
+	"acme-server.ca-bundle.help": {
+		"defaultMessage": "Opcional. O(s) certificado(s) raiz em PEM a confiar ao conectar a este servidor ACME, para uma Autoridade Certificadora privada. Quando definido, substitui as raízes confiáveis padrão para este servidor. Deixe em branco para servidores confiáveis publicamente."
+	},
+	"acme-server.default": {
+		"defaultMessage": "Let's Encrypt (padrão)"
+	},
+	"acme-server.directory-url": {
+		"defaultMessage": "URL do Diretório"
+	},
+	"acme-server.directory-url.help": {
+		"defaultMessage": "O diretório ACME da Autoridade Certificadora, por exemplo https://ca.example.com/acme/acme/directory"
+	},
+	"acme-server.directory-url.invalid": {
+		"defaultMessage": "Deve ser uma URL https://"
+	},
+	"acme-servers": {
+		"defaultMessage": "Servidores ACME"
+	},
+	"acme-servers.description": {
+		"defaultMessage": "Autoridades Certificadoras das quais certificados podem ser solicitados via ACME, além do Let's Encrypt. Ao adicionar um certificado, os usuários podem escolher um desses servidores."
+	},
 	"action.add": {
 		"defaultMessage": "Adicionar"
 	},
@@ -184,6 +211,12 @@
 	},
 	"certificates": {
 		"defaultMessage": "Certificados"
+	},
+	"certificates.acme-server": {
+		"defaultMessage": "Autoridade Certificadora"
+	},
+	"certificates.acme-server.description": {
+		"defaultMessage": "O servidor ACME que emite e renova este certificado. Não pode ser alterado depois."
 	},
 	"certificates.custom": {
 		"defaultMessage": "Certificado Personalizado"

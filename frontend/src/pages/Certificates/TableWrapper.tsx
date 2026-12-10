@@ -20,6 +20,7 @@ import Table from "./Table";
 export default function TableWrapper() {
 	const [search, setSearch] = useState("");
 	const { isFetching, isLoading, isError, error, data } = useCertificates([
+		"acme_server",
 		"owner",
 		"dead_hosts",
 		"proxy_hosts",
