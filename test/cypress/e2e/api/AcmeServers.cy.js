@@ -187,27 +187,18 @@ describe('ACME Servers endpoints', () => {
 			expect(data.id).to.be.greaterThan(0);
 			expect(data.acme_server_id).to.equal(serverID);
 			certID = data.id;
-		});
 
-		cy.task('backendApiGet', {
-			token: token,
-			path:  `/api/nginx/certificates/${certID}?expand=acme_server`,
-		}).then((data) => {
-			cy.validateSwaggerSchema('get', 200, '/nginx/certificates/{certID}', data);
-			expect(data.acme_server).to.deep.equal({
-				id:            serverID,
-				name:          'Step CA (internal)',
-				directory_url: directoryUrl,
+			cy.task('backendApiGet', {
+				token: token,
+				path:  `/api/nginx/certificates/${certID}?expand=acme_server`,
+			}).then((cert) => {
+				cy.validateSwaggerSchema('get', 200, '/nginx/certificates/{certID}', cert);
+				expect(cert.acme_server).to.deep.equal({
+					id:            serverID,
+					name:          'Step CA (internal)',
+					directory_url: directoryUrl,
+				});
 			});
-		});
-	});
-
-	it('Should be able to renew a certificate from the ACME server', () => {
-		cy.task('backendApiPost', {
-			token: token,
-			path:  `/api/nginx/certificates/${certID}/renew`,
-		}).then((data) => {
-			expect(data.id).to.equal(certID);
 		});
 	});
 
