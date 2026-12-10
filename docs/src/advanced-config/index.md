@@ -350,6 +350,9 @@ hour-spec min
 
 # Read the logs with 2 threads, up to the CPUs the container has
 jobs 2
+
+# 20 rows a panel in the report instead of 10
+html-prefs {"perPage":20}
 ```
 
 - The GeoIP databases are MaxMind's free [GeoLite2](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data)
@@ -361,6 +364,10 @@ jobs 2
 - GoAccess reads `goaccessrc` when it starts, so restart the GoAccess container after changing it. Options only
   apply to the log lines GoAccess reads from then on: to read the logs of a report again with them, use
   **Rebuild** on the **Stats** page.
+- Without `html-prefs`, a report shows 10 rows a panel and, inside the **Stats** page, each chart above its table
+  (`"layout":"vertical"`). What `html-prefs` sets comes first, in the **Stats** page and in a tab of its own, before
+  these and before what is saved in the browser, apart from the theme, which follows the admin UI. It only changes
+  how the report looks: restarting the GoAccess container is enough, no **Rebuild** needed.
 - Every option is in the [GoAccess manual](https://goaccess.io/man).
 
 ### Who can see a report
