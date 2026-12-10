@@ -2,7 +2,8 @@
 // The report follows the admin UI theme: dark gray when it is dark, bright when it is light.
 // GoAccess's own theme choice is hidden, the admin UI theme switcher drives it instead.
 // Inside the Stats page the report also leaves out its side bar, which sits next to the admin
-// UI's menu. A report opened in a tab of its own keeps it, with GoAccess's options.
+// UI's menu, and its "Dashboard" heading. A report opened in a tab of its own keeps them, with
+// GoAccess's options.
 // It also sets a few of GoAccess's preferences, unless the GoAccess container sets them.
 (() => {
 	const theme = () => {
@@ -108,7 +109,15 @@
 			"nav, .nav-minibars, .nav-ws-status.mini { display: none !important; }" +
 			".container-fluid { margin-left: auto !important; }" +
 			// The vertical layout keeps a fixed width, a narrow column in a wide frame
-			".container { width: auto !important; }";
+			".container { width: auto !important; }" +
+			// The "Dashboard" heading repeats the title of the Stats page, and on a narrow screen it
+			// only holds the menu button and connection dot hidden above. Without it "Last Updated"
+			// starts the line, the report's title ends it instead of sitting on the line below, and
+			// the header keeps less room above it, under the page's own header.
+			".h-dashboard { display: none !important; }" +
+			".page-header { margin-top: 1rem !important; align-items: center !important; }" +
+			".page-header > div { margin-left: 0 !important; }" +
+			".report-title { position: static !important; }";
 	}
 	document.head.append(style);
 })();
