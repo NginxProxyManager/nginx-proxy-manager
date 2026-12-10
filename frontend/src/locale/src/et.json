@@ -98,6 +98,48 @@
 	"access-lists": {
 		"defaultMessage": "Juurdepääsuloendid"
 	},
+	"acme-server": {
+		"defaultMessage": "ACME server"
+	},
+	"acme-server.ca-bundle": {
+		"defaultMessage": "CA komplekt"
+	},
+	"acme-server.ca-bundle.help": {
+		"defaultMessage": "Valikuline. Lisab need juursertifikaadid Certboti olemasolevatele usaldatud juurtele."
+	},
+	"acme-server.default": {
+		"defaultMessage": "Let's Encrypt (vaikimisi)"
+	},
+	"acme-server.directory-url": {
+		"defaultMessage": "Kataloogi URL"
+	},
+	"acme-server.directory-url.help": {
+		"defaultMessage": "Sertifitseerimiskeskuse ACME kataloog, näiteks https://ca.example.com/acme/acme/directory"
+	},
+	"acme-server.directory-url.invalid": {
+		"defaultMessage": "Peab olema https:// URL"
+	},
+	"acme-server.invalid-selection": {
+		"defaultMessage": "Vali saadaolev sertifitseerimiskeskus."
+	},
+	"acme-server.load-error": {
+		"defaultMessage": "Sertifitseerimiskeskuste laadimine ebaõnnestus."
+	},
+	"acme-server.retry": {
+		"defaultMessage": "Proovi uuesti"
+	},
+	"acme-servers": {
+		"defaultMessage": "ACME serverid"
+	},
+	"acme-servers.description": {
+		"defaultMessage": "Sertifitseerimiskeskused, kust saab lisaks Let's Encryptile ACME kaudu sertifikaate taotleda. Sertifikaati lisades saavad kasutajad valida ühe neist serveritest."
+	},
+	"acme-via-dns": {
+		"defaultMessage": "ACME DNS-iga"
+	},
+	"acme-via-http": {
+		"defaultMessage": "ACME HTTP-ga"
+	},
 	"action.add": {
 		"defaultMessage": "Lisa"
 	},
@@ -184,6 +226,12 @@
 	},
 	"certificates": {
 		"defaultMessage": "Sertifikaadid"
+	},
+	"certificates.acme-server": {
+		"defaultMessage": "Sertifitseerimiskeskus"
+	},
+	"certificates.acme-server.description": {
+		"defaultMessage": "ACME server, mis selle sertifikaadi väljastab ja uuendab. Seda ei saa hiljem muuta."
 	},
 	"certificates.custom": {
 		"defaultMessage": "Kohandatud sertifikaat"

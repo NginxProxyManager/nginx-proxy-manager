@@ -4,6 +4,7 @@
 import { Model } from "objection";
 import db from "../db.js";
 import { convertBoolFieldsToInt, convertIntFieldsToBool } from "../lib/helpers.js";
+import acmeServerModel from "./acme_server.js";
 import deadHostModel from "./dead_host.js";
 import now from "./now_helper.js";
 import proxyHostModel from "./proxy_host.js";
@@ -79,6 +80,14 @@ class Certificate extends Model {
 
 	static get relationMappings() {
 		return {
+			acme_server: {
+				relation: Model.HasOneRelation,
+				modelClass: acmeServerModel,
+				join: {
+					from: "certificate.acme_server_id",
+					to: "acme_server.id",
+				},
+			},
 			owner: {
 				relation: Model.HasOneRelation,
 				modelClass: userModel,

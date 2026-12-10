@@ -98,6 +98,48 @@
 	"access-lists": {
 		"defaultMessage": "Danh sách truy cập"
 	},
+	"acme-server": {
+		"defaultMessage": "Máy chủ ACME"
+	},
+	"acme-server.ca-bundle": {
+		"defaultMessage": "Gói CA"
+	},
+	"acme-server.ca-bundle.help": {
+		"defaultMessage": "Không bắt buộc. Bổ sung các chứng chỉ gốc này vào danh sách tin cậy của Certbot."
+	},
+	"acme-server.default": {
+		"defaultMessage": "Let's Encrypt (mặc định)"
+	},
+	"acme-server.directory-url": {
+		"defaultMessage": "URL thư mục"
+	},
+	"acme-server.directory-url.help": {
+		"defaultMessage": "Thư mục ACME của Tổ chức chứng thực, ví dụ https://ca.example.com/acme/acme/directory"
+	},
+	"acme-server.directory-url.invalid": {
+		"defaultMessage": "Phải là một URL https://"
+	},
+	"acme-server.invalid-selection": {
+		"defaultMessage": "Chọn một tổ chức chứng thực có sẵn."
+	},
+	"acme-server.load-error": {
+		"defaultMessage": "Không thể tải danh sách tổ chức chứng thực."
+	},
+	"acme-server.retry": {
+		"defaultMessage": "Thử lại"
+	},
+	"acme-servers": {
+		"defaultMessage": "Máy chủ ACME"
+	},
+	"acme-servers.description": {
+		"defaultMessage": "Các Tổ chức chứng thực có thể yêu cầu chứng chỉ qua ACME, ngoài Let's Encrypt. Khi thêm chứng chỉ, người dùng có thể chọn một trong các máy chủ này."
+	},
+	"acme-via-dns": {
+		"defaultMessage": "ACME qua DNS"
+	},
+	"acme-via-http": {
+		"defaultMessage": "ACME qua HTTP"
+	},
 	"action.add": {
 		"defaultMessage": "Thêm"
 	},
@@ -184,6 +226,12 @@
 	},
 	"certificates": {
 		"defaultMessage": "Chứng chỉ"
+	},
+	"certificates.acme-server": {
+		"defaultMessage": "Tổ chức chứng thực"
+	},
+	"certificates.acme-server.description": {
+		"defaultMessage": "Máy chủ ACME cấp và gia hạn chứng chỉ này. Không thể thay đổi sau này."
 	},
 	"certificates.custom": {
 		"defaultMessage": "Chứng chỉ tùy chỉnh"
