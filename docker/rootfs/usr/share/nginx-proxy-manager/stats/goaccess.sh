@@ -157,7 +157,7 @@ $(awk 'FNR > 3 && $0 == "# stats" { print FILENAME }' /data/nginx/proxy_host/*.c
 					esac
 				done | goaccess - "$@" --db-path=../history -o ../history/report.json >/dev/null &
 				history=$!
-				trap 'kill $history 2>/dev/null; exit' TERM
+				trap 'kill $history 2>/dev/null; wait $history; exit' TERM
 				wait $history
 				trap - TERM
 				mv ../history/*.db .. 2>/dev/null
