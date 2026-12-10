@@ -59,6 +59,11 @@ chownit_parallel() {
 
 	if [ "$have" != "$PUID:$PGID" ]; then
 		find "$dir" -mindepth 1 -print0 | xargs -0 -r -P "$jobs" -n "$((jobs * 4))" chown -h "$PUID:$PGID"
+		# set -e only sees xargs: stop as well when find could not read the whole folder,
+		# rather than marking it done with files that were never visited
+		if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+			return 1
+		fi
 		chown "$PUID:$PGID" "$dir"
 		echo "    DONE"
 	else
