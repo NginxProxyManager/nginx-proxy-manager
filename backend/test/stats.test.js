@@ -118,6 +118,11 @@ describe("Traffic stats", async () => {
 		}
 		assert.deepEqual(fs.readdirSync(dir).sort(), ["3", "proxy"]);
 		assert.equal(fs.readFileSync(path.join(dir, "proxy"), "utf8"), "");
+
+		// One the container wrote back as root when its script changed, that it hasn't taken yet
+		fs.chmodSync(path.join(dir, "proxy"), 0o444);
+		requestRebuild("proxy", dir);
+		assert.deepEqual(fs.readdirSync(dir).sort(), ["3", "proxy"]);
 	});
 
 	it("read that file back, whatever else is in it", () => {

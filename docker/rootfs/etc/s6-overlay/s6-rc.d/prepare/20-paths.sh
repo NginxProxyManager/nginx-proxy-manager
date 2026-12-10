@@ -45,11 +45,15 @@ chmod 644 /etc/logrotate.d/nginx-proxy-manager
 # or the UI offers reports that have no script to run them.
 read -r stats_enabled <<< "${STATS_ENABLED:-}" || true
 if [ "$(is_true "$stats_enabled")" = '1' ]; then
-	mkdir -p /data/stats
-	cp /usr/share/nginx-proxy-manager/stats/goaccess.sh /data/stats/goaccess.sh
-	# The backend writes which reports are switched on into this folder, and it may not run as
-	# root. The ownership step only goes through /data when /data itself has the wrong owner.
+	# The backend writes which reports are switched on into this folder, and the requests to
+	# build a report again into rebuild/, and it may not run as root. The ownership step only
+	# goes through /data when /data itself has the wrong owner. rebuild/ is made here, before
+	# the script is copied: the GoAccess container runs as root and makes it too when its
+	# script changes, which would leave it to root.
+	mkdir -p /data/stats/rebuild
 	chown "$PUID:$PGID" /data/stats
+	chown -h "$PUID:$PGID" /data/stats/rebuild
+	cp /usr/share/nginx-proxy-manager/stats/goaccess.sh /data/stats/goaccess.sh
 fi
 
 # nginx has not been started yet, so any pid file here is stale. Remove it,

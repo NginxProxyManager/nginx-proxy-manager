@@ -124,7 +124,15 @@ const requestRebuild = (report, dir) => {
 		throw new Error(`Not a report: ${report}`);
 	}
 	fs.mkdirSync(dir, { recursive: true });
-	fs.writeFileSync(path.join(dir, `${report}`), "");
+	// A file already there is a request the container hasn't taken yet. It may be root's: the
+	// container writes the requests it hasn't carried out again when its script changes.
+	try {
+		fs.writeFileSync(path.join(dir, `${report}`), "", { flag: "wx" });
+	} catch (err) {
+		if (err.code !== "EEXIST") {
+			throw err;
+		}
+	}
 };
 
 export { emptyReports, formatReports, logsOf, parseReports, REPORTS, requestRebuild };
