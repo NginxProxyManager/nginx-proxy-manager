@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Either one Authorization or one Access Rule is required"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Access Rule address {address} already exists"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Authorization Usernames must be unique"
 	},

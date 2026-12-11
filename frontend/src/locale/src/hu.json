@@ -377,6 +377,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Legalább egy jogosultság vagy egy hozzáférési szabály szükséges"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "A(z) {address} cím már szerepel a hozzáférési szabályok között"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "A jogosultsági felhasználóneveknek egyedieknek kell lenniük"
 	},

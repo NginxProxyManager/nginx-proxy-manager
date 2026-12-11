@@ -311,6 +311,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "需要至少一个授权或访问规则"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "访问规则中已存在该地址：{address}"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "授权用户名必须唯一"
 	},
