@@ -5,6 +5,7 @@ import * as ptBr from "./pt-br/index";
 import * as en from "./en/index";
 import * as es from "./es/index";
 import * as et from "./et/index";
+import * as eu from "./eu/index";
 import * as fr from "./fr/index";
 import * as ga from "./ga/index";
 import * as id from "./id/index";
@@ -32,6 +33,7 @@ const items: any = {
 	"pt-BR": ptBr,
 	es,
 	et,
+	eu,
 	ja,
 	sk,
 	cs,

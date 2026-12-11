@@ -1,0 +1,854 @@
+{
+	"2fa.backup-codes-remaining": {
+		"defaultMessage": "Geratzen diren berreskuratze-kodeak: {count}"
+	},
+	"2fa.backup-warning": {
+		"defaultMessage": "Gorde berreskuratze-kode hauek leku seguru batean. Kode bakoitza behin bakarrik erabil daiteke."
+	},
+	"2fa.disable": {
+		"defaultMessage": "Desgaitu bi faktoreko autentifikazioa"
+	},
+	"2fa.disable-confirm": {
+		"defaultMessage": "Desgaitu 2FA"
+	},
+	"2fa.disable-warning": {
+		"defaultMessage": "Bi faktoreko autentifikazioa desgaitzen baduzu, zure kontua ez da hain segurua izango."
+	},
+	"2fa.disabled": {
+		"defaultMessage": "Desgaituta"
+	},
+	"2fa.done": {
+		"defaultMessage": "Berreskuratze-kodeak gorde ditut"
+	},
+	"2fa.enable": {
+		"defaultMessage": "Gaitu bi faktoreko autentifikazioa"
+	},
+	"2fa.enabled": {
+		"defaultMessage": "Gaituta"
+	},
+	"2fa.enter-code": {
+		"defaultMessage": "Sartu egiaztapen-kodea"
+	},
+	"2fa.enter-code-disable": {
+		"defaultMessage": "Sartu egiaztapen-kodea desgaitzeko"
+	},
+	"2fa.regenerate": {
+		"defaultMessage": "Sortu berriro"
+	},
+	"2fa.regenerate-backup": {
+		"defaultMessage": "Sortu berriro berreskuratze-kodeak"
+	},
+	"2fa.regenerate-instructions": {
+		"defaultMessage": "Sartu egiaztapen-kode bat berreskuratze-kode berriak sortzeko. Aurreko kodeek balioa galduko dute."
+	},
+	"2fa.secret-key": {
+		"defaultMessage": "Gako sekretua"
+	},
+	"2fa.setup-instructions": {
+		"defaultMessage": "Eskaneatu QR kode hau zure autentifikazio-aplikazioarekin edo sartu gako sekretua eskuz."
+	},
+	"2fa.status": {
+		"defaultMessage": "Egoera"
+	},
+	"2fa.title": {
+		"defaultMessage": "Bi faktoreko autentifikazioa"
+	},
+	"2fa.verify-enable": {
+		"defaultMessage": "Egiaztatu eta gaitu"
+	},
+	"access-list": {
+		"defaultMessage": "Sarbide-zerrenda"
+	},
+	"access-list.access-count": {
+		"defaultMessage": "{count} arau"
+	},
+	"access-list.auth-count": {
+		"defaultMessage": "{count} erabiltzaile"
+	},
+	"access-list.help-rules-last": {
+		"defaultMessage": "Gutxienez arau bat badago, dena ukatzeko arau hau amaieran gehituko da"
+	},
+	"access-list.help.rules-order": {
+		"defaultMessage": "Kontuan izan baimentzeko eta ukatzeko direktibak zehaztu diren hurrenkeran aplikatuko direla."
+	},
+	"access-list.inherit": {
+		"defaultMessage": "Heredatu proxy-ostalariaren ezarpena"
+	},
+	"access-list.inherit.subtitle": {
+		"defaultMessage": "Proxy-ostalariaren sarbide-zerrenda erabiltzen du"
+	},
+	"access-list.pass-auth": {
+		"defaultMessage": "Bidali autentifikazioa helmugako zerbitzarira"
+	},
+	"access-list.public": {
+		"defaultMessage": "Sarbide publikoa"
+	},
+	"access-list.public.subtitle": {
+		"defaultMessage": "Oinarrizko autentifikaziorik ez da behar"
+	},
+	"access-list.rule-source.placeholder": {
+		"defaultMessage": "192.168.1.100 edo 192.168.1.0/24 edo 2001:0db8::/32"
+	},
+	"access-list.satisfy-any": {
+		"defaultMessage": "Nahikoa da bat betetzea"
+	},
+	"access-list.subtitle": {
+		"defaultMessage": "{users} erabiltzaile, {rules} arau · Sortze-data: {date}"
+	},
+	"access-lists": {
+		"defaultMessage": "Sarbide-zerrendak"
+	},
+	"action.add": {
+		"defaultMessage": "Gehitu"
+	},
+	"action.add-location": {
+		"defaultMessage": "Gehitu kokalekua"
+	},
+	"action.allow": {
+		"defaultMessage": "Baimendu"
+	},
+	"action.clear": {
+		"defaultMessage": "Garbitu"
+	},
+	"action.close": {
+		"defaultMessage": "Itxi"
+	},
+	"action.delete": {
+		"defaultMessage": "Ezabatu"
+	},
+	"action.deny": {
+		"defaultMessage": "Ukatu"
+	},
+	"action.disable": {
+		"defaultMessage": "Desgaitu"
+	},
+	"action.download": {
+		"defaultMessage": "Deskargatu"
+	},
+	"action.edit": {
+		"defaultMessage": "Editatu"
+	},
+	"action.enable": {
+		"defaultMessage": "Gaitu"
+	},
+	"action.logs": {
+		"defaultMessage": "Erregistroak"
+	},
+	"action.permissions": {
+		"defaultMessage": "Baimenak"
+	},
+	"action.renew": {
+		"defaultMessage": "Berritu"
+	},
+	"action.view-details": {
+		"defaultMessage": "Ikusi xehetasunak"
+	},
+	"auditlogs": {
+		"defaultMessage": "Auditoretza-erregistroak"
+	},
+	"auto": {
+		"defaultMessage": "Automatikoa"
+	},
+	"cancel": {
+		"defaultMessage": "Utzi"
+	},
+	"certificate": {
+		"defaultMessage": "Ziurtagiria"
+	},
+	"certificate.custom-certificate": {
+		"defaultMessage": "Ziurtagiria"
+	},
+	"certificate.custom-certificate-key": {
+		"defaultMessage": "Ziurtagiriaren gakoa"
+	},
+	"certificate.custom-intermediate": {
+		"defaultMessage": "Bitarteko ziurtagiria"
+	},
+	"certificate.in-use": {
+		"defaultMessage": "Erabiltzen ari da"
+	},
+	"certificate.none.subtitle": {
+		"defaultMessage": "Ez dago ziurtagiririk esleituta"
+	},
+	"certificate.none.subtitle.for-http": {
+		"defaultMessage": "Ostalari honek ez du HTTPS erabiliko"
+	},
+	"certificate.none.title": {
+		"defaultMessage": "Bat ere ez"
+	},
+	"certificate.not-in-use": {
+		"defaultMessage": "Erabili gabe"
+	},
+	"certificate.renew": {
+		"defaultMessage": "Berritu ziurtagiria"
+	},
+	"certificates": {
+		"defaultMessage": "Ziurtagiriak"
+	},
+	"certificates.custom": {
+		"defaultMessage": "Ziurtagiri pertsonalizatua"
+	},
+	"certificates.custom.warning": {
+		"defaultMessage": "Pasahitzez babestutako gako-fitxategiak ezin dira erabili."
+	},
+	"certificates.dns.credentials": {
+		"defaultMessage": "Kredentzialen fitxategiaren edukia"
+	},
+	"certificates.dns.credentials-note": {
+		"defaultMessage": "Plugin honek zure hornitzailearen API tokena edo beste kredentzial batzuk dituen konfigurazio-fitxategi bat behar du"
+	},
+	"certificates.dns.credentials-warning": {
+		"defaultMessage": "Datu hauek testu arrunt gisa gordeko dira datu-basean eta fitxategi batean!"
+	},
+	"certificates.dns.propagation-seconds": {
+		"defaultMessage": "Hedapen-denbora (segundotan)"
+	},
+	"certificates.dns.propagation-seconds-note": {
+		"defaultMessage": "Utzi hutsik pluginaren balio lehenetsia erabiltzeko. DNSa hedatu arte itxaroteko segundo kopurua."
+	},
+	"certificates.dns.provider": {
+		"defaultMessage": "DNS hornitzailea"
+	},
+	"certificates.dns.provider.placeholder": {
+		"defaultMessage": "Hautatu hornitzailea…"
+	},
+	"certificates.dns.warning": {
+		"defaultMessage": "Atal hau erabiltzeko, Certbot eta haren DNS pluginak ezagutu behar dituzu. Irakurri dagokion pluginaren dokumentazioa."
+	},
+	"certificates.http.reachability-404": {
+		"defaultMessage": "Domeinu honetan zerbitzari bat aurkitu da, baina ez dirudi Nginx Proxy Manager denik. Ziurtatu domeinuak NPM instantziaren IP helbidera jotzen duela."
+	},
+	"certificates.http.reachability-failed-to-check": {
+		"defaultMessage": "Ezin izan da irisgarritasuna egiaztatu site24x7.com gunearekiko komunikazio-errore baten ondorioz."
+	},
+	"certificates.http.reachability-not-resolved": {
+		"defaultMessage": "Ez dago zerbitzaririk erabilgarri domeinu honetan. Ziurtatu domeinua badagoela eta NPM instantziaren IP helbidera jotzen duela. Behar izanez gero, konfiguratu 80 atakaren birbidalketa bideratzailean."
+	},
+	"certificates.http.reachability-ok": {
+		"defaultMessage": "Zure zerbitzaria irisgarria da, eta ziurtagiriak sortzeko moduan egon beharko luke."
+	},
+	"certificates.http.reachability-other": {
+		"defaultMessage": "Domeinu honetan zerbitzari bat aurkitu da, baina ustekabeko {code} egoera-kodea itzuli du. NPM zerbitzaria al da? Ziurtatu domeinuak NPM instantziaren IP helbidera jotzen duela."
+	},
+	"certificates.http.reachability-wrong-data": {
+		"defaultMessage": "Domeinu honetan zerbitzari bat aurkitu da, baina ustekabeko datuak itzuli ditu. NPM zerbitzaria al da? Ziurtatu domeinuak NPM instantziaren IP helbidera jotzen duela."
+	},
+	"certificates.http.test-results": {
+		"defaultMessage": "Probaren emaitzak"
+	},
+	"certificates.http.warning": {
+		"defaultMessage": "Domeinu hauek lehendik konfiguratuta egon behar dute instalazio honetara jotzeko."
+	},
+	"certificates.key-type": {
+		"defaultMessage": "Gako mota"
+	},
+	"certificates.key-type-description": {
+		"defaultMessage": "RSA bateragarria da sistema askorekin. ECDSA azkarragoa eta seguruagoa da, baina sistema zahar batzuek baliteke ez onartzea."
+	},
+	"certificates.key-type-ecdsa": {
+		"defaultMessage": "ECDSA 256"
+	},
+	"certificates.key-type-rsa": {
+		"defaultMessage": "RSA 2048"
+	},
+	"certificates.request.subtitle": {
+		"defaultMessage": "Let's Encrypt bidez"
+	},
+	"certificates.request.title": {
+		"defaultMessage": "Eskatu ziurtagiri berria"
+	},
+	"column.access": {
+		"defaultMessage": "Sarbidea"
+	},
+	"column.authorization": {
+		"defaultMessage": "Baimena"
+	},
+	"column.authorizations": {
+		"defaultMessage": "Baimenak"
+	},
+	"column.custom-locations": {
+		"defaultMessage": "Kokaleku pertsonalizatuak"
+	},
+	"column.destination": {
+		"defaultMessage": "Helmuga"
+	},
+	"column.details": {
+		"defaultMessage": "Xehetasunak"
+	},
+	"column.email": {
+		"defaultMessage": "Helbide elektronikoa"
+	},
+	"column.error": {
+		"defaultMessage": "Errorea"
+	},
+	"column.event": {
+		"defaultMessage": "Gertaera"
+	},
+	"column.expires": {
+		"defaultMessage": "Iraungitze-data"
+	},
+	"column.http-code": {
+		"defaultMessage": "HTTP kodea"
+	},
+	"column.incoming-port": {
+		"defaultMessage": "Sarrerako ataka"
+	},
+	"column.name": {
+		"defaultMessage": "Izena"
+	},
+	"column.protocol": {
+		"defaultMessage": "Protokoloa"
+	},
+	"column.provider": {
+		"defaultMessage": "Hornitzailea"
+	},
+	"column.roles": {
+		"defaultMessage": "Rolak"
+	},
+	"column.rules": {
+		"defaultMessage": "Arauak"
+	},
+	"column.satisfy": {
+		"defaultMessage": "Bete beharreko baldintzak"
+	},
+	"column.satisfy-all": {
+		"defaultMessage": "Guztiak"
+	},
+	"column.satisfy-any": {
+		"defaultMessage": "Edozein"
+	},
+	"column.scheme": {
+		"defaultMessage": "Eskema"
+	},
+	"column.source": {
+		"defaultMessage": "Jatorria"
+	},
+	"column.ssl": {
+		"defaultMessage": "SSL"
+	},
+	"column.status": {
+		"defaultMessage": "Egoera"
+	},
+	"created-on": {
+		"defaultMessage": "Sortze-data: {date}"
+	},
+	"dashboard": {
+		"defaultMessage": "Kontrol-panela"
+	},
+	"dead-host": {
+		"defaultMessage": "404 ostalaria"
+	},
+	"dead-hosts": {
+		"defaultMessage": "404 ostalariak"
+	},
+	"dead-hosts.count": {
+		"defaultMessage": "{count} 404 ostalari"
+	},
+	"disabled": {
+		"defaultMessage": "Desgaituta"
+	},
+	"domain-names": {
+		"defaultMessage": "Domeinu-izenak"
+	},
+	"domain-names.max": {
+		"defaultMessage": "Gehienez {count} domeinu-izen"
+	},
+	"domain-names.placeholder": {
+		"defaultMessage": "Hasi idazten domeinu bat gehitzeko…"
+	},
+	"domain-names.wildcards-not-permitted": {
+		"defaultMessage": "Mota honetan ezin da komodinik erabili"
+	},
+	"domain-names.wildcards-not-supported": {
+		"defaultMessage": "Ziurtagiri-emaile honek ez du komodinik onartzen"
+	},
+	"domains.advanced": {
+		"defaultMessage": "Aurreratua"
+	},
+	"domains.force-ssl": {
+		"defaultMessage": "Behartu SSL"
+	},
+	"domains.hsts-enabled": {
+		"defaultMessage": "Gaitu HSTS"
+	},
+	"domains.hsts-subdomains": {
+		"defaultMessage": "Aplikatu HSTS azpidomeinuetan"
+	},
+	"domains.http2-support": {
+		"defaultMessage": "HTTP/2 euskarria"
+	},
+	"domains.trust-forwarded-proto": {
+		"defaultMessage": "Fidatu aurreko proxyaren X-Forwarded-Proto eta X-Forwarded-Scheme goiburuez"
+	},
+	"domains.use-dns": {
+		"defaultMessage": "Erabili DNS bidezko egiaztapena"
+	},
+	"email-address": {
+		"defaultMessage": "Helbide elektronikoa"
+	},
+	"empty-search": {
+		"defaultMessage": "Ez da emaitzarik aurkitu"
+	},
+	"empty-subtitle": {
+		"defaultMessage": "Bat sortu nahi duzu?"
+	},
+	"enabled": {
+		"defaultMessage": "Gaituta"
+	},
+	"error.access.at-least-one": {
+		"defaultMessage": "Gutxienez baimen bat edo sarbide-arau bat behar da"
+	},
+	"error.access.duplicate-usernames": {
+		"defaultMessage": "Baimenetako erabiltzaile-izenak ezin dira errepikatu"
+	},
+	"error.invalid-auth": {
+		"defaultMessage": "Helbide elektronikoa edo pasahitza okerra da"
+	},
+	"error.invalid-domain": {
+		"defaultMessage": "Domeinu baliogabea: {domain}"
+	},
+	"error.invalid-email": {
+		"defaultMessage": "Helbide elektroniko baliogabea"
+	},
+	"error.max-character-length": {
+		"defaultMessage": "Gehienezko luzera: {max} karaktere"
+	},
+	"error.max-domains": {
+		"defaultMessage": "Domeinu gehiegi. Gehienez: {max}"
+	},
+	"error.maximum": {
+		"defaultMessage": "Gehienez: {max}"
+	},
+	"error.min-character-length": {
+		"defaultMessage": "Gutxieneko luzera: {min} karaktere"
+	},
+	"error.minimum": {
+		"defaultMessage": "Gutxienez: {min}"
+	},
+	"error.passwords-must-match": {
+		"defaultMessage": "Pasahitzek berdinak izan behar dute"
+	},
+	"error.required": {
+		"defaultMessage": "Eremu hau nahitaezkoa da"
+	},
+	"expires.on": {
+		"defaultMessage": "Iraungitze-data: {date}"
+	},
+	"footer.github-fork": {
+		"defaultMessage": "Sortu proiektuaren fork bat GitHuben"
+	},
+	"form.unsaved-changes": {
+		"defaultMessage": "Aldaketak gorde gabe daude. Baztertu nahi dituzu?"
+	},
+	"host.flags.block-exploits": {
+		"defaultMessage": "Blokeatu ustiapen-teknika ohikoenak"
+	},
+	"host.flags.cache-assets": {
+		"defaultMessage": "Gorde baliabideak cachean"
+	},
+	"host.flags.preserve-path": {
+		"defaultMessage": "Mantendu bide-izena"
+	},
+	"host.flags.protocols": {
+		"defaultMessage": "Protokoloak"
+	},
+	"host.flags.websockets-upgrade": {
+		"defaultMessage": "WebSocket euskarria"
+	},
+	"host.forward-port": {
+		"defaultMessage": "Helmugako ataka"
+	},
+	"host.forward-scheme": {
+		"defaultMessage": "Helmugako eskema"
+	},
+	"hosts": {
+		"defaultMessage": "Ostalariak"
+	},
+	"http-only": {
+		"defaultMessage": "HTTP soilik"
+	},
+	"lets-encrypt": {
+		"defaultMessage": "Let's Encrypt"
+	},
+	"lets-encrypt-via-dns": {
+		"defaultMessage": "Let's Encrypt DNS bidez"
+	},
+	"lets-encrypt-via-http": {
+		"defaultMessage": "Let's Encrypt HTTP bidez"
+	},
+	"loading": {
+		"defaultMessage": "Kargatzen…"
+	},
+	"location.advanced-config": {
+		"defaultMessage": "Nginx konfigurazio pertsonalizatua du"
+	},
+	"location.filter": {
+		"defaultMessage": "Iragazi bide-izenaren edo helmugaren arabera"
+	},
+	"login.2fa-code": {
+		"defaultMessage": "Egiaztapen-kodea"
+	},
+	"login.2fa-code-placeholder": {
+		"defaultMessage": "Sartu kodea"
+	},
+	"login.2fa-description": {
+		"defaultMessage": "Sartu autentifikazio-aplikazioko kodea"
+	},
+	"login.2fa-title": {
+		"defaultMessage": "Bi faktoreko autentifikazioa"
+	},
+	"login.2fa-verify": {
+		"defaultMessage": "Egiaztatu"
+	},
+	"login.title": {
+		"defaultMessage": "Hasi saioa zure kontuan"
+	},
+	"logs": {
+		"defaultMessage": "Erregistroak"
+	},
+	"logs.channel.access": {
+		"defaultMessage": "Sarbidea"
+	},
+	"logs.channel.error": {
+		"defaultMessage": "Errorea"
+	},
+	"logs.download": {
+		"defaultMessage": "Deskargatu"
+	},
+	"logs.empty": {
+		"defaultMessage": "Oraindik ez dago erregistro-sarrerarik."
+	},
+	"logs.level": {
+		"defaultMessage": "Maila"
+	},
+	"logs.level.all": {
+		"defaultMessage": "Maila guztiak"
+	},
+	"logs.lines": {
+		"defaultMessage": "Lerroak"
+	},
+	"logs.live": {
+		"defaultMessage": "Zuzenean"
+	},
+	"logs.paused": {
+		"defaultMessage": "Pausatuta"
+	},
+	"logs.refresh": {
+		"defaultMessage": "Freskatu"
+	},
+	"logs.search-placeholder": {
+		"defaultMessage": "Bilatu erregistroan…"
+	},
+	"logs.source": {
+		"defaultMessage": "Jatorria"
+	},
+	"logs.source.system": {
+		"defaultMessage": "Sistema"
+	},
+	"logs.truncated-warning": {
+		"defaultMessage": "Fitxategiaren zatirik berriena bakarrik erakusten da."
+	},
+	"nginx-config.label": {
+		"defaultMessage": "Nginx konfigurazio pertsonalizatua"
+	},
+	"nginx-config.placeholder": {
+		"defaultMessage": "# Sartu hemen zure Nginx konfigurazio pertsonalizatua, zure ardurapean!"
+	},
+	"no-permission-error": {
+		"defaultMessage": "Ez duzu hau ikusteko baimenik."
+	},
+	"notfound.action": {
+		"defaultMessage": "Joan hasierara"
+	},
+	"notfound.content": {
+		"defaultMessage": "Barkatu, bilatzen ari zaren orria ez da aurkitu"
+	},
+	"notfound.title": {
+		"defaultMessage": "Hara! Errore-orri batera iritsi zara"
+	},
+	"notification.error": {
+		"defaultMessage": "Errorea"
+	},
+	"notification.object-deleted": {
+		"defaultMessage": "{object} ezabatu da"
+	},
+	"notification.object-disabled": {
+		"defaultMessage": "{object} desgaitu da"
+	},
+	"notification.object-enabled": {
+		"defaultMessage": "{object} gaitu da"
+	},
+	"notification.object-renewed": {
+		"defaultMessage": "{object} berritu da"
+	},
+	"notification.object-saved": {
+		"defaultMessage": "{object} gorde da"
+	},
+	"notification.success": {
+		"defaultMessage": "Ondo burutu da"
+	},
+	"object.actions-title": {
+		"defaultMessage": "{object} #{id}"
+	},
+	"object.add": {
+		"defaultMessage": "Gehitu: {object}"
+	},
+	"object.delete": {
+		"defaultMessage": "Ezabatu: {object}"
+	},
+	"object.delete.content": {
+		"defaultMessage": "Ziur zaude elementu hau ezabatu nahi duzula? {object}"
+	},
+	"object.edit": {
+		"defaultMessage": "Editatu: {object}"
+	},
+	"object.empty": {
+		"defaultMessage": "Zerrenda hutsik dago: {objects}"
+	},
+	"object.event.created": {
+		"defaultMessage": "Sortuta: {object}"
+	},
+	"object.event.deleted": {
+		"defaultMessage": "Ezabatuta: {object}"
+	},
+	"object.event.disabled": {
+		"defaultMessage": "Desgaituta: {object}"
+	},
+	"object.event.enabled": {
+		"defaultMessage": "Gaituta: {object}"
+	},
+	"object.event.renewed": {
+		"defaultMessage": "Berrituta: {object}"
+	},
+	"object.event.updated": {
+		"defaultMessage": "Eguneratuta: {object}"
+	},
+	"offline": {
+		"defaultMessage": "Lineaz kanpo"
+	},
+	"online": {
+		"defaultMessage": "Linean"
+	},
+	"options": {
+		"defaultMessage": "Aukerak"
+	},
+	"password": {
+		"defaultMessage": "Pasahitza"
+	},
+	"password.generate": {
+		"defaultMessage": "Sortu ausazko pasahitza"
+	},
+	"password.hide": {
+		"defaultMessage": "Ezkutatu pasahitza"
+	},
+	"password.show": {
+		"defaultMessage": "Erakutsi pasahitza"
+	},
+	"permissions.allowed-proxy-hosts": {
+		"defaultMessage": "Baimendutako proxy-ostalariak"
+	},
+	"permissions.allowed-proxy-hosts-help": {
+		"defaultMessage": "Erabiltzaileari sarbidea ematen dio beste erabiltzaile batzuek sortutako proxy-ostalari hautatuetara, berak sortutakoez gain."
+	},
+	"permissions.hidden": {
+		"defaultMessage": "Ezkutatuta"
+	},
+	"permissions.manage": {
+		"defaultMessage": "Kudeatu"
+	},
+	"permissions.no-proxy-hosts": {
+		"defaultMessage": "Ez da proxy-ostalaririk aurkitu"
+	},
+	"permissions.view": {
+		"defaultMessage": "Ikusi bakarrik"
+	},
+	"permissions.visibility.all": {
+		"defaultMessage": "Elementu guztiak"
+	},
+	"permissions.visibility.title": {
+		"defaultMessage": "Elementuen ikusgaitasuna"
+	},
+	"permissions.visibility.user": {
+		"defaultMessage": "Berak sortutako elementuak soilik"
+	},
+	"proxy-host": {
+		"defaultMessage": "Proxy-ostalaria"
+	},
+	"proxy-host.forward-host": {
+		"defaultMessage": "Helmugako ostalari-izena edo IP helbidea"
+	},
+	"proxy-hosts": {
+		"defaultMessage": "Proxy-ostalariak"
+	},
+	"proxy-hosts.count": {
+		"defaultMessage": "{count} proxy-ostalari"
+	},
+	"public": {
+		"defaultMessage": "Publikoa"
+	},
+	"redirection-host": {
+		"defaultMessage": "Birbideratze-ostalaria"
+	},
+	"redirection-host.forward-domain": {
+		"defaultMessage": "Helmugako domeinua"
+	},
+	"redirection-host.forward-http-code": {
+		"defaultMessage": "HTTP kodea"
+	},
+	"redirection-hosts": {
+		"defaultMessage": "Birbideratze-ostalariak"
+	},
+	"redirection-hosts.count": {
+		"defaultMessage": "{count} birbideratze-ostalari"
+	},
+	"redirection-hosts.http-code.300": {
+		"defaultMessage": "300 Aukera bat baino gehiago"
+	},
+	"redirection-hosts.http-code.301": {
+		"defaultMessage": "301 Behin betiko lekualdatuta"
+	},
+	"redirection-hosts.http-code.302": {
+		"defaultMessage": "302 Aldi baterako lekualdatuta"
+	},
+	"redirection-hosts.http-code.303": {
+		"defaultMessage": "303 Ikusi beste baliabide bat"
+	},
+	"redirection-hosts.http-code.307": {
+		"defaultMessage": "307 Aldi baterako birbideratzea"
+	},
+	"redirection-hosts.http-code.308": {
+		"defaultMessage": "308 Behin betiko birbideratzea"
+	},
+	"role.admin": {
+		"defaultMessage": "Administratzailea"
+	},
+	"role.standard-user": {
+		"defaultMessage": "Erabiltzaile arrunta"
+	},
+	"save": {
+		"defaultMessage": "Gorde"
+	},
+	"setting": {
+		"defaultMessage": "Ezarpena"
+	},
+	"settings": {
+		"defaultMessage": "Ezarpenak"
+	},
+	"settings.default-site": {
+		"defaultMessage": "Gune lehenetsia"
+	},
+	"settings.default-site.404": {
+		"defaultMessage": "404 orria"
+	},
+	"settings.default-site.444": {
+		"defaultMessage": "Erantzunik ez (444)"
+	},
+	"settings.default-site.congratulations": {
+		"defaultMessage": "«Zorionak» orria"
+	},
+	"settings.default-site.description": {
+		"defaultMessage": "Zer erakutsi Nginx-ek ostalari ezezagun baterako eskaera jasotzean"
+	},
+	"settings.default-site.html": {
+		"defaultMessage": "HTML pertsonalizatua"
+	},
+	"settings.default-site.html.placeholder": {
+		"defaultMessage": "<!-- Sartu hemen zure HTML eduki pertsonalizatua -->"
+	},
+	"settings.default-site.redirect": {
+		"defaultMessage": "Birbideratu"
+	},
+	"setup.preamble": {
+		"defaultMessage": "Hasteko, sortu administratzaile-kontua."
+	},
+	"setup.title": {
+		"defaultMessage": "Ongi etorri!"
+	},
+	"sign-in": {
+		"defaultMessage": "Hasi saioa"
+	},
+	"ssl-certificate": {
+		"defaultMessage": "SSL ziurtagiria"
+	},
+	"stream": {
+		"defaultMessage": "Fluxua"
+	},
+	"stream.forward-host": {
+		"defaultMessage": "Helmugako ostalaria"
+	},
+	"stream.forward-host.placeholder": {
+		"defaultMessage": "example.com edo 10.0.0.1 edo 2001:db8:3333:4444:5555:6666:7777:8888"
+	},
+	"stream.incoming-port": {
+		"defaultMessage": "Sarrerako ataka"
+	},
+	"streams": {
+		"defaultMessage": "Fluxuak"
+	},
+	"streams.count": {
+		"defaultMessage": "{count} fluxu"
+	},
+	"streams.tcp": {
+		"defaultMessage": "TCP"
+	},
+	"streams.udp": {
+		"defaultMessage": "UDP"
+	},
+	"test": {
+		"defaultMessage": "Probatu"
+	},
+	"update-available": {
+		"defaultMessage": "Eguneratzea erabilgarri: {latestVersion}"
+	},
+	"user": {
+		"defaultMessage": "Erabiltzailea"
+	},
+	"user.change-password": {
+		"defaultMessage": "Aldatu pasahitza"
+	},
+	"user.confirm-password": {
+		"defaultMessage": "Berretsi pasahitza"
+	},
+	"user.current-password": {
+		"defaultMessage": "Uneko pasahitza"
+	},
+	"user.edit-profile": {
+		"defaultMessage": "Editatu profila"
+	},
+	"user.full-name": {
+		"defaultMessage": "Izen-abizenak"
+	},
+	"user.login-as": {
+		"defaultMessage": "Hasi saioa {name} gisa"
+	},
+	"user.logout": {
+		"defaultMessage": "Itxi saioa"
+	},
+	"user.new-password": {
+		"defaultMessage": "Pasahitz berria"
+	},
+	"user.nickname": {
+		"defaultMessage": "Ezizena"
+	},
+	"user.set-password": {
+		"defaultMessage": "Ezarri pasahitza"
+	},
+	"user.set-permissions": {
+		"defaultMessage": "Ezarri {name} erabiltzailearen baimenak"
+	},
+	"user.switch-dark": {
+		"defaultMessage": "Aldatu modu ilunera"
+	},
+	"user.switch-light": {
+		"defaultMessage": "Aldatu modu argira"
+	},
+	"user.two-factor": {
+		"defaultMessage": "Bi faktoreko autentifikazioa"
+	},
+	"username": {
+		"defaultMessage": "Erabiltzaile-izena"
+	},
+	"users": {
+		"defaultMessage": "Erabiltzaileak"
+	}
+}
