@@ -41,6 +41,16 @@ const AccessListModal = EasyModal.create(({ id, visible, remove }: Props) => {
 			return intl.formatMessage({ id: "error.access.duplicate-usernames" });
 		}
 
+		// ensure the same address isn't listed twice
+		const seenAddresses = new Set<string>();
+		for (const client of clients) {
+			const address = client.address.trim().toLowerCase();
+			if (seenAddresses.has(address)) {
+				return intl.formatMessage({ id: "error.access.duplicate-address" }, { address: client.address.trim() });
+			}
+			seenAddresses.add(address);
+		}
+
 		return null;
 	};
 

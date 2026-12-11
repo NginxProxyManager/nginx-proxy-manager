@@ -308,6 +308,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Setidaknya satu Otorisasi atau satu Aturan Akses diperlukan"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Alamat {address} sudah ada di Aturan Akses"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Nama pengguna otorisasi harus unik"
 	},

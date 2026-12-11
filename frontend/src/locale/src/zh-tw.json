@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "至少需要一個驗證帳號或一條存取規則"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "存取規則中已存在該位址：{address}"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "驗證帳號的使用者名稱不可重複"
 	},

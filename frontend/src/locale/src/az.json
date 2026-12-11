@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Ya bir Səlahiyyət, ya da bir Giriş Qaydası tələb olunur"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "{address} ünvanı artıq giriş qaydalarında mövcuddur"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Səlahiyyət istifadəçi adları unikal olmalıdır"
 	},

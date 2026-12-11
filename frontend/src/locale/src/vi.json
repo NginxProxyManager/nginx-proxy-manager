@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Cần ít nhất một tài khoản xác thực hoặc một quy tắc truy cập"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Địa chỉ {address} đã tồn tại trong quy tắc truy cập"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Tên người dùng xác thực không được trùng nhau"
 	},
