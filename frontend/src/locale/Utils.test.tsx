@@ -6,7 +6,7 @@ import { AccessLists, Certificates, DeadHosts, ProxyHosts, RedirectionHosts, Str
 import * as ptBrHelp from "src/locale/src/HelpDoc/pt-br";
 import * as zhTwHelp from "src/locale/src/HelpDoc/zh-tw";
 import ptBr from "src/locale/src/pt-br.json";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 describe("DateFormatter", () => {
 	// Keep a reference to the real Intl to restore later
@@ -161,6 +161,28 @@ describe("Basque locale", () => {
 		}).format(new Date(value));
 		expect(formatDateTime(value, "eu")).toBe(expected);
 		expect(formatDateTime(value, "eu-ES")).toBe(expected);
+	});
+
+	it("uses Basque dates when the browser lacks Basque Intl support", () => {
+		class EnglishDateTimeFormat extends Intl.DateTimeFormat {
+			constructor(_locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
+				super("en-US", options);
+			}
+
+			static supportedLocalesOf() {
+				return [];
+			}
+		}
+
+		vi.stubGlobal("Intl", { ...Intl, DateTimeFormat: EnglishDateTimeFormat });
+		try {
+			const value = "2024-06-15T15:30:00";
+			for (const locale of ["eu", "eu-ES"]) {
+				expect(formatDateTime(value, locale)).toBe("2024 eka 15, 15:30:00");
+			}
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it("loads all six translated help sections", () => {
