@@ -89,13 +89,19 @@ const getRenderEngine = () => {
 	});
 
 	/**
-	 * nginxAccessRule expects the object given to have 2 properties:
+	 * nginxAccessRule expects the object given to have 3 properties:
 	 *
 	 * directive  string
 	 * address    string
+	 * note       string (optional)
 	 */
 	renderEngine.registerFilter("nginxAccessRule", (v) => {
 		if (typeof v.directive !== "undefined" && typeof v.address !== "undefined" && v.directive && v.address) {
+			// nginx ends a comment only at a line break, so that is all the note must not contain
+			const note = String(v.note ?? "").replace(/[\r\n]+/g, " ").trim();
+			if (note) {
+				return `${v.directive} ${v.address}; # ${note}`;
+			}
 			return `${v.directive} ${v.address};`;
 		}
 		return "";

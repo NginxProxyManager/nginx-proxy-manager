@@ -86,8 +86,14 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Əsas doğrulama tələb olunmur"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "Qeyd"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 və ya 192.168.1.0/24 və ya 2001:0db8::/32"
+	},
+	"access-list.rule-source.placeholder-note": {
+		"defaultMessage": "Məs. \"Ev\" və ya \"Ofis\""
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "İstənilən şərti ödə"
