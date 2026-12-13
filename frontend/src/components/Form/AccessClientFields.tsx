@@ -88,6 +88,7 @@ export function AccessClientFields({ initialValues, name = "clients" }: Props) {
 								maxLength={200}
 								className="form-control"
 								autoComplete="off"
+								aria-label={intl.formatMessage({ id: "access-list.rule-note" })}
 								value={client.note ?? ""}
 								onChange={(e) => handleChange(idx, "note", e.target.value)}
 								placeholder={intl.formatMessage({ id: "access-list.rule-source.placeholder-note" })}

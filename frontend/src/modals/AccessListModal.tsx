@@ -107,6 +107,7 @@ const AccessListModal = EasyModal.create(({ id, visible, remove }: Props) => {
 			{!isLoading && data && (
 				<FormModal
 					show={visible}
+					size="lg"
 					onHide={remove}
 					preventHide={isSubmitting}
 					initialValues={

@@ -23,6 +23,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Nie wymaga uwierzytelnienia podstawowego"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "Notatka"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 lub 192.168.1.0/24 lub 2001:0db8::/32"
 	},

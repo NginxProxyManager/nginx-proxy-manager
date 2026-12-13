@@ -23,6 +23,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "无需基本认证"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "备注"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 或 192.168.1.0/24 或 2001:0db8::/32"
 	},

@@ -28,9 +28,16 @@ const up = (knex) => {
  * @param   {Object}  knex
  * @returns {Promise}
  */
-const down = (_knex) => {
-	logger.warn(`[${migrateName}] You can't migrate down this one.`);
-	return Promise.resolve(true);
+const down = (knex) => {
+	logger.info(`[${migrateName}] Migrating Down...`);
+
+	return knex.schema
+		.alterTable("access_list_client", (table) => {
+			table.dropColumn("note");
+		})
+		.then(() => {
+			logger.info(`[${migrateName}] access_list_client Table altered`);
+		});
 };
 
 export { up, down };

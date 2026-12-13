@@ -23,6 +23,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Níl aon údarú bunúsach ag teastáil"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "Nóta"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 nó 192.168.1.0/24 nó 2001:0db8::/32"
 	},

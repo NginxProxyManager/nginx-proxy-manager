@@ -23,6 +23,9 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Tidak perlu basic auth"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "Catatan"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 atau 192.168.1.0/24 atau 2001:0db8::/32"
 	},

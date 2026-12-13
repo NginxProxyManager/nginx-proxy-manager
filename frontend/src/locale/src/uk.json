@@ -80,8 +80,14 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Без аутентифікації"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "Примітка"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 або 192.168.1.0/24 або 2001:0db8::/32"
+	},
+	"access-list.rule-source.placeholder-note": {
+		"defaultMessage": "Напр. «Дім» або «Офіс»"
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "Будь-який збіг"

@@ -93,15 +93,14 @@ const getRenderEngine = () => {
 	 *
 	 * directive  string
 	 * address    string
-	 * note		  string
+	 * note       string (optional)
 	 */
 	renderEngine.registerFilter("nginxAccessRule", (v) => {
 		if (typeof v.directive !== "undefined" && typeof v.address !== "undefined" && v.directive && v.address) {
-			const note = typeof v.note === "string" ? v.note.trim() : "";
+			// nginx ends a comment only at a line break, so that is all the note must not contain
+			const note = String(v.note ?? "").replace(/[\r\n]+/g, " ").trim();
 			if (note) {
-				// prevent newline / comment-breaking characters
-				const safe = note.replace(/[\r\n#;]/g, " ").trim();
-				return `${v.directive} ${v.address}; # ${safe}`;
+				return `${v.directive} ${v.address}; # ${note}`;
 			}
 			return `${v.directive} ${v.address};`;
 		}
