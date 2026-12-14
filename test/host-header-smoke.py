@@ -247,6 +247,10 @@ def check_image(image):
             # The upstream counter changes on every request that is not answered from the cache.
             assert len(set(serials)) == 2, ("set-cookie response served from cache", prefix, serials)
         checked += cookie_cases
+
+        # Cached assets use their own cache key, so entries stored under older rules are not served again.
+        rendered = docker("exec", name, "nginx", "-T", stderr=subprocess.DEVNULL)
+        assert 'proxy_cache_key "assets-v2|$forward_host$request_uri"' in rendered, "assets cache key prefix missing"
         print(json.dumps({"image": image, "cases": checked, "nginx": "passed",
                           "default_and_custom_locations": "passed", "http_and_https": "passed",
                           "origin_and_referer_validation": "passed", "missing_host_fallback": "passed", "cached_asset_cases": cache_cases,
