@@ -27,6 +27,11 @@ const apiValidator = async (schema, payload /*, description*/) => {
 
 	const validate = ajv.compile(schema);
 
+	// Validate the same names that the host availability check and the models receive.
+	if (Array.isArray(payload?.domain_names)) {
+		payload.domain_names = payload.domain_names.map((name) => (typeof name === "string" ? name.trim() : name));
+	}
+
 	const valid = validate(payload);
 
 
