@@ -55,4 +55,26 @@ const convertBoolFieldsToInt = (obj, fields) => {
  */
 const castJsonIfNeed = (colName) => (isPostgres() ? ref(colName).castText() : colName);
 
-export { parseDatePeriod, convertIntFieldsToBool, convertBoolFieldsToInt, castJsonIfNeed };
+/**
+ * Returns the Common Name from `openssl x509 -subject -noout -nameopt multiline,utf8,-esc_msb` output.
+ *
+ * The default single line output can't be parsed reliably: the CN isn't always the first
+ * attribute (subject=C = DE, O = Example, CN = example.com) and commas inside values aren't
+ * escaped. The multiline format puts every attribute on its own line instead:
+ *
+ *   subject=
+ *       countryName               = DE
+ *       commonName                = example.com
+ *
+ * If there is more than one CN, the last (most specific) one is used.
+ *
+ * @param {string} output
+ * @returns {string|null}
+ */
+const getSubjectCommonName = (output) => {
+	const matches = [...`${output}`.matchAll(/^\s*commonName\s*=\s*(.*?)\s*$/gm)];
+	const cn = matches.length ? matches[matches.length - 1][1] : "";
+	return cn || null;
+};
+
+export { parseDatePeriod, convertIntFieldsToBool, convertBoolFieldsToInt, castJsonIfNeed, getSubjectCommonName };
