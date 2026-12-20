@@ -10,7 +10,7 @@ import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { installPlugin } from "../lib/certbot.js";
 import { useLetsencryptServer, useLetsencryptStaging } from "../lib/config.js";
 import error from "../lib/error.js";
-import { getSubjectCommonName } from "../lib/helpers.js";
+import { getFirstDnsSubjectAltName, getSubjectCommonName } from "../lib/helpers.js";
 import utils from "../lib/utils.js";
 import { debug, ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
@@ -964,10 +964,25 @@ const internalCertificate = {
 				"-nameopt",
 				"multiline,utf8,-esc_msb",
 			]);
-			const cn = getSubjectCommonName(result);
-			if (cn) {
-				certData.cn = cn;
+			// Certificates without a CN (e.g. mkcert, many modern certs) carry the host name
+			// only in the SAN. Fall back to the first DNS SAN; `cn` is required by the API schema.
+			let cn = getSubjectCommonName(result);
+			if (!cn) {
+				try {
+					const sanResult = await utils.execFile("openssl", [
+						"x509",
+						"-in",
+						certificateFile,
+						"-noout",
+						"-ext",
+						"subjectAltName",
+					]);
+					cn = getFirstDnsSubjectAltName(sanResult);
+				} catch {
+					// no SAN extension
+				}
 			}
+			certData.cn = cn || "";
 
 			const result2 = await utils.execFile("openssl", ["x509", "-in", certificateFile, "-issuer", "-noout"]);
 			// Examples:

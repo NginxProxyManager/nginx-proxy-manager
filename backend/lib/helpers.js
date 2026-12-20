@@ -77,4 +77,25 @@ const getSubjectCommonName = (output) => {
 	return cn || null;
 };
 
-export { parseDatePeriod, convertIntFieldsToBool, convertBoolFieldsToInt, castJsonIfNeed, getSubjectCommonName };
+/**
+ * Returns the first DNS name from `openssl x509 -noout -ext subjectAltName` output:
+ *
+ *   X509v3 Subject Alternative Name:
+ *       DNS:test.example.com, DNS:www.example.com, IP Address:10.0.0.1
+ *
+ * @param {string} output
+ * @returns {string|null}
+ */
+const getFirstDnsSubjectAltName = (output) => {
+	const match = /(?:^|[\s,])DNS:([^,\s]+)/m.exec(`${output}`);
+	return match ? match[1] : null;
+};
+
+export {
+	castJsonIfNeed,
+	convertBoolFieldsToInt,
+	convertIntFieldsToBool,
+	getFirstDnsSubjectAltName,
+	getSubjectCommonName,
+	parseDatePeriod,
+};

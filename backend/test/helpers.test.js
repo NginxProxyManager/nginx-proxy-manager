@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getSubjectCommonName } from "../lib/helpers.js";
+import { getFirstDnsSubjectAltName, getSubjectCommonName } from "../lib/helpers.js";
 
 // Output of `openssl x509 -in cert.pem -subject -noout -nameopt multiline,utf8,-esc_msb`
 const subject = (...lines) => ["subject=", ...lines.map((l) => `    ${l}`), ""].join("\n");
@@ -55,5 +55,25 @@ describe("getSubjectCommonName", () => {
 			null,
 		);
 		assert.equal(getSubjectCommonName(""), null);
+	});
+});
+
+describe("getFirstDnsSubjectAltName", () => {
+	const san = (value) => `X509v3 Subject Alternative Name: \n    ${value}\n`;
+
+	it("returns the first DNS name", () => {
+		assert.equal(getFirstDnsSubjectAltName(san("DNS:test.example.com, DNS:www.example.com")), "test.example.com");
+	});
+
+	it("skips IP and email entries", () => {
+		assert.equal(
+			getFirstDnsSubjectAltName(san("IP Address:10.0.0.1, email:a@example.com, DNS:*.example.com")),
+			"*.example.com",
+		);
+	});
+
+	it("returns null without DNS names", () => {
+		assert.equal(getFirstDnsSubjectAltName(san("IP Address:10.0.0.1")), null);
+		assert.equal(getFirstDnsSubjectAltName(""), null);
 	});
 });
