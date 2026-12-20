@@ -512,7 +512,7 @@
 		"version": "~=0.1.0"
 	},
 	"netcup": {
-		"credentials": "# CloudDNS (v1 API):\ndns_netcup_api_v1_key   = 0123456789abcdef0123456789abcdef01234567\n\n# Legacy CCP API:\ndns_netcup_customer_id  = 123456\ndns_netcup_api_key      = 0123456789abcdef0123456789abcdef01234567\ndns_netcup_api_password = abcdef0123456789abcdef01234567abcdef0123",
+		"credentials": "# Use EITHER CloudDNS (v1 API) OR Legacy CCP API and remove/comment out the unused section:\n\n# Option 1: CloudDNS (v1 API)\ndns_netcup_api_v1_key = 0123456789abcdef0123456789abcdef01234567\n\n# Option 2: Legacy CCP API\n# dns_netcup_customer_id  = 123456\n# dns_netcup_api_key      = 0123456789abcdef0123456789abcdef01234567\n# dns_netcup_api_password = abcdef0123456789abcdef01234567abcdef0123",
 		"dependencies": "",
 		"full_plugin_name": "dns-netcup",
 		"name": "netcup",
