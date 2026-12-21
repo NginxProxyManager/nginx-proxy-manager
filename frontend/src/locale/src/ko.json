@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "인증 사용자 또는 접근 규칙이 하나 이상 필요합니다."
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "주소 {address}이(가) 이미 액세스 규칙에 있습니다"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "인증 사용자 이름은 중복될 수 없습니다."
 	},

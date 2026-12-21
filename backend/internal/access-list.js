@@ -48,6 +48,27 @@ const getProxyHostsUsingAccessListInLocations = async (accessListId) => {
 	return (Array.isArray(result[0]) ? result[0] : result) || [];
 };
 
+/**
+ * Reject a client list that names the same address more than once. nginx applies the
+ * first matching rule, so a repeated address is at best redundant and at worst a
+ * conflicting allow/deny pair where only the first one has any effect.
+ *
+ * @param {Array} [clients]
+ */
+const assertUniqueClientAddresses = (clients) => {
+	const seen = new Set();
+	for (const client of clients ?? []) {
+		if (!client?.address) {
+			continue;
+		}
+		const address = `${client.address}`.trim().toLowerCase();
+		if (seen.has(address)) {
+			throw new errs.ValidationError(`Access Rule address ${client.address.trim()} already exists`);
+		}
+		seen.add(address);
+	}
+};
+
 const internalAccessList = {
 	/**
 	 * @param   {Access}  access
@@ -56,6 +77,7 @@ const internalAccessList = {
 	 */
 	create: async (access, data) => {
 		await access.can("access_lists:create", data);
+		assertUniqueClientAddresses(data.clients);
 		const row = await accessListModel
 			.query()
 			.insertAndFetch({
@@ -131,6 +153,7 @@ const internalAccessList = {
 	 */
 	update: async (access, data) => {
 		await access.can("access_lists:update", data.id);
+		assertUniqueClientAddresses(data.clients);
 		const row = await internalAccessList.get(access, { id: data.id });
 		if (row.id !== data.id) {
 			// Sanity check that something crazy hasn't happened

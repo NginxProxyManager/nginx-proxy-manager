@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Vaja on vähemalt ühte kasutajat või juurdepääsureeglit"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Aadress {address} on juurdepääsureeglites juba olemas"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Kasutajanimed peavad olema unikaalsed"
 	},

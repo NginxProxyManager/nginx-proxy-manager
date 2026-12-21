@@ -386,6 +386,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Ya bir Yetkilendirme ya da bir Erişim Kuralı gereklidir"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "{address} adresi erişim kurallarında zaten mevcut"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Yetkilendirme Kullanıcı Adları benzersiz olmalıdır"
 	},

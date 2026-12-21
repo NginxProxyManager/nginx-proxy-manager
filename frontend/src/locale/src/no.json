@@ -383,6 +383,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Enten en autorisasjon eller en tilgangsregel er påkrevd"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Adressen {address} finnes allerede i tilgangsreglene"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Autorisasjonsbrukernavn må være unike"
 	},

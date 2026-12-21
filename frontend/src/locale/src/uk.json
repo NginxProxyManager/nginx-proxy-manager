@@ -386,6 +386,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Потрібна хоча б одна авторизація або одне правило доступу"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Адреса {address} вже є в правилах доступу"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Імена користувачів для авторизації мають бути унікальними"
 	},

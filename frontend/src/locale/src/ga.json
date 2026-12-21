@@ -308,6 +308,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Tá Údarú amháin nó Riail Rochtana amháin ag teastáil"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Tá an seoladh {address} sna Rialacha Rochtana cheana féin"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Ní mór d’ainmneacha úsáideora údaraithe a bheith uathúil"
 	},
