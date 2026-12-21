@@ -9,6 +9,7 @@ import { createCertificate, testHttpCertificate } from "src/api/backend";
 import { Button, DomainNamesField } from "src/components";
 import { FormModal } from "src/components/Form";
 import { T } from "src/locale";
+import { keyTypeOptions, toKeyMeta } from "src/modules/CertificateKeyType";
 import { showObjectSuccess } from "src/notifications";
 
 const showHTTPCertificateModal = () => {
@@ -29,7 +30,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 		setErrorMsg(null);
 
 		try {
-			await createCertificate(values);
+			await createCertificate({ ...values, meta: toKeyMeta(values.meta) });
 			showObjectSuccess("certificate", "saved");
 			remove();
 		} catch (err: any) {
@@ -155,12 +156,11 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 												<T id="certificates.key-type" />
 											</label>
 											<select id="keyType" className="form-select" {...field}>
-												<option value="rsa">
-													<T id="certificates.key-type-rsa" />
-												</option>
-												<option value="ecdsa">
-													<T id="certificates.key-type-ecdsa" />
-												</option>
+												{keyTypeOptions.map((option) => (
+													<option key={option.value} value={option.value}>
+														<T id={option.label} />
+													</option>
+												))}
 											</select>
 											<small className="form-text text-muted">
 												<T id="certificates.key-type-description" />

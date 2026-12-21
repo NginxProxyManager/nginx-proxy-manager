@@ -76,6 +76,22 @@
 					"type": "string",
 					"enum": ["rsa", "ecdsa"],
 					"default": "rsa"
+				},
+				"rsa_key_size": {
+					"type": "integer",
+					"enum": [2048, 3072, 4096],
+					"description": "RSA key size in bits. Requires key_type rsa. Without it, certbot uses 2048"
+				}
+			},
+			"if": {
+				"required": ["rsa_key_size"]
+			},
+			"then": {
+				"required": ["key_type"],
+				"properties": {
+					"key_type": {
+						"const": "rsa"
+					}
 				}
 			},
 			"example": {

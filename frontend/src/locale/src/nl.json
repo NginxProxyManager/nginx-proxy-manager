@@ -251,6 +251,12 @@
 	"certificates.key-type-rsa": {
 		"defaultMessage": "RSA 2048"
 	},
+	"certificates.key-type-rsa-3072": {
+		"defaultMessage": "RSA 3072"
+	},
+	"certificates.key-type-rsa-4096": {
+		"defaultMessage": "RSA 4096"
+	},
 	"certificates.request.subtitle": {
 		"defaultMessage": "met Let's Encrypt"
 	},
