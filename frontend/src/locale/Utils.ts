@@ -1,4 +1,5 @@
-import { fromUnixTime, type IntlFormatFormatOptions, intlFormat, parseISO } from "date-fns";
+import { format, fromUnixTime, type IntlFormatFormatOptions, intlFormat, parseISO } from "date-fns";
+import { eu } from "date-fns/locale/eu";
 
 const isUnixTimestamp = (value: unknown): boolean => {
 	if (typeof value !== "number" && typeof value !== "string") return false;
@@ -22,10 +23,12 @@ const parseDate = (value: string | number): Date | null => {
 
 const DATE_LOCALE_BY_LANG: Record<string, string> = {
 	et: "et-EE",
+	eu: "eu-ES",
 };
 
 const HOUR_CYCLE_BY_LANG: Record<string, "h12" | "h23"> = {
 	et: "h23",
+	eu: "h23",
 	vi: "h23",
 };
 
@@ -36,6 +39,10 @@ const formatDateTime = (value: string | number, locale = "en-US"): string => {
 	const resolvedLocale = DATE_LOCALE_BY_LANG[lang] || locale;
 	const hourCycle = HOUR_CYCLE_BY_LANG[lang] || "h12";
 	try {
+		if (lang === "eu" && Intl.DateTimeFormat.supportedLocalesOf(resolvedLocale).length === 0) {
+			return format(d, "PPpp", { locale: eu });
+		}
+
 		return intlFormat(
 			d,
 			{

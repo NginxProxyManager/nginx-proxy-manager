@@ -6,6 +6,7 @@ import langPtBr from "./lang/pt-br.json";
 import langEn from "./lang/en.json";
 import langEs from "./lang/es.json";
 import langEt from "./lang/et.json";
+import langEu from "./lang/eu.json";
 import langFr from "./lang/fr.json";
 import langGa from "./lang/ga.json";
 import langId from "./lang/id.json";
@@ -36,6 +37,7 @@ const localeOptions = [
 	["de", "de-DE", langDe],
 	["es", "es-ES", langEs],
 	["et", "et-EE", langEt],
+	["eu", "eu-ES", langEu],
 	["pt", "pt-PT", langPt],
 	["pt-BR", "pt-BR", langPtBr],
 	["fr", "fr-FR", langFr],
@@ -95,6 +97,7 @@ const getFlagCodeForLocale = (locale?: string) => {
 		cs: "cz", // Czechia
 		ga: "ie", // Ireland (Irish)
 		et: "ee", // Estonia (ISO 3166-1). "et" as a country code would be Ethiopia.
+		eu: "en", // Basque uses the neutral language icon instead of the EU flag.
 		uk: "ua", // Ukraine
 		fa: "ir", // Iran (Persian)
 	};

@@ -13,6 +13,7 @@ const allLocales = [
   ["pt-br", "pt-BR"],
   ["es", "es-ES"],
   ["et", "et-EE"],
+  ["eu", "eu-ES"],
   ["fr", "fr-FR"],
   ["ga", "ga-IE"],
   ["it", "it-IT"],
