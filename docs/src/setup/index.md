@@ -135,6 +135,9 @@ services:
       DB_POSTGRES_USER: 'npm'
       DB_POSTGRES_PASSWORD: 'npmpass'
       DB_POSTGRES_NAME: 'npm'
+      # Optional SSL (see section below)
+      # DB_POSTGRES_SSL: 'true'
+      # DB_POSTGRES_SSL_REJECT_UNAUTHORIZED: 'true'
       # Uncomment this if IPv6 is not enabled on your host
       # DISABLE_IPV6: 'true'
     volumes:
@@ -158,6 +161,13 @@ services:
 Custom Postgres schema is not supported, as such `public` will be used.
 
 :::
+
+### Optional: Postgres SSL
+
+You can enable TLS for the Postgres connection with these environment variables. You will need them when the Postgres server only accepts encrypted connections, which is common with hosted Postgres services.
+
+- `DB_POSTGRES_SSL`: Enable SSL when set to true. If unset or false, SSL is disabled (the existing behaviour).
+- `DB_POSTGRES_SSL_REJECT_UNAUTHORIZED`: (default: true) Validate the server certificate chain and host name. Set to false to allow self-signed/unknown CA (not recommended for production).
 
 ## Running on Raspberry PI / ARM devices
 

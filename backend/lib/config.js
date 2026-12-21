@@ -77,6 +77,11 @@ const configure = () => {
 	const envPostgresHost = process.env.DB_POSTGRES_HOST || null;
 	const envPostgresUser = process.env.DB_POSTGRES_USER || null;
 	const envPostgresName = process.env.DB_POSTGRES_NAME || null;
+	const envPostgresSSL = toBool(process.env.DB_POSTGRES_SSL);
+	const envPostgresSSLRejectUnauthorized =
+		process.env.DB_POSTGRES_SSL_REJECT_UNAUTHORIZED === undefined
+			? true
+			: toBool(process.env.DB_POSTGRES_SSL_REJECT_UNAUTHORIZED);
 	if (envPostgresHost && envPostgresUser && envPostgresName) {
 		// we have enough postgres creds to go with postgres
 		logger.info("Using Postgres configuration");
@@ -88,6 +93,7 @@ const configure = () => {
 				user: envPostgresUser,
 				password: process.env.DB_POSTGRES_PASSWORD,
 				name: envPostgresName,
+				ssl: envPostgresSSL ? { rejectUnauthorized: envPostgresSSLRejectUnauthorized } : false,
 			},
 			keys: getKeys(),
 		};
