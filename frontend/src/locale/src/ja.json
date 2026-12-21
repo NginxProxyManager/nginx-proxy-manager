@@ -1,4 +1,61 @@
 {
+	"2fa.backup-codes-remaining": {
+		"defaultMessage": "残りのバックアップコード: {count}"
+	},
+	"2fa.backup-warning": {
+		"defaultMessage": "これらのバックアップコードを安全な場所に保存してください。各コードは一度だけ使用できます。"
+	},
+	"2fa.disable": {
+		"defaultMessage": "二要素認証を無効化"
+	},
+	"2fa.disable-confirm": {
+		"defaultMessage": "2FA を無効化"
+	},
+	"2fa.disable-warning": {
+		"defaultMessage": "二要素認証を無効にすると、アカウントのセキュリティが低下します。"
+	},
+	"2fa.disabled": {
+		"defaultMessage": "無効"
+	},
+	"2fa.done": {
+		"defaultMessage": "バックアップコードを保存しました"
+	},
+	"2fa.enable": {
+		"defaultMessage": "二要素認証を有効化"
+	},
+	"2fa.enabled": {
+		"defaultMessage": "有効"
+	},
+	"2fa.enter-code": {
+		"defaultMessage": "認証コードを入力"
+	},
+	"2fa.enter-code-disable": {
+		"defaultMessage": "無効化するために認証コードを入力"
+	},
+	"2fa.regenerate": {
+		"defaultMessage": "再生成"
+	},
+	"2fa.regenerate-backup": {
+		"defaultMessage": "バックアップコードを再生成"
+	},
+	"2fa.regenerate-instructions": {
+		"defaultMessage": "新しいバックアップコードを生成するには、認証コードを入力してください。古いコードは無効になります。"
+	},
+	"2fa.secret-key": {
+		"defaultMessage": "シークレットキー"
+	},
+	"2fa.setup-instructions": {
+		"defaultMessage": "認証アプリでこの QR コードをスキャンするか、シークレットを手動で入力してください。"
+	},
+	"2fa.status": {
+		"defaultMessage": "ステータス"
+	},
+	"2fa.title": {
+		"defaultMessage": "二要素認証"
+	},
+	"2fa.verify-enable": {
+		"defaultMessage": "確認して有効化"
+	},
 	"access-list": {
 		"defaultMessage": "アクセスリスト"
 	},
@@ -13,6 +70,12 @@
 	},
 	"access-list.help.rules-order": {
 		"defaultMessage": "許可コマンドと拒否コマンドは定義された順番で適用されます"
+	},
+	"access-list.inherit": {
+		"defaultMessage": "プロキシホストから継承"
+	},
+	"access-list.inherit.subtitle": {
+		"defaultMessage": "プロキシホストのアクセスリストを使用します"
 	},
 	"access-list.pass-auth": {
 		"defaultMessage": "認証情報をアップストリームに送信する"
@@ -38,11 +101,20 @@
 	"action.add-location": {
 		"defaultMessage": "場所を追加"
 	},
+	"action.allow": {
+		"defaultMessage": "許可"
+	},
+	"action.clear": {
+		"defaultMessage": "クリア"
+	},
 	"action.close": {
 		"defaultMessage": "閉じる"
 	},
 	"action.delete": {
 		"defaultMessage": "削除"
+	},
+	"action.deny": {
+		"defaultMessage": "拒否"
 	},
 	"action.disable": {
 		"defaultMessage": "無効化"
@@ -56,6 +128,9 @@
 	"action.enable": {
 		"defaultMessage": "有効化"
 	},
+	"action.logs": {
+		"defaultMessage": "ログ"
+	},
 	"action.permissions": {
 		"defaultMessage": "権限"
 	},
@@ -67,6 +142,9 @@
 	},
 	"auditlogs": {
 		"defaultMessage": "監査ログ"
+	},
+	"auto": {
+		"defaultMessage": "自動"
 	},
 	"cancel": {
 		"defaultMessage": "キャンセル"
@@ -127,6 +205,9 @@
 	},
 	"certificates.dns.provider": {
 		"defaultMessage": "DNSプロバイダー"
+	},
+	"certificates.dns.provider.placeholder": {
+		"defaultMessage": "プロバイダを選択..."
 	},
 	"certificates.dns.warning": {
 		"defaultMessage": "このセクションはCertbotとそのDNSプラグインの知識が必要です。各プラグインのドキュメントを参照してください。"
@@ -193,6 +274,9 @@
 	},
 	"column.email": {
 		"defaultMessage": "Email"
+	},
+	"column.error": {
+		"defaultMessage": "エラー"
 	},
 	"column.event": {
 		"defaultMessage": "イベント"
@@ -275,6 +359,9 @@
 	"domain-names.wildcards-not-supported": {
 		"defaultMessage": "ワイルドカードはこのCAではサポートされていません"
 	},
+	"domains.advanced": {
+		"defaultMessage": "詳細設定"
+	},
 	"domains.force-ssl": {
 		"defaultMessage": "SSLを強制"
 	},
@@ -286,6 +373,9 @@
 	},
 	"domains.http2-support": {
 		"defaultMessage": "HTTP/2サポート"
+	},
+	"domains.trust-forwarded-proto": {
+		"defaultMessage": "アップストリームの Forwarded Proto ヘッダーを信頼する"
 	},
 	"domains.use-dns": {
 		"defaultMessage": "DNSチャレンジを使用"
@@ -344,6 +434,9 @@
 	"footer.github-fork": {
 		"defaultMessage": "Fork me on Github"
 	},
+	"form.unsaved-changes": {
+		"defaultMessage": "保存されていない変更があります。破棄してもよろしいですか？"
+	},
 	"host.flags.block-exploits": {
 		"defaultMessage": "一般的なエクスプロイトをブロックする"
 	},
@@ -383,8 +476,74 @@
 	"loading": {
 		"defaultMessage": "Loading…"
 	},
+	"location.advanced-config": {
+		"defaultMessage": "カスタム Nginx 設定があります"
+	},
+	"location.filter": {
+		"defaultMessage": "パスまたは宛先でフィルター"
+	},
+	"login.2fa-code": {
+		"defaultMessage": "認証コード"
+	},
+	"login.2fa-code-placeholder": {
+		"defaultMessage": "コードを入力"
+	},
+	"login.2fa-description": {
+		"defaultMessage": "認証アプリのコードを入力してください"
+	},
+	"login.2fa-title": {
+		"defaultMessage": "二要素認証"
+	},
+	"login.2fa-verify": {
+		"defaultMessage": "確認"
+	},
 	"login.title": {
 		"defaultMessage": "アカウントにログイン"
+	},
+	"logs": {
+		"defaultMessage": "ログ"
+	},
+	"logs.channel.access": {
+		"defaultMessage": "アクセス"
+	},
+	"logs.channel.error": {
+		"defaultMessage": "エラー"
+	},
+	"logs.download": {
+		"defaultMessage": "ダウンロード"
+	},
+	"logs.empty": {
+		"defaultMessage": "ログエントリはまだありません。"
+	},
+	"logs.level": {
+		"defaultMessage": "レベル"
+	},
+	"logs.level.all": {
+		"defaultMessage": "すべてのレベル"
+	},
+	"logs.lines": {
+		"defaultMessage": "行数"
+	},
+	"logs.live": {
+		"defaultMessage": "ライブ"
+	},
+	"logs.paused": {
+		"defaultMessage": "一時停止中"
+	},
+	"logs.refresh": {
+		"defaultMessage": "更新"
+	},
+	"logs.search-placeholder": {
+		"defaultMessage": "ログを検索…"
+	},
+	"logs.source": {
+		"defaultMessage": "ソース"
+	},
+	"logs.source.system": {
+		"defaultMessage": "システム"
+	},
+	"logs.truncated-warning": {
+		"defaultMessage": "このファイルの最新部分のみが表示されています。"
 	},
 	"nginx-config.label": {
 		"defaultMessage": "カスタムNginx設定"
@@ -482,11 +641,20 @@
 	"password.show": {
 		"defaultMessage": "パスワードを表示する"
 	},
+	"permissions.allowed-proxy-hosts": {
+		"defaultMessage": "許可されたプロキシホスト"
+	},
+	"permissions.allowed-proxy-hosts-help": {
+		"defaultMessage": "他のユーザーが作成したプロキシホストのうち、選択したものへの追加アクセスを許可します（ユーザー自身が作成したホストに加えて）。"
+	},
 	"permissions.hidden": {
 		"defaultMessage": "非公開"
 	},
 	"permissions.manage": {
 		"defaultMessage": "管理"
+	},
+	"permissions.no-proxy-hosts": {
+		"defaultMessage": "プロキシホストが見つかりません"
 	},
 	"permissions.view": {
 		"defaultMessage": "表示のみ"
@@ -521,11 +689,32 @@
 	"redirection-host.forward-domain": {
 		"defaultMessage": "転送ホスト"
 	},
+	"redirection-host.forward-http-code": {
+		"defaultMessage": "HTTP コード"
+	},
 	"redirection-hosts": {
 		"defaultMessage": "リダイレクトホスト"
 	},
 	"redirection-hosts.count": {
 		"defaultMessage": "{count} リダイレクトホスト"
+	},
+	"redirection-hosts.http-code.300": {
+		"defaultMessage": "300 複数の選択肢"
+	},
+	"redirection-hosts.http-code.301": {
+		"defaultMessage": "301 恒久的に移動"
+	},
+	"redirection-hosts.http-code.302": {
+		"defaultMessage": "302 一時的に移動"
+	},
+	"redirection-hosts.http-code.303": {
+		"defaultMessage": "303 他を参照"
+	},
+	"redirection-hosts.http-code.307": {
+		"defaultMessage": "307 一時的なリダイレクト"
+	},
+	"redirection-hosts.http-code.308": {
+		"defaultMessage": "308 恒久的なリダイレクト"
 	},
 	"role.admin": {
 		"defaultMessage": "管理者"
@@ -602,6 +791,9 @@
 	"test": {
 		"defaultMessage": "テスト"
 	},
+	"update-available": {
+		"defaultMessage": "アップデートが利用可能です: {latestVersion}"
+	},
 	"user": {
 		"defaultMessage": "ユーザー"
 	},
@@ -643,6 +835,9 @@
 	},
 	"user.switch-light": {
 		"defaultMessage": "ライトモードに変更"
+	},
+	"user.two-factor": {
+		"defaultMessage": "二要素認証"
 	},
 	"username": {
 		"defaultMessage": "ユーザー名"
