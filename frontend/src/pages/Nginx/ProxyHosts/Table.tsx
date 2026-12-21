@@ -1,4 +1,4 @@
-import { IconDotsVertical, IconEdit, IconFileText, IconPower, IconTrash } from "@tabler/icons-react";
+import { IconChartBar, IconDotsVertical, IconEdit, IconFileText, IconPower, IconTrash } from "@tabler/icons-react";
 import { createColumnHelper, type SortingState, useTable } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import type { ProxyHost } from "src/api/backend";
@@ -13,8 +13,11 @@ import {
 } from "src/components";
 import { type Features, features } from "src/components/Table/features";
 import { TableLayout } from "src/components/Table/TableLayout";
+import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
+import { openStatsReport } from "src/modules/Stats";
+import { showError } from "src/notifications";
 
 interface Props {
 	data: ProxyHost[];
@@ -36,6 +39,7 @@ export default function Table({
 	onNew,
 	isFiltered,
 }: Props) {
+	const stats = !!useHealth().data?.stats;
 	const columnHelper = createColumnHelper<Features, ProxyHost>();
 	const columns = useMemo(
 		() => [
@@ -131,6 +135,33 @@ export default function Table({
 									<IconEdit size={16} />
 									<T id="action.edit" />
 								</a>
+								{/* Not inside the manage-only actions: the report is for everyone who can see the host */}
+								{stats && info.row.original.enabled && info.row.original.meta?.stats && (
+									<a
+										className="dropdown-item"
+										href={`/stats/${info.row.original.id}/`}
+										target="_blank"
+										rel="noreferrer"
+										onClick={(e) => {
+											e.preventDefault();
+											openStatsReport(info.row.original.id).catch((err) =>
+												showError(err.message),
+											);
+										}}
+										// A middle click opens a tab too, and it needs the ticket as much
+										onAuxClick={(e) => {
+											if (e.button === 1) {
+												e.preventDefault();
+												openStatsReport(info.row.original.id).catch((err) =>
+													showError(err.message),
+												);
+											}
+										}}
+									>
+										<IconChartBar size={16} />
+										<T id="action.stats" />
+									</a>
+								)}
 								<HasPermission section={PROXY_HOSTS} permission={MANAGE} hideError>
 									<a
 										className="dropdown-item"
@@ -176,7 +207,7 @@ export default function Table({
 				},
 			}),
 		],
-		[columnHelper, onEdit, onDisableToggle, onDelete, onLogs],
+		[columnHelper, onEdit, onDisableToggle, onDelete, onLogs, stats],
 	);
 
 	const [sorting, setSorting] = useState<SortingState>([]);

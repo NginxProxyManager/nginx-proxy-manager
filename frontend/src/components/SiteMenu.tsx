@@ -1,5 +1,6 @@
 import {
 	IconBook,
+	IconChartBar,
 	IconDeviceDesktop,
 	IconFileText,
 	IconHome,
@@ -10,7 +11,9 @@ import {
 } from "@tabler/icons-react";
 import cn from "classnames";
 import React from "react";
+import type { HealthResponse } from "src/api/backend";
 import { HasPermission, NavLink } from "src/components";
+import { useHealth } from "src/hooks";
 import { T } from "src/locale";
 import {
 	ACCESS_LISTS,
@@ -32,6 +35,8 @@ interface MenuItem {
 	items?: MenuItem[];
 	permissionSection?: Section | typeof ADMIN;
 	permission?: typeof VIEW | typeof MANAGE;
+	// Only there when the health endpoint says this is switched on
+	feature?: keyof HealthResponse;
 }
 
 const menuItems: MenuItem[] = [
@@ -101,6 +106,13 @@ const menuItems: MenuItem[] = [
 		icon: IconFileText,
 		label: "logs",
 		permissionSection: ADMIN,
+	},
+	{
+		to: "/stats",
+		icon: IconChartBar,
+		label: "action.stats",
+		permissionSection: ADMIN,
+		feature: "stats",
 	},
 	{
 		to: "/settings",
@@ -182,6 +194,7 @@ const getMenuDropown = (item: MenuItem, onClick?: () => void) => {
 };
 
 export function SiteMenu() {
+	const { data: health } = useHealth();
 	const closeMenu = () =>
 		setTimeout(() => {
 			const navbarToggler = document.querySelector<HTMLElement>(".navbar-toggler");
@@ -200,9 +213,11 @@ export function SiteMenu() {
 							<div className="col">
 								<ul className="navbar-nav">
 									{menuItems.length > 0 &&
-										menuItems.map((item) => {
-											return getMenuItem(item, closeMenu);
-										})}
+										menuItems
+											.filter((item) => !item.feature || health?.[item.feature])
+											.map((item) => {
+												return getMenuItem(item, closeMenu);
+											})}
 								</ul>
 							</div>
 						</div>

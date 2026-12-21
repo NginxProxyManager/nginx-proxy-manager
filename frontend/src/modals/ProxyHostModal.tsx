@@ -17,7 +17,7 @@ import {
 	SSLOptionsFields,
 } from "src/components";
 import { FormModal } from "src/components/Form";
-import { useProxyHost, useSetProxyHost, useUser } from "src/hooks";
+import { useHealth, useProxyHost, useSetProxyHost, useUser } from "src/hooks";
 import { T } from "src/locale";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
 import { validateNumber, validateString } from "src/modules/Validations";
@@ -33,6 +33,7 @@ interface Props extends InnerModalProps {
 const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 	const { data: currentUser, isLoading: userIsLoading, error: userError } = useUser("me");
 	const { data, isLoading, error } = useProxyHost(id);
+	const stats = !!useHealth().data?.stats;
 	const { mutate: setProxyHost } = useSetProxyHost();
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -111,7 +112,8 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 							trustForwardedProto: data?.trustForwardedProto || false,
 							// Advanced tab
 							advancedConfig: data?.advancedConfig || "",
-							meta: data?.meta || {},
+							// stats starts as a boolean: Formik turns an undefined checkbox value into an array
+							meta: { ...data?.meta, stats: !!data?.meta?.stats },
 						} as any
 					}
 					onSubmit={onSubmit}
@@ -356,6 +358,35 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 																</span>
 															</label>
 														</div>
+														{stats && (
+															<div>
+																<label className="row" htmlFor="stats">
+																	<span className="col">
+																		<T id="host.flags.stats" />
+																	</span>
+																	<span className="col-auto">
+																		<Field name="meta.stats" type="checkbox">
+																			{({ field }: any) => (
+																				<label className="form-check form-check-single form-switch">
+																					<input
+																						{...field}
+																						id="stats"
+																						className={cn(
+																							"form-check-input",
+																							{
+																								"bg-lime":
+																									field.checked,
+																							},
+																						)}
+																						type="checkbox"
+																					/>
+																				</label>
+																			)}
+																		</Field>
+																	</span>
+																</label>
+															</div>
+														)}
 													</div>
 												</div>
 											</div>

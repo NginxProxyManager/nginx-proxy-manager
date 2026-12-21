@@ -1,0 +1,65 @@
+{
+	"operationId": "checkStatsTicket",
+	"summary": "Check a ticket for a stats report",
+	"description": "Used by nginx before it serves a report or its live updates. The bearer token is a ticket from `POST /stats`, not a session token. Answers 204 when the user of the ticket can see the report, and 403 for anything else. The report of a proxy host is for the users who can see that host, a report over several logs for admins.",
+	"tags": [
+		"reports"
+	],
+	"security": [
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "report",
+			"description": "The ID of a Proxy Host, or the name of a report over several logs",
+			"schema": {
+				"oneOf": [
+					{
+						"type": "integer",
+						"minimum": 1
+					},
+					{
+						"type": "string",
+						"enum": [
+							"proxy",
+							"redirection",
+							"dead",
+							"default",
+							"fallback"
+						]
+					}
+				]
+			},
+			"required": true,
+			"example": 1
+		}
+	],
+	"responses": {
+		"204": {
+			"description": "The ticket opens this report"
+		},
+		"403": {
+			"description": "The ticket is not valid, or its user can't see this report",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"error": {
+									"code": 403,
+									"message": "Permission Denied"
+								}
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/error.json"
+					}
+				}
+			}
+		}
+	}
+}

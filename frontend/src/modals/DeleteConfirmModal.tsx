@@ -10,6 +10,8 @@ interface ShowProps {
 	title?: ReactNode;
 	tTitle?: string;
 	children: ReactNode;
+	// What the button that confirms says, when it does more than delete
+	tConfirm?: string;
 	onConfirm: () => Promise<void> | void;
 	invalidations?: any[];
 }
@@ -21,7 +23,7 @@ const showDeleteConfirmModal = (props: ShowProps) => {
 };
 
 const DeleteConfirmModal = EasyModal.create(
-	({ title, tTitle, children, onConfirm, invalidations, visible, remove }: Props) => {
+	({ title, tTitle, children, tConfirm = "action.delete", onConfirm, invalidations, visible, remove }: Props) => {
 		const queryClient = useQueryClient();
 		const [error, setError] = useState<ReactNode | null>(null);
 		const [isSubmitting, setIsSubmitting] = useState(false);
@@ -87,7 +89,7 @@ const DeleteConfirmModal = EasyModal.create(
 						disabled={isSubmitting}
 						onClick={onSubmit}
 					>
-						<T id="action.delete" />
+						<T id={tConfirm} />
 					</Button>
 				</Modal.Footer>
 			</Modal>

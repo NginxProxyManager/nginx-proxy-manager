@@ -66,6 +66,19 @@ export interface LogSources {
 	hosts: Record<LogHostType, LogHostOption[]>;
 }
 
+// The stats reports that cover several logs. The names are also their paths: /stats/<name>/
+export type StatsReport = "proxy" | "redirection" | "dead" | "default" | "fallback";
+
+export interface Stats {
+	// The reports over several logs that are switched on
+	reports: StatsReport[];
+	rotated: boolean;
+	// Those of `reports` that have no log entry to show yet
+	empty: StatsReport[];
+	// The proxy hosts that have a report of their own, and whether theirs has a log entry to show
+	hosts: { id: number; domainNames: string[]; empty: boolean }[];
+}
+
 export interface LogTail {
 	lines: string[];
 	size: number;

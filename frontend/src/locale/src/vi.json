@@ -140,6 +140,12 @@
 	"action.renew": {
 		"defaultMessage": "Gia hạn"
 	},
+	"action.retry": {
+		"defaultMessage": "Thử lại"
+	},
+	"action.stats": {
+		"defaultMessage": "Thống kê"
+	},
 	"action.view-details": {
 		"defaultMessage": "Xem chi tiết"
 	},
@@ -451,6 +457,9 @@
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Giao thức"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Thống kê lưu lượng"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Hỗ trợ Websockets"
@@ -769,6 +778,36 @@
 	},
 	"ssl-certificate": {
 		"defaultMessage": "Chứng chỉ SSL"
+	},
+	"stats.all-hosts": {
+		"defaultMessage": "Tất cả máy chủ"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Yêu cầu không khớp máy chủ"
+	},
+	"stats.off": {
+		"defaultMessage": "Báo cáo này đang tắt. Khi được bật, GoAccess sẽ đọc nhật ký truy cập của tất cả các máy chủ này để tạo báo cáo."
+	},
+	"stats.open": {
+		"defaultMessage": "Mở trong thẻ mới"
+	},
+	"stats.rebuild": {
+		"defaultMessage": "Tạo lại"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "Thao tác này xóa thống kê của báo cáo và tạo lại nó từ các nhật ký truy cập còn được lưu, kể cả nhật ký đã xoay vòng khi \"Bao gồm nhật ký đã xoay vòng\" được chọn. Mọi dữ liệu cũ hơn các nhật ký đó sẽ bị mất."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Đang tạo lại báo cáo…"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Bao gồm nhật ký đã xoay vòng"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Được đọc khi báo cáo được tạo. Để đưa chúng vào một báo cáo đã có thống kê, hãy tạo lại báo cáo đó."
+	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Nhật ký đã xoay vòng sẽ được đưa vào các báo cáo được tạo từ bây giờ. Để đưa chúng vào một báo cáo đã có thống kê, hãy dùng \"Tạo lại\" cho báo cáo đó."
 	},
 	"stream": {
 		"defaultMessage": "Luồng TCP/UDP"
