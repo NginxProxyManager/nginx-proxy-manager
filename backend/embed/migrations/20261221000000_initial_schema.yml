@@ -1,0 +1,200 @@
+# Current Nginx Proxy Manager schema, equivalent to the Knex migrations through
+# 20260906220000. Fresh installs apply this file. Existing Knex databases are
+# baselined and do not replay it.
+operations:
+  - createTable:
+      name: auth
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: user_id, type: integer, nullable: false }
+        - { name: type, type: string, length: 30, nullable: false }
+        - { name: secret, type: string, length: 255, nullable: false }
+        - { name: meta, type: json, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+
+  - createTable:
+      name: user
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+        - { name: is_disabled, type: integer, nullable: false, default: 0 }
+        - { name: email, type: string, length: 255, nullable: false }
+        - { name: name, type: string, length: 255, nullable: false }
+        - { name: nickname, type: string, length: 255, nullable: false }
+        - { name: avatar, type: string, length: 255, nullable: false }
+        - { name: roles, type: json, nullable: false }
+
+  - createTable:
+      name: user_permission
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: user_id, type: integer, nullable: false, unique: true }
+        - { name: visibility, type: string, length: 255, nullable: false }
+        - { name: proxy_hosts, type: string, length: 255, nullable: false }
+        - { name: redirection_hosts, type: string, length: 255, nullable: false }
+        - { name: dead_hosts, type: string, length: 255, nullable: false }
+        - { name: streams, type: string, length: 255, nullable: false }
+        - { name: access_lists, type: string, length: 255, nullable: false }
+        - { name: certificates, type: string, length: 255, nullable: false }
+        - { name: meta, type: json, nullable: true }
+
+  - createTable:
+      name: proxy_host
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: owner_user_id, type: integer, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+        - { name: domain_names, type: json, nullable: false }
+        - { name: forward_host, type: string, length: 255, nullable: false }
+        - { name: forward_port, type: integer, nullable: false }
+        - { name: access_list_id, type: integer, nullable: false, default: 0 }
+        - { name: certificate_id, type: integer, nullable: false, default: 0 }
+        - { name: ssl_forced, type: integer, nullable: false, default: 0 }
+        - { name: caching_enabled, type: integer, nullable: false, default: 0 }
+        - { name: block_exploits, type: integer, nullable: false, default: 0 }
+        - { name: advanced_config, type: text, nullable: false, default: "" }
+        - { name: meta, type: json, nullable: false }
+        - { name: allow_websocket_upgrade, type: integer, nullable: false, default: 0 }
+        - { name: http2_support, type: integer, nullable: false, default: 0 }
+        - { name: forward_scheme, type: string, length: 255, nullable: false, default: http }
+        - { name: enabled, type: integer, nullable: false, default: 1 }
+        - { name: locations, type: json, nullable: true }
+        - { name: hsts_enabled, type: integer, nullable: false, default: 0 }
+        - { name: hsts_subdomains, type: integer, nullable: false, default: 0 }
+        - { name: trust_forwarded_proto, type: integer, nullable: false, default: 0 }
+
+  - createTable:
+      name: redirection_host
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: owner_user_id, type: integer, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+        - { name: domain_names, type: json, nullable: false }
+        - { name: forward_domain_name, type: string, length: 255, nullable: false }
+        - { name: preserve_path, type: integer, nullable: false, default: 0 }
+        - { name: certificate_id, type: integer, nullable: false, default: 0 }
+        - { name: ssl_forced, type: integer, nullable: false, default: 0 }
+        - { name: block_exploits, type: integer, nullable: false, default: 0 }
+        - { name: advanced_config, type: text, nullable: false, default: "" }
+        - { name: meta, type: json, nullable: false }
+        - { name: http2_support, type: integer, nullable: false, default: 0 }
+        - { name: enabled, type: integer, nullable: false, default: 1 }
+        - { name: hsts_enabled, type: integer, nullable: false, default: 0 }
+        - { name: hsts_subdomains, type: integer, nullable: false, default: 0 }
+        - { name: forward_scheme, type: string, length: 255, nullable: false, default: auto }
+        - { name: forward_http_code, type: integer, nullable: false, default: 302 }
+
+  - createTable:
+      name: dead_host
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: owner_user_id, type: integer, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+        - { name: domain_names, type: json, nullable: false }
+        - { name: certificate_id, type: integer, nullable: false, default: 0 }
+        - { name: ssl_forced, type: integer, nullable: false, default: 0 }
+        - { name: advanced_config, type: text, nullable: false, default: "" }
+        - { name: meta, type: json, nullable: false }
+        - { name: http2_support, type: integer, nullable: false, default: 0 }
+        - { name: enabled, type: integer, nullable: false, default: 1 }
+        - { name: hsts_enabled, type: integer, nullable: false, default: 0 }
+        - { name: hsts_subdomains, type: integer, nullable: false, default: 0 }
+
+  - createTable:
+      name: stream
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: owner_user_id, type: integer, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+        - { name: incoming_port, type: integer, nullable: false }
+        - { name: forwarding_host, type: string, length: 255, nullable: false }
+        - { name: forwarding_port, type: integer, nullable: false }
+        - { name: tcp_forwarding, type: integer, nullable: false, default: 0 }
+        - { name: udp_forwarding, type: integer, nullable: false, default: 0 }
+        - { name: meta, type: json, nullable: false }
+        - { name: enabled, type: integer, nullable: false, default: 1 }
+        - { name: certificate_id, type: integer, nullable: false, default: 0 }
+
+  - createTable:
+      name: access_list
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: owner_user_id, type: integer, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+        - { name: name, type: string, length: 255, nullable: false }
+        - { name: meta, type: json, nullable: false }
+        - { name: satisfy_any, type: integer, nullable: false, default: 0 }
+        - { name: pass_auth, type: integer, nullable: false, default: 1 }
+
+  - createTable:
+      name: certificate
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: owner_user_id, type: integer, nullable: false }
+        - { name: is_deleted, type: integer, nullable: false, default: 0 }
+        - { name: provider, type: string, length: 255, nullable: false }
+        - { name: nice_name, type: string, length: 255, nullable: false, default: "" }
+        - { name: domain_names, type: json, nullable: false }
+        - { name: expires_on, type: timestamp, nullable: false }
+        - { name: meta, type: json, nullable: false }
+
+  - createTable:
+      name: access_list_auth
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: access_list_id, type: integer, nullable: false }
+        - { name: username, type: string, length: 255, nullable: false }
+        - { name: password, type: string, length: 255, nullable: false }
+        - { name: meta, type: json, nullable: false }
+
+  - createTable:
+      name: access_list_client
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: access_list_id, type: integer, nullable: false }
+        - { name: address, type: string, length: 255, nullable: false }
+        - { name: directive, type: string, length: 255, nullable: false }
+        - { name: meta, type: json, nullable: false }
+
+  - createTable:
+      name: audit_log
+      columns:
+        - { name: id, type: integer, primaryKey: true, autoIncrement: true }
+        - { name: created_on, type: timestamp, nullable: false }
+        - { name: modified_on, type: timestamp, nullable: false }
+        - { name: user_id, type: integer, nullable: false }
+        - { name: object_type, type: string, length: 255, nullable: false, default: "" }
+        - { name: object_id, type: integer, nullable: false, default: 0 }
+        - { name: action, type: string, length: 255, nullable: false }
+        - { name: meta, type: json, nullable: false }
+
+  - createTable:
+      name: setting
+      columns:
+        - { name: id, type: string, length: 255, primaryKey: true }
+        - { name: name, type: string, length: 100, nullable: false }
+        - { name: description, type: string, length: 255, nullable: false }
+        - { name: value, type: string, length: 255, nullable: false }
+        - { name: meta, type: json, nullable: false }

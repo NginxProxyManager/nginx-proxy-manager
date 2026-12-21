@@ -3,7 +3,14 @@
 
 # This file assumes that the frontend has been built using ./scripts/frontend-build
 
-ARG BASE_IMAGE=nginxproxymanager/nginx-full:certbot-node
+ARG BASE_IMAGE=nginxproxymanager/nginx-full:latest
+FROM golang:1 AS gobuild
+ARG GOPROXY
+WORKDIR /src
+COPY backend/ ./
+ENV GOPROXY="${GOPROXY:-}" CGO_ENABLED=0
+RUN go build -trimpath -ldflags "-s -w" -o /out/npm ./cmd/server
+
 FROM nginxproxymanager/testca AS testca
 FROM $BASE_IMAGE
 
@@ -19,11 +26,9 @@ ENV SUPPRESS_NO_CONFIG_WARNING=1 \
 	S6_FIX_ATTRS_HIDDEN=1 \
 	S6_KILL_FINISH_MAXTIME=10000 \
 	S6_VERBOSITY=1 \
-	NODE_ENV=production \
 	NPM_BUILD_VERSION="${BUILD_VERSION}" \
 	NPM_BUILD_COMMIT="${BUILD_COMMIT}" \
-	NPM_BUILD_DATE="${BUILD_DATE}" \
-	NODE_OPTIONS="--openssl-legacy-provider"
+	NPM_BUILD_DATE="${BUILD_DATE}"
 
 RUN echo "fs.file-max = 65535" > /etc/sysctl.conf \
 	&& apt-get update \
@@ -37,7 +42,7 @@ RUN /tmp/install-s6 "${TARGETPLATFORM}" && rm -f /tmp/install-s6
 
 EXPOSE 80 81 443
 
-COPY backend       /app
+COPY --from=gobuild /out/npm /app/npm
 COPY frontend/dist /app/frontend
 COPY docker/rootfs /
 
@@ -47,12 +52,11 @@ WORKDIR /etc/ssl/certs
 RUN ln -s NginxProxyManager.crt 1d0e3f10.0 && update-ca-certificates
 
 WORKDIR /app
-RUN yarn install \
-	&& yarn cache clean
 
 # Remove frontend service not required for prod, dev nginx config as well
 RUN rm -rf /etc/s6-overlay/s6-rc.d/user/contents.d/frontend /etc/nginx/conf.d/dev.conf \
-	&& chmod 644 /etc/logrotate.d/nginx-proxy-manager
+	&& chmod 644 /etc/logrotate.d/nginx-proxy-manager \
+	&& chmod 755 /app/npm
 
 VOLUME [ "/data" ]
 ENTRYPOINT [ "/init" ]

@@ -1,3 +1,4 @@
+dist/*
 .DS_Store
 .idea
 .qodo
@@ -10,4 +11,4 @@ docker/dev/dnsrouter-config.json.tmp
 docker/dev/resolv.conf
 .claude
 test/__pycache__
-
+backend/embed/assets

@@ -1,3 +1,4 @@
+.task
 config/development.json
 data/*
 yarn-error.log

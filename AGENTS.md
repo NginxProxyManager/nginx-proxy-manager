@@ -74,7 +74,7 @@ asked for are easy to spot as AI slop and will be closed.
 
 ## Docker image and system packages
 
-- The image is built on `nginxproxymanager/nginx-full:certbot-node`, from
+- The image is built on `nginxproxymanager/nginx-full:latest`, from
   https://github.com/NginxProxyManager/docker-nginx-full.
 - Don't add `apt` packages (or other OS packages) in this project's Dockerfile.
   If something can be handled in the upstream base image, change it there first.
@@ -88,7 +88,7 @@ asked for are easy to spot as AI slop and will be closed.
 - Run lint before finishing:
 
   ```bash
-  cd backend && yarn lint
+  cd backend && ./scripts/lint.sh
   cd frontend && yarn lint
   ```
 
@@ -102,7 +102,7 @@ Tests must be written in the language and framework of the folder they belong to
 | Folder | Framework | Command |
 | --- | --- | --- |
 | `frontend/` | React + Vitest | `cd frontend && yarn test --run` (plain `yarn test` starts watch mode) |
-| `backend/` | Node.js built-in test runner (`node --test`) | `cd backend && yarn test` |
+| `backend/` | Go (`go test`) | `cd backend && ./scripts/unit.sh` |
 | `test/` | Cypress | `./scripts/cypress-dev` (needs the dev stack running) |
 
 - Don't add test files in any other language or framework (e.g. Python scripts).

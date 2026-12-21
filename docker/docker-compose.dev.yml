@@ -43,12 +43,12 @@ services:
       # Required for DNS Certificate provisioning testing:
       LE_SERVER: "https://ca.internal/acme/acme/directory"
       REQUESTS_CA_BUNDLE: "/etc/ssl/certs/NginxProxyManager.crt"
+      GOPROXY: 'https://athens.jc21.com,https://proxy.golang.org,direct'
     volumes:
       - npm_data:/data
       - le_data:/etc/letsencrypt
       - "./dev/resolv.conf:/etc/resolv.conf:ro"
-      - ../backend:/app
-      - ../frontend:/frontend
+      - ../:/app
       - "/etc/localtime:/etc/localtime:ro"
     healthcheck:
       test: ["CMD", "/usr/bin/check-health"]

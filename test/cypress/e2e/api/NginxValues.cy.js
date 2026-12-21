@@ -25,7 +25,7 @@ describe('Values rendered into nginx config', () => {
 		forward_scheme:  'http',
 		forward_host:    '127.0.0.1',
 		forward_port:    80,
-		access_list_id:  '0',
+		access_list_id:  0,
 		certificate_id:  0,
 		meta:            { dns_challenge: false },
 		advanced_config: '',
