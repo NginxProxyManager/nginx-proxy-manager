@@ -207,6 +207,14 @@
 		"package_name": "certbot-dns-duckdns",
 		"version": "~=1.0"
 	},
+	"dynadot": {
+		"credentials": "dns_dynadot_api_key = your-api-key\ndns_dynadot_secret = your-api-secret",
+		"dependencies": "",
+		"full_plugin_name": "dns-dynadot",
+		"name": "Dynadot",
+		"package_name": "certbot-dns-dynadot",
+		"version": "~=0.2.1"
+	},
 	"dynu": {
 		"credentials": "dns_dynu_auth_token = YOUR_DYNU_AUTH_TOKEN",
 		"dependencies": "",
