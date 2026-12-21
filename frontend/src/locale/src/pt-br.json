@@ -410,6 +410,12 @@
 	"error.invalid-email": {
 		"defaultMessage": "Endereço de e-mail inválido"
 	},
+	"error.invalid-fail-timeout": {
+		"defaultMessage": "Use um número inteiro de segundos ou uma duração positiva com s, m, h ou d."
+	},
+	"error.invalid-upstream-name": {
+		"defaultMessage": "Comece com uma letra ou sublinhado; use apenas letras, números, sublinhados ou hífens."
+	},
 	"error.max-character-length": {
 		"defaultMessage": "O tamanho máximo é de {max} {max, plural, one {caractere} other {caracteres}}"
 	},
@@ -430,6 +436,18 @@
 	},
 	"error.required": {
 		"defaultMessage": "Campo obrigatório"
+	},
+	"error.upstream-invalid": {
+		"defaultMessage": "Verifique se há configurações de upstream inválidas na aba Balanceamento de Carga."
+	},
+	"error.upstream-name-reserved": {
+		"defaultMessage": "Nomes que começam com npm- são reservados para upstreams gerados automaticamente."
+	},
+	"error.upstream-primary-required": {
+		"defaultMessage": "Pelo menos um servidor upstream deve estar configurado sem a opção de backup."
+	},
+	"error.upstream-required": {
+		"defaultMessage": "Adicione pelo menos um servidor em Balanceamento de Carga."
 	},
 	"expires.on": {
 		"defaultMessage": "Expira em: {date}"
@@ -460,6 +478,15 @@
 	},
 	"host.forward-scheme": {
 		"defaultMessage": "Esquema"
+	},
+	"host.forward-to": {
+		"defaultMessage": "Encaminhar para"
+	},
+	"host.hostname-ip": {
+		"defaultMessage": "Nome do Host / IP"
+	},
+	"host.upstream": {
+		"defaultMessage": "Grupo Upstream"
 	},
 	"hosts": {
 		"defaultMessage": "Hosts"
@@ -799,6 +826,81 @@
 	},
 	"update-available": {
 		"defaultMessage": "Atualização Disponível: {latestVersion}"
+	},
+	"upstream.add-server": {
+		"defaultMessage": "Adicionar Servidor Upstream"
+	},
+	"upstream.backup": {
+		"defaultMessage": "Backup"
+	},
+	"upstream.backup.help": {
+		"defaultMessage": "Marca o servidor como backup. Ele só receberá solicitações quando todos os servidores primários estiverem indisponíveis. Não pode ser usado com ip_hash."
+	},
+	"upstream.configure": {
+		"defaultMessage": "Configurar"
+	},
+	"upstream.description": {
+		"defaultMessage": "Configure os servidores para o destino Grupo Upstream em Detalhes."
+	},
+	"upstream.destination": {
+		"defaultMessage": "{count, plural, one {# servidor upstream} other {# servidores upstream}} ({method})"
+	},
+	"upstream.down": {
+		"defaultMessage": "Indisponível"
+	},
+	"upstream.down.help": {
+		"defaultMessage": "Marca o servidor permanentemente como indisponível. Útil para removê-lo gradualmente sem alterar a configuração."
+	},
+	"upstream.fail-timeout": {
+		"defaultMessage": "Tempo Limite de Falha"
+	},
+	"upstream.fail-timeout.help": {
+		"defaultMessage": "Período em que max_fails deve ser atingido para marcar o servidor como indisponível e também o tempo que o nginx espera antes de tentar acessá-lo novamente (ex.: 30s, 10s)."
+	},
+	"upstream.generated-on-save": {
+		"defaultMessage": "Gerado ao salvar"
+	},
+	"upstream.host": {
+		"defaultMessage": "Host"
+	},
+	"upstream.load-balancing": {
+		"defaultMessage": "Balanceamento de Carga"
+	},
+	"upstream.max-fails": {
+		"defaultMessage": "Máximo de Falhas"
+	},
+	"upstream.max-fails.help": {
+		"defaultMessage": "Número de tentativas com falha durante o período fail_timeout que faz o servidor ser marcado como indisponível. Defina como 0 para desativar a verificação de disponibilidade."
+	},
+	"upstream.method": {
+		"defaultMessage": "Método de Balanceamento"
+	},
+	"upstream.method.help": {
+		"defaultMessage": "Round Robin: solicitações distribuídas sequencialmente (padrão). Menor Número de Conexões: enviadas ao servidor com menos conexões ativas. IP Hash: o mesmo IP de cliente é sempre encaminhado ao mesmo servidor (sessões persistentes)."
+	},
+	"upstream.method.ip_hash": {
+		"defaultMessage": "IP Hash (sessões persistentes)"
+	},
+	"upstream.method.least_conn": {
+		"defaultMessage": "Menor Número de Conexões"
+	},
+	"upstream.method.round_robin": {
+		"defaultMessage": "Round Robin"
+	},
+	"upstream.name": {
+		"defaultMessage": "Nome do Upstream"
+	},
+	"upstream.name.help": {
+		"defaultMessage": "Deixe em branco para gerar um nome de upstream automaticamente. Os nomes devem ser únicos entre os proxy hosts e são salvos em letras minúsculas."
+	},
+	"upstream.port": {
+		"defaultMessage": "Porta"
+	},
+	"upstream.weight": {
+		"defaultMessage": "Peso"
+	},
+	"upstream.weight.help": {
+		"defaultMessage": "Peso relativo para a distribuição Round Robin. Um servidor com weight=2 recebe o dobro de solicitações de um servidor com weight=1."
 	},
 	"user": {
 		"defaultMessage": "Usuário"
