@@ -1,0 +1,854 @@
+{
+	"2fa.backup-codes-remaining": {
+		"defaultMessage": "رموز النسخ الاحتياطي المتبقية: {count}"
+	},
+	"2fa.backup-warning": {
+		"defaultMessage": "احفظ رموز النسخ الاحتياطي هذه في مكان آمن. يمكن استخدام كل رمز مرة واحدة فقط."
+	},
+	"2fa.disable": {
+		"defaultMessage": "تعطيل المصادقة الثنائية"
+	},
+	"2fa.disable-confirm": {
+		"defaultMessage": "تعطيل 2FA"
+	},
+	"2fa.disable-warning": {
+		"defaultMessage": "سيؤدي تعطيل المصادقة الثنائية إلى جعل حسابك أقل أمانًا."
+	},
+	"2fa.disabled": {
+		"defaultMessage": "معطّلة"
+	},
+	"2fa.done": {
+		"defaultMessage": "لقد حفظت رموز النسخ الاحتياطي"
+	},
+	"2fa.enable": {
+		"defaultMessage": "تفعيل المصادقة الثنائية"
+	},
+	"2fa.enabled": {
+		"defaultMessage": "مفعّلة"
+	},
+	"2fa.enter-code": {
+		"defaultMessage": "أدخل رمز التحقق"
+	},
+	"2fa.enter-code-disable": {
+		"defaultMessage": "أدخل رمز التحقق للتعطيل"
+	},
+	"2fa.regenerate": {
+		"defaultMessage": "إعادة الإنشاء"
+	},
+	"2fa.regenerate-backup": {
+		"defaultMessage": "إعادة إنشاء رموز النسخ الاحتياطي"
+	},
+	"2fa.regenerate-instructions": {
+		"defaultMessage": "أدخل رمز تحقق لإنشاء رموز نسخ احتياطي جديدة. ستصبح رموزك القديمة غير صالحة."
+	},
+	"2fa.secret-key": {
+		"defaultMessage": "المفتاح السري"
+	},
+	"2fa.setup-instructions": {
+		"defaultMessage": "امسح رمز QR هذا باستخدام تطبيق المصادقة، أو أدخل المفتاح السري يدويًا."
+	},
+	"2fa.status": {
+		"defaultMessage": "الحالة"
+	},
+	"2fa.title": {
+		"defaultMessage": "المصادقة الثنائية"
+	},
+	"2fa.verify-enable": {
+		"defaultMessage": "تحقق وفعّل"
+	},
+	"access-list": {
+		"defaultMessage": "قائمة الوصول"
+	},
+	"access-list.access-count": {
+		"defaultMessage": "{count, plural, one {قاعدة واحدة} two {قاعدتان} few {# قواعد} many {# قاعدة} other {# قاعدة}}"
+	},
+	"access-list.auth-count": {
+		"defaultMessage": "{count, plural, one {مستخدم واحد} two {مستخدمان} few {# مستخدمين} many {# مستخدم} other {# مستخدم}}"
+	},
+	"access-list.help-rules-last": {
+		"defaultMessage": "عند وجود قاعدة واحدة على الأقل، ستُضاف قاعدة رفض الكل هذه في النهاية"
+	},
+	"access-list.help.rules-order": {
+		"defaultMessage": "لاحظ أن توجيهات السماح والرفض ستُطبَّق بالترتيب الذي عُرِّفت به."
+	},
+	"access-list.inherit": {
+		"defaultMessage": "الوراثة من مضيف الوكيل"
+	},
+	"access-list.inherit.subtitle": {
+		"defaultMessage": "يستخدم قائمة الوصول الخاصة بمضيف الوكيل"
+	},
+	"access-list.pass-auth": {
+		"defaultMessage": "تمرير المصادقة إلى الخادم الخلفي"
+	},
+	"access-list.public": {
+		"defaultMessage": "متاح للعامة"
+	},
+	"access-list.public.subtitle": {
+		"defaultMessage": "لا تتطلب مصادقة أساسية"
+	},
+	"access-list.rule-source.placeholder": {
+		"defaultMessage": "192.168.1.100 أو 192.168.1.0/24 أو 2001:0db8::/32"
+	},
+	"access-list.satisfy-any": {
+		"defaultMessage": "استيفاء أيٍّ منها"
+	},
+	"access-list.subtitle": {
+		"defaultMessage": "{users, plural, one {مستخدم واحد} two {مستخدمان} few {# مستخدمين} many {# مستخدم} other {# مستخدم}}، {rules, plural, one {قاعدة واحدة} two {قاعدتان} few {# قواعد} many {# قاعدة} other {# قاعدة}} - أُنشئت: {date}"
+	},
+	"access-lists": {
+		"defaultMessage": "قوائم الوصول"
+	},
+	"action.add": {
+		"defaultMessage": "إضافة"
+	},
+	"action.add-location": {
+		"defaultMessage": "إضافة موقع"
+	},
+	"action.allow": {
+		"defaultMessage": "سماح"
+	},
+	"action.clear": {
+		"defaultMessage": "مسح"
+	},
+	"action.close": {
+		"defaultMessage": "إغلاق"
+	},
+	"action.delete": {
+		"defaultMessage": "حذف"
+	},
+	"action.deny": {
+		"defaultMessage": "رفض"
+	},
+	"action.disable": {
+		"defaultMessage": "تعطيل"
+	},
+	"action.download": {
+		"defaultMessage": "تنزيل"
+	},
+	"action.edit": {
+		"defaultMessage": "تعديل"
+	},
+	"action.enable": {
+		"defaultMessage": "تفعيل"
+	},
+	"action.logs": {
+		"defaultMessage": "السجلات"
+	},
+	"action.permissions": {
+		"defaultMessage": "الصلاحيات"
+	},
+	"action.renew": {
+		"defaultMessage": "تجديد"
+	},
+	"action.view-details": {
+		"defaultMessage": "عرض التفاصيل"
+	},
+	"auditlogs": {
+		"defaultMessage": "سجلات التدقيق"
+	},
+	"auto": {
+		"defaultMessage": "تلقائي"
+	},
+	"cancel": {
+		"defaultMessage": "إلغاء"
+	},
+	"certificate": {
+		"defaultMessage": "الشهادة"
+	},
+	"certificate.custom-certificate": {
+		"defaultMessage": "الشهادة"
+	},
+	"certificate.custom-certificate-key": {
+		"defaultMessage": "مفتاح الشهادة"
+	},
+	"certificate.custom-intermediate": {
+		"defaultMessage": "الشهادة الوسيطة"
+	},
+	"certificate.in-use": {
+		"defaultMessage": "قيد الاستخدام"
+	},
+	"certificate.none.subtitle": {
+		"defaultMessage": "لم تُعيَّن أي شهادة"
+	},
+	"certificate.none.subtitle.for-http": {
+		"defaultMessage": "لن يستخدم هذا المضيف HTTPS"
+	},
+	"certificate.none.title": {
+		"defaultMessage": "بلا"
+	},
+	"certificate.not-in-use": {
+		"defaultMessage": "غير مستخدمة"
+	},
+	"certificate.renew": {
+		"defaultMessage": "تجديد الشهادة"
+	},
+	"certificates": {
+		"defaultMessage": "الشهادات"
+	},
+	"certificates.custom": {
+		"defaultMessage": "شهادة مخصصة"
+	},
+	"certificates.custom.warning": {
+		"defaultMessage": "ملفات المفاتيح المحمية بعبارة مرور غير مدعومة."
+	},
+	"certificates.dns.credentials": {
+		"defaultMessage": "محتوى ملف بيانات الاعتماد"
+	},
+	"certificates.dns.credentials-note": {
+		"defaultMessage": "تتطلب هذه الإضافة ملف إعدادات يحتوي على رمز API أو بيانات اعتماد أخرى خاصة بمزوّدك"
+	},
+	"certificates.dns.credentials-warning": {
+		"defaultMessage": "سيتم تخزين هذه البيانات كنص عادي في قاعدة البيانات وفي ملف!"
+	},
+	"certificates.dns.propagation-seconds": {
+		"defaultMessage": "ثواني الانتشار"
+	},
+	"certificates.dns.propagation-seconds-note": {
+		"defaultMessage": "اتركه فارغًا لاستخدام القيمة الافتراضية للإضافة. عدد الثواني التي يجب انتظارها حتى انتشار DNS."
+	},
+	"certificates.dns.provider": {
+		"defaultMessage": "مزوّد DNS"
+	},
+	"certificates.dns.provider.placeholder": {
+		"defaultMessage": "اختر مزوّدًا..."
+	},
+	"certificates.dns.warning": {
+		"defaultMessage": "يتطلب هذا القسم بعض المعرفة بـ Certbot وإضافات DNS الخاصة به. يُرجى مراجعة توثيق الإضافة المعنية."
+	},
+	"certificates.http.reachability-404": {
+		"defaultMessage": "تم العثور على خادم على هذا النطاق لكن لا يبدو أنه Nginx Proxy Manager. يُرجى التأكد من أن نطاقك يشير إلى عنوان IP الذي يعمل عليه NPM."
+	},
+	"certificates.http.reachability-failed-to-check": {
+		"defaultMessage": "تعذّر التحقق من إمكانية الوصول بسبب خطأ في الاتصال بـ site24x7.com."
+	},
+	"certificates.http.reachability-not-resolved": {
+		"defaultMessage": "لا يوجد خادم متاح على هذا النطاق. يُرجى التأكد من أن نطاقك موجود ويشير إلى عنوان IP الذي يعمل عليه NPM، وأن المنفذ 80 مُعاد توجيهه في الموجّه عند الحاجة."
+	},
+	"certificates.http.reachability-ok": {
+		"defaultMessage": "يمكن الوصول إلى خادمك، ومن المفترض أن يكون إنشاء الشهادات ممكنًا."
+	},
+	"certificates.http.reachability-other": {
+		"defaultMessage": "تم العثور على خادم على هذا النطاق لكنه أعاد رمز حالة غير متوقع {code}. هل هو خادم NPM؟ يُرجى التأكد من أن نطاقك يشير إلى عنوان IP الذي يعمل عليه NPM."
+	},
+	"certificates.http.reachability-wrong-data": {
+		"defaultMessage": "تم العثور على خادم على هذا النطاق لكنه أعاد بيانات غير متوقعة. هل هو خادم NPM؟ يُرجى التأكد من أن نطاقك يشير إلى عنوان IP الذي يعمل عليه NPM."
+	},
+	"certificates.http.test-results": {
+		"defaultMessage": "نتائج الاختبار"
+	},
+	"certificates.http.warning": {
+		"defaultMessage": "يجب أن تكون هذه النطاقات مُعدّة مسبقًا لتشير إلى هذا التثبيت."
+	},
+	"certificates.key-type": {
+		"defaultMessage": "نوع المفتاح"
+	},
+	"certificates.key-type-description": {
+		"defaultMessage": "RSA متوافق على نطاق واسع، وECDSA أسرع وأكثر أمانًا لكنه قد لا يكون مدعومًا في الأنظمة القديمة"
+	},
+	"certificates.key-type-ecdsa": {
+		"defaultMessage": "ECDSA 256"
+	},
+	"certificates.key-type-rsa": {
+		"defaultMessage": "RSA 2048"
+	},
+	"certificates.request.subtitle": {
+		"defaultMessage": "عبر Let's Encrypt"
+	},
+	"certificates.request.title": {
+		"defaultMessage": "طلب شهادة جديدة"
+	},
+	"column.access": {
+		"defaultMessage": "الوصول"
+	},
+	"column.authorization": {
+		"defaultMessage": "التفويض"
+	},
+	"column.authorizations": {
+		"defaultMessage": "التفويضات"
+	},
+	"column.custom-locations": {
+		"defaultMessage": "مواقع مخصصة"
+	},
+	"column.destination": {
+		"defaultMessage": "الوجهة"
+	},
+	"column.details": {
+		"defaultMessage": "التفاصيل"
+	},
+	"column.email": {
+		"defaultMessage": "البريد الإلكتروني"
+	},
+	"column.error": {
+		"defaultMessage": "الخطأ"
+	},
+	"column.event": {
+		"defaultMessage": "الحدث"
+	},
+	"column.expires": {
+		"defaultMessage": "تنتهي"
+	},
+	"column.http-code": {
+		"defaultMessage": "رمز HTTP"
+	},
+	"column.incoming-port": {
+		"defaultMessage": "المنفذ الوارد"
+	},
+	"column.name": {
+		"defaultMessage": "الاسم"
+	},
+	"column.protocol": {
+		"defaultMessage": "البروتوكول"
+	},
+	"column.provider": {
+		"defaultMessage": "المزوّد"
+	},
+	"column.roles": {
+		"defaultMessage": "الأدوار"
+	},
+	"column.rules": {
+		"defaultMessage": "القواعد"
+	},
+	"column.satisfy": {
+		"defaultMessage": "الاستيفاء"
+	},
+	"column.satisfy-all": {
+		"defaultMessage": "الكل"
+	},
+	"column.satisfy-any": {
+		"defaultMessage": "أيٌّ منها"
+	},
+	"column.scheme": {
+		"defaultMessage": "المخطط"
+	},
+	"column.source": {
+		"defaultMessage": "المصدر"
+	},
+	"column.ssl": {
+		"defaultMessage": "SSL"
+	},
+	"column.status": {
+		"defaultMessage": "الحالة"
+	},
+	"created-on": {
+		"defaultMessage": "أُنشئ: {date}"
+	},
+	"dashboard": {
+		"defaultMessage": "لوحة التحكم"
+	},
+	"dead-host": {
+		"defaultMessage": "مضيف 404"
+	},
+	"dead-hosts": {
+		"defaultMessage": "مضيفات 404"
+	},
+	"dead-hosts.count": {
+		"defaultMessage": "{count, plural, one {مضيف 404 واحد} two {مضيفا 404} few {# مضيفات 404} many {# مضيف 404} other {# مضيف 404}}"
+	},
+	"disabled": {
+		"defaultMessage": "معطّل"
+	},
+	"domain-names": {
+		"defaultMessage": "أسماء النطاقات"
+	},
+	"domain-names.max": {
+		"defaultMessage": "{count} أسماء نطاقات كحد أقصى"
+	},
+	"domain-names.placeholder": {
+		"defaultMessage": "ابدأ الكتابة لإضافة نطاق..."
+	},
+	"domain-names.wildcards-not-permitted": {
+		"defaultMessage": "أحرف البدل غير مسموح بها لهذا النوع"
+	},
+	"domain-names.wildcards-not-supported": {
+		"defaultMessage": "أحرف البدل غير مدعومة من جهة إصدار الشهادات هذه"
+	},
+	"domains.advanced": {
+		"defaultMessage": "متقدم"
+	},
+	"domains.force-ssl": {
+		"defaultMessage": "فرض SSL"
+	},
+	"domains.hsts-enabled": {
+		"defaultMessage": "تفعيل HSTS"
+	},
+	"domains.hsts-subdomains": {
+		"defaultMessage": "HSTS للنطاقات الفرعية"
+	},
+	"domains.http2-support": {
+		"defaultMessage": "دعم HTTP/2"
+	},
+	"domains.trust-forwarded-proto": {
+		"defaultMessage": "الوثوق بترويسات Forwarded Proto من الخادم الخلفي"
+	},
+	"domains.use-dns": {
+		"defaultMessage": "استخدام تحدي DNS"
+	},
+	"email-address": {
+		"defaultMessage": "البريد الإلكتروني"
+	},
+	"empty-search": {
+		"defaultMessage": "لم يتم العثور على نتائج"
+	},
+	"empty-subtitle": {
+		"defaultMessage": "لماذا لا تنشئ واحدًا؟"
+	},
+	"enabled": {
+		"defaultMessage": "مفعّل"
+	},
+	"error.access.at-least-one": {
+		"defaultMessage": "يلزم وجود تفويض واحد أو قاعدة وصول واحدة على الأقل"
+	},
+	"error.access.duplicate-usernames": {
+		"defaultMessage": "يجب أن تكون أسماء المستخدمين في التفويضات فريدة"
+	},
+	"error.invalid-auth": {
+		"defaultMessage": "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+	},
+	"error.invalid-domain": {
+		"defaultMessage": "نطاق غير صالح: {domain}"
+	},
+	"error.invalid-email": {
+		"defaultMessage": "عنوان بريد إلكتروني غير صالح"
+	},
+	"error.max-character-length": {
+		"defaultMessage": "الحد الأقصى للطول هو {max, plural, one {حرف واحد} two {حرفان} few {# أحرف} many {# حرفًا} other {# حرفًا}}"
+	},
+	"error.max-domains": {
+		"defaultMessage": "عدد النطاقات كبير جدًا، الحد الأقصى هو {max}"
+	},
+	"error.maximum": {
+		"defaultMessage": "الحد الأقصى هو {max}"
+	},
+	"error.min-character-length": {
+		"defaultMessage": "الحد الأدنى للطول هو {min, plural, one {حرف واحد} two {حرفان} few {# أحرف} many {# حرفًا} other {# حرفًا}}"
+	},
+	"error.minimum": {
+		"defaultMessage": "الحد الأدنى هو {min}"
+	},
+	"error.passwords-must-match": {
+		"defaultMessage": "يجب أن تتطابق كلمتا المرور"
+	},
+	"error.required": {
+		"defaultMessage": "هذا الحقل مطلوب"
+	},
+	"expires.on": {
+		"defaultMessage": "تنتهي: {date}"
+	},
+	"footer.github-fork": {
+		"defaultMessage": "انسخني على GitHub"
+	},
+	"form.unsaved-changes": {
+		"defaultMessage": "لديك تغييرات غير محفوظة. هل أنت متأكد من أنك تريد تجاهلها؟"
+	},
+	"host.flags.block-exploits": {
+		"defaultMessage": "حظر الثغرات الشائعة"
+	},
+	"host.flags.cache-assets": {
+		"defaultMessage": "تخزين الملفات الثابتة مؤقتًا"
+	},
+	"host.flags.preserve-path": {
+		"defaultMessage": "الحفاظ على المسار"
+	},
+	"host.flags.protocols": {
+		"defaultMessage": "البروتوكولات"
+	},
+	"host.flags.websockets-upgrade": {
+		"defaultMessage": "دعم WebSockets"
+	},
+	"host.forward-port": {
+		"defaultMessage": "منفذ التوجيه"
+	},
+	"host.forward-scheme": {
+		"defaultMessage": "المخطط"
+	},
+	"hosts": {
+		"defaultMessage": "المضيفات"
+	},
+	"http-only": {
+		"defaultMessage": "HTTP فقط"
+	},
+	"lets-encrypt": {
+		"defaultMessage": "Let's Encrypt"
+	},
+	"lets-encrypt-via-dns": {
+		"defaultMessage": "Let's Encrypt عبر DNS"
+	},
+	"lets-encrypt-via-http": {
+		"defaultMessage": "Let's Encrypt عبر HTTP"
+	},
+	"loading": {
+		"defaultMessage": "جارٍ التحميل…"
+	},
+	"location.advanced-config": {
+		"defaultMessage": "يحتوي على إعدادات Nginx مخصصة"
+	},
+	"location.filter": {
+		"defaultMessage": "التصفية حسب المسار أو الوجهة"
+	},
+	"login.2fa-code": {
+		"defaultMessage": "رمز التحقق"
+	},
+	"login.2fa-code-placeholder": {
+		"defaultMessage": "أدخل الرمز"
+	},
+	"login.2fa-description": {
+		"defaultMessage": "أدخل الرمز من تطبيق المصادقة"
+	},
+	"login.2fa-title": {
+		"defaultMessage": "المصادقة الثنائية"
+	},
+	"login.2fa-verify": {
+		"defaultMessage": "تحقق"
+	},
+	"login.title": {
+		"defaultMessage": "سجّل الدخول إلى حسابك"
+	},
+	"logs": {
+		"defaultMessage": "السجلات"
+	},
+	"logs.channel.access": {
+		"defaultMessage": "الوصول"
+	},
+	"logs.channel.error": {
+		"defaultMessage": "الأخطاء"
+	},
+	"logs.download": {
+		"defaultMessage": "تنزيل"
+	},
+	"logs.empty": {
+		"defaultMessage": "لا توجد إدخالات في السجل بعد."
+	},
+	"logs.level": {
+		"defaultMessage": "المستوى"
+	},
+	"logs.level.all": {
+		"defaultMessage": "جميع المستويات"
+	},
+	"logs.lines": {
+		"defaultMessage": "الأسطر"
+	},
+	"logs.live": {
+		"defaultMessage": "مباشر"
+	},
+	"logs.paused": {
+		"defaultMessage": "متوقف مؤقتًا"
+	},
+	"logs.refresh": {
+		"defaultMessage": "تحديث"
+	},
+	"logs.search-placeholder": {
+		"defaultMessage": "البحث في السجل…"
+	},
+	"logs.source": {
+		"defaultMessage": "المصدر"
+	},
+	"logs.source.system": {
+		"defaultMessage": "النظام"
+	},
+	"logs.truncated-warning": {
+		"defaultMessage": "يُعرض الجزء الأحدث فقط من هذا الملف."
+	},
+	"nginx-config.label": {
+		"defaultMessage": "إعدادات Nginx مخصصة"
+	},
+	"nginx-config.placeholder": {
+		"defaultMessage": "# أدخل إعدادات Nginx المخصصة هنا على مسؤوليتك الخاصة!"
+	},
+	"no-permission-error": {
+		"defaultMessage": "ليس لديك صلاحية لعرض هذا."
+	},
+	"notfound.action": {
+		"defaultMessage": "خذني إلى الصفحة الرئيسية"
+	},
+	"notfound.content": {
+		"defaultMessage": "نأسف، لم يتم العثور على الصفحة التي تبحث عنها"
+	},
+	"notfound.title": {
+		"defaultMessage": "عذرًا… لقد وصلت إلى صفحة خطأ"
+	},
+	"notification.error": {
+		"defaultMessage": "خطأ"
+	},
+	"notification.object-deleted": {
+		"defaultMessage": "تم حذف {object}"
+	},
+	"notification.object-disabled": {
+		"defaultMessage": "تم تعطيل {object}"
+	},
+	"notification.object-enabled": {
+		"defaultMessage": "تم تفعيل {object}"
+	},
+	"notification.object-renewed": {
+		"defaultMessage": "تم تجديد {object}"
+	},
+	"notification.object-saved": {
+		"defaultMessage": "تم حفظ {object}"
+	},
+	"notification.success": {
+		"defaultMessage": "تم بنجاح"
+	},
+	"object.actions-title": {
+		"defaultMessage": "{object} #{id}"
+	},
+	"object.add": {
+		"defaultMessage": "إضافة {object}"
+	},
+	"object.delete": {
+		"defaultMessage": "حذف {object}"
+	},
+	"object.delete.content": {
+		"defaultMessage": "هل أنت متأكد من أنك تريد حذف {object}؟"
+	},
+	"object.edit": {
+		"defaultMessage": "تعديل {object}"
+	},
+	"object.empty": {
+		"defaultMessage": "لا توجد {objects}"
+	},
+	"object.event.created": {
+		"defaultMessage": "أنشأ {object}"
+	},
+	"object.event.deleted": {
+		"defaultMessage": "حذف {object}"
+	},
+	"object.event.disabled": {
+		"defaultMessage": "عطّل {object}"
+	},
+	"object.event.enabled": {
+		"defaultMessage": "فعّل {object}"
+	},
+	"object.event.renewed": {
+		"defaultMessage": "جدّد {object}"
+	},
+	"object.event.updated": {
+		"defaultMessage": "حدّث {object}"
+	},
+	"offline": {
+		"defaultMessage": "غير متصل"
+	},
+	"online": {
+		"defaultMessage": "متصل"
+	},
+	"options": {
+		"defaultMessage": "الخيارات"
+	},
+	"password": {
+		"defaultMessage": "كلمة المرور"
+	},
+	"password.generate": {
+		"defaultMessage": "إنشاء كلمة مرور عشوائية"
+	},
+	"password.hide": {
+		"defaultMessage": "إخفاء كلمة المرور"
+	},
+	"password.show": {
+		"defaultMessage": "إظهار كلمة المرور"
+	},
+	"permissions.allowed-proxy-hosts": {
+		"defaultMessage": "مضيفات الوكيل المسموح بها"
+	},
+	"permissions.allowed-proxy-hosts-help": {
+		"defaultMessage": "يمنح وصولًا إضافيًا إلى مضيفات الوكيل المحددة التي أنشأها مستخدمون آخرون (إضافةً إلى المضيفات التي أنشأها المستخدم نفسه)."
+	},
+	"permissions.hidden": {
+		"defaultMessage": "مخفي"
+	},
+	"permissions.manage": {
+		"defaultMessage": "إدارة"
+	},
+	"permissions.no-proxy-hosts": {
+		"defaultMessage": "لم يتم العثور على مضيفات وكيل"
+	},
+	"permissions.view": {
+		"defaultMessage": "عرض فقط"
+	},
+	"permissions.visibility.all": {
+		"defaultMessage": "جميع العناصر"
+	},
+	"permissions.visibility.title": {
+		"defaultMessage": "ظهور العناصر"
+	},
+	"permissions.visibility.user": {
+		"defaultMessage": "العناصر التي أنشأها فقط"
+	},
+	"proxy-host": {
+		"defaultMessage": "مضيف وكيل"
+	},
+	"proxy-host.forward-host": {
+		"defaultMessage": "اسم المضيف / عنوان IP للتوجيه"
+	},
+	"proxy-hosts": {
+		"defaultMessage": "مضيفات الوكيل"
+	},
+	"proxy-hosts.count": {
+		"defaultMessage": "{count, plural, one {مضيف وكيل واحد} two {مضيفا وكيل} few {# مضيفات وكيل} many {# مضيف وكيل} other {# مضيف وكيل}}"
+	},
+	"public": {
+		"defaultMessage": "عام"
+	},
+	"redirection-host": {
+		"defaultMessage": "مضيف إعادة توجيه"
+	},
+	"redirection-host.forward-domain": {
+		"defaultMessage": "نطاق التوجيه"
+	},
+	"redirection-host.forward-http-code": {
+		"defaultMessage": "رمز HTTP"
+	},
+	"redirection-hosts": {
+		"defaultMessage": "مضيفات إعادة التوجيه"
+	},
+	"redirection-hosts.count": {
+		"defaultMessage": "{count, plural, one {مضيف إعادة توجيه واحد} two {مضيفا إعادة توجيه} few {# مضيفات إعادة توجيه} many {# مضيف إعادة توجيه} other {# مضيف إعادة توجيه}}"
+	},
+	"redirection-hosts.http-code.300": {
+		"defaultMessage": "300 خيارات متعددة"
+	},
+	"redirection-hosts.http-code.301": {
+		"defaultMessage": "301 نُقل نهائيًا"
+	},
+	"redirection-hosts.http-code.302": {
+		"defaultMessage": "302 نُقل مؤقتًا"
+	},
+	"redirection-hosts.http-code.303": {
+		"defaultMessage": "303 انظر مكانًا آخر"
+	},
+	"redirection-hosts.http-code.307": {
+		"defaultMessage": "307 إعادة توجيه مؤقتة"
+	},
+	"redirection-hosts.http-code.308": {
+		"defaultMessage": "308 إعادة توجيه دائمة"
+	},
+	"role.admin": {
+		"defaultMessage": "مسؤول"
+	},
+	"role.standard-user": {
+		"defaultMessage": "مستخدم عادي"
+	},
+	"save": {
+		"defaultMessage": "حفظ"
+	},
+	"setting": {
+		"defaultMessage": "الإعداد"
+	},
+	"settings": {
+		"defaultMessage": "الإعدادات"
+	},
+	"settings.default-site": {
+		"defaultMessage": "الموقع الافتراضي"
+	},
+	"settings.default-site.404": {
+		"defaultMessage": "صفحة 404"
+	},
+	"settings.default-site.444": {
+		"defaultMessage": "بلا استجابة (444)"
+	},
+	"settings.default-site.congratulations": {
+		"defaultMessage": "صفحة التهنئة"
+	},
+	"settings.default-site.description": {
+		"defaultMessage": "ما الذي يُعرض عندما يستقبل Nginx طلبًا لمضيف غير معروف"
+	},
+	"settings.default-site.html": {
+		"defaultMessage": "HTML مخصص"
+	},
+	"settings.default-site.html.placeholder": {
+		"defaultMessage": "<!-- أدخل محتوى HTML المخصص هنا -->"
+	},
+	"settings.default-site.redirect": {
+		"defaultMessage": "إعادة توجيه"
+	},
+	"setup.preamble": {
+		"defaultMessage": "ابدأ بإنشاء حساب المسؤول الخاص بك."
+	},
+	"setup.title": {
+		"defaultMessage": "مرحبًا!"
+	},
+	"sign-in": {
+		"defaultMessage": "تسجيل الدخول"
+	},
+	"ssl-certificate": {
+		"defaultMessage": "شهادة SSL"
+	},
+	"stream": {
+		"defaultMessage": "تدفق"
+	},
+	"stream.forward-host": {
+		"defaultMessage": "مضيف التوجيه"
+	},
+	"stream.forward-host.placeholder": {
+		"defaultMessage": "example.com أو 10.0.0.1 أو 2001:db8:3333:4444:5555:6666:7777:8888"
+	},
+	"stream.incoming-port": {
+		"defaultMessage": "المنفذ الوارد"
+	},
+	"streams": {
+		"defaultMessage": "التدفقات"
+	},
+	"streams.count": {
+		"defaultMessage": "{count, plural, one {تدفق واحد} two {تدفقان} few {# تدفقات} many {# تدفقًا} other {# تدفقًا}}"
+	},
+	"streams.tcp": {
+		"defaultMessage": "TCP"
+	},
+	"streams.udp": {
+		"defaultMessage": "UDP"
+	},
+	"test": {
+		"defaultMessage": "اختبار"
+	},
+	"update-available": {
+		"defaultMessage": "يتوفر تحديث: {latestVersion}"
+	},
+	"user": {
+		"defaultMessage": "المستخدم"
+	},
+	"user.change-password": {
+		"defaultMessage": "تغيير كلمة المرور"
+	},
+	"user.confirm-password": {
+		"defaultMessage": "تأكيد كلمة المرور"
+	},
+	"user.current-password": {
+		"defaultMessage": "كلمة المرور الحالية"
+	},
+	"user.edit-profile": {
+		"defaultMessage": "تعديل الملف الشخصي"
+	},
+	"user.full-name": {
+		"defaultMessage": "الاسم الكامل"
+	},
+	"user.login-as": {
+		"defaultMessage": "تسجيل الدخول باسم {name}"
+	},
+	"user.logout": {
+		"defaultMessage": "تسجيل الخروج"
+	},
+	"user.new-password": {
+		"defaultMessage": "كلمة المرور الجديدة"
+	},
+	"user.nickname": {
+		"defaultMessage": "الاسم المستعار"
+	},
+	"user.set-password": {
+		"defaultMessage": "تعيين كلمة المرور"
+	},
+	"user.set-permissions": {
+		"defaultMessage": "تعيين صلاحيات {name}"
+	},
+	"user.switch-dark": {
+		"defaultMessage": "التبديل إلى الوضع الداكن"
+	},
+	"user.switch-light": {
+		"defaultMessage": "التبديل إلى الوضع الفاتح"
+	},
+	"user.two-factor": {
+		"defaultMessage": "المصادقة الثنائية"
+	},
+	"username": {
+		"defaultMessage": "اسم المستخدم"
+	},
+	"users": {
+		"defaultMessage": "المستخدمون"
+	}
+}

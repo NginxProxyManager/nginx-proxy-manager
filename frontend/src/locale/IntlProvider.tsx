@@ -26,6 +26,7 @@ import langNo from "./lang/no.json";
 import langUk from "./lang/uk.json";
 import langAz from "./lang/az.json";
 import langFa from "./lang/fa.json";
+import langAr from "./lang/ar.json";
 import langList from "./lang/lang-list.json";
 
 // first item of each array should be the language code,
@@ -59,6 +60,7 @@ const localeOptions = [
 	["uk", "uk-UA", langUk],
 	["az", "az-AZ", langAz],
 	["fa", "fa-IR", langFa],
+	["ar", "ar-SA", langAr],
 ];
 
 const loadMessages = (locale?: string): typeof langList & typeof langEn => {
@@ -97,6 +99,7 @@ const getFlagCodeForLocale = (locale?: string) => {
 		et: "ee", // Estonia (ISO 3166-1). "et" as a country code would be Ethiopia.
 		uk: "ua", // Ukraine
 		fa: "ir", // Iran (Persian)
+		ar: "sa", // Saudi Arabia (Arabic)
 	};
 
 	if (specialCases[thisLocale]) {
@@ -105,7 +108,7 @@ const getFlagCodeForLocale = (locale?: string) => {
 	return thisLocale.toUpperCase();
 };
 
-const rtlLocales = ["fa"];
+const rtlLocales = ["fa", "ar"];
 
 const isRTLLocale = (locale?: string) => rtlLocales.includes((locale || "en").slice(0, 2));
 

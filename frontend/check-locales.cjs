@@ -34,6 +34,7 @@ const allLocales = [
   ["uk", "uk-UA"],
   ["az", "az-AZ"],
   ["fa", "fa-IR"],
+  ["ar", "ar-SA"],
 ];
 
 const ignoreUnused = [/^.*$/];
