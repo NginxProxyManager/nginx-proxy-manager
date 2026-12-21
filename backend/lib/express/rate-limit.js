@@ -46,10 +46,10 @@ const hasPeerSecret = (value) => {
  * X-NPM-Peer-Addr ($realip_remote_addr). That header is only honoured from a loopback socket
  * carrying the startup secret, so it can only have come from the admin nginx: a proxy host or
  * stream forwarding to the backend port is also a loopback peer, but can't know the secret.
- * The realip-resolved client address is deliberately not used: nginx trusts X-Real-IP from
- * private ranges, so a client on the LAN or Docker network could pick a new address, and a fresh
- * bucket, on every request. Behind another proxy (including an NPM proxy host in front of the
- * admin UI) this resolves to that proxy's address.
+ * The realip-resolved client address is deliberately not used: nginx trusts X-Real-IP from the
+ * CDN ranges and any proxy added in http_top.conf, so a client behind one of them could pick a
+ * new address, and a fresh bucket, on every request. Behind another proxy (including an NPM proxy
+ * host in front of the admin UI) this resolves to that proxy's address.
  *
  * @param   {Object} req
  * @returns {String}

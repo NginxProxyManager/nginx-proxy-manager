@@ -22,10 +22,12 @@ describe('Access Lists across Proxy Host disable/enable', () => {
 	 * @param {object}  [auth]
 	 * @param {string}  auth.username
 	 * @param {string}  auth.password
+	 * @param {string}  [realIp]  sent as the X-Real-IP header
 	 */
-	const request = (auth) => {
+	const request = (auth, realIp) => {
 		const authArg = auth ? `-u '${auth.username}:${auth.password}'` : '';
-		return cy.task('exec', { command: `curl --noproxy '*' -s -o /dev/null -w '%{http_code}' ${authArg} http://${domain}/` }, { log: false })
+		const realIpArg = realIp ? `-H 'X-Real-IP: ${realIp}'` : '';
+		return cy.task('exec', { command: `curl --noproxy '*' -s -o /dev/null -w '%{http_code}' ${authArg} ${realIpArg} http://${domain}/` }, { log: false })
 			.then((result) => {
 				expect(result.exitCode).to.eq(0);
 				return result.stdout.trim();
@@ -35,9 +37,9 @@ describe('Access Lists across Proxy Host disable/enable', () => {
 	// nginx reloads are signalled and return immediately, so the old
 	// config can still be served for a moment after an API change.
 	// Retry until the expected status is seen.
-	const expectStatus = (auth, status) => {
+	const expectStatus = (auth, status, realIp) => {
 		let last = null;
-		cy.waitUntil(() => request(auth).then((res) => {
+		cy.waitUntil(() => request(auth, realIp).then((res) => {
 			last = res;
 			return res === status;
 		}), {
@@ -176,6 +178,12 @@ describe('Access Lists across Proxy Host disable/enable', () => {
 	it('Should enforce a client access list applied to an existing host', () => {
 		setHostAccessList(clientListId);
 		expectStatus(null, '403');
+	});
+
+	// #6081: the test runner connects from a private Docker address, which isn't a
+	// trusted proxy, so it can't pick an allowed address with X-Real-IP
+	it('Should not let a client choose its address with X-Real-IP', () => {
+		expectStatus(null, '403', '203.0.113.10');
 	});
 
 	it('Should still enforce the client access list after the host is disabled and enabled', () => {
