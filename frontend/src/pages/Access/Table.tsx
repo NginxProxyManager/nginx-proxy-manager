@@ -1,7 +1,7 @@
 import { IconDotsVertical, IconEdit, IconTrash } from "@tabler/icons-react";
 import { createColumnHelper, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
-import type { AccessList } from "src/api/backend";
+import type { AccessList, AccessListClient } from "src/api/backend";
 import { EmptyData, GravatarFormatter, HasPermission, ValueWithDateFormatter } from "src/components";
 import { type Features, features } from "src/components/Table/features";
 import { TableLayout } from "src/components/Table/TableLayout";
@@ -45,7 +45,18 @@ export default function Table({ data, isFetching, isFiltered, onEdit, onDelete, 
 			columnHelper.accessor((row: any) => row.clients, {
 				id: "clients",
 				header: intl.formatMessage({ id: "column.access" }),
-				cell: (info: any) => <T id="access-list.access-count" data={{ count: info.getValue().length }} />,
+				cell: (info: any) => {
+					const notes = info
+						.getValue()
+						.map((c: AccessListClient) => c.note)
+						.filter(Boolean);
+					return (
+						<>
+							<T id="access-list.access-count" data={{ count: info.getValue().length }} />
+							{notes.length > 0 && <div className="text-secondary mt-1">{notes.join(", ")}</div>}
+						</>
+					);
+				},
 			}),
 			columnHelper.accessor((row: any) => row.satisfyAny, {
 				id: "satisfyAny",

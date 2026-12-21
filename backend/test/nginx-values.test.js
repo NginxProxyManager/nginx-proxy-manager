@@ -476,6 +476,16 @@ describe("rendered templates", () => {
 		}
 	}
 
+	it("_access.conf client note stays inside its comment", async () => {
+		const ctx = (note) => ({
+			access_list_id: 1,
+			access_list: { items: [], clients: [{ directive: "allow", address: "10.0.0.1", note }], satisfy_any: false },
+		});
+		const out = await render("_access.conf", ctx("x\r\nallow all; # 2"));
+		assert.match(out, /allow 10\.0\.0\.1; # x allow all; # 2\n/);
+		assert.deepEqual(shape(parseNginx(out)), shape(parseNginx(await render("_access.conf", ctx(undefined)))));
+	});
+
 	it("location path renders as the location's own arguments", async () => {
 		for (const v of cases.locationPath.valid) {
 			const loc = find(parseNginx(await render("_location.conf", locationCtx("path")(v))), "location");
