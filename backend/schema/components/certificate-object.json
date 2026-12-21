@@ -21,6 +21,7 @@
 		},
 		"nice_name": {
 			"type": "string",
+			"maxLength": 255,
 			"description": "Nice Name for the custom certificate",
 			"example": "My Custom Cert"
 		},
