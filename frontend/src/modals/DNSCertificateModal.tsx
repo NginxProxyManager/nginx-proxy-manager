@@ -6,7 +6,8 @@ import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
 import { createCertificate } from "src/api/backend";
 import { Button, DNSProviderFields, DomainNamesField } from "src/components";
-import { FormModal } from "src/components/Form";
+import { AcmeServerField, FormModal, isAcmeSelectionValid, withAcmeServerId } from "src/components/Form";
+import { useAcmeCertificateLabels, useAcmeServers } from "src/hooks";
 import { T } from "src/locale";
 import { showObjectSuccess } from "src/notifications";
 
@@ -15,17 +16,20 @@ const showDNSCertificateModal = () => {
 };
 
 const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalProps) => {
+	const labels = useAcmeCertificateLabels();
+	const acmeServers = useAcmeServers();
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const onSubmit = async (values: any, { setSubmitting }: any) => {
-		if (isSubmitting) return;
+		if (isSubmitting || !acmeServers.isSuccess || !isAcmeSelectionValid(acmeServers.data, values.acmeServerId))
+			return;
 		setIsSubmitting(true);
 		setErrorMsg(null);
 
 		try {
-			await createCertificate(values);
+			await createCertificate(withAcmeServerId(values));
 			showObjectSuccess("certificate", "saved");
 			remove();
 		} catch (err: any) {
@@ -57,7 +61,7 @@ const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPro
 				<Form>
 					<Modal.Header closeButton>
 						<Modal.Title>
-							<T id="object.add" tData={{ object: "lets-encrypt-via-dns" }} />
+							<T id="object.add" tData={{ object: labels.dns }} />
 						</Modal.Title>
 					</Modal.Header>
 					<Modal.Body className="p-0">
@@ -67,6 +71,7 @@ const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPro
 						<div className="card m-0 border-0">
 							<div className="card-body">
 								<DomainNamesField isWildcardPermitted dnsProviderWildcardSupported />
+								<AcmeServerField query={acmeServers} />
 								<Field name="meta.keyType">
 									{({ field }: any) => (
 										<div className="mb-3">
@@ -101,7 +106,7 @@ const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPro
 							className="ms-auto bg-pink"
 							data-bs-dismiss="modal"
 							isLoading={isSubmitting}
-							disabled={isSubmitting}
+							disabled={isSubmitting || !acmeServers.isSuccess}
 						>
 							<T id="save" />
 						</Button>

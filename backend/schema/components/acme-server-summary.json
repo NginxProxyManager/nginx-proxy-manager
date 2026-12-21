@@ -1,0 +1,21 @@
+{
+	"type": "object",
+	"description": "ACME server selector entry",
+	"required": [
+		"id",
+		"name"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"id": {
+			"$ref": "../common.json#/properties/id"
+		},
+		"name": {
+			"type": "string",
+			"description": "Name of the ACME server",
+			"minLength": 1,
+			"maxLength": 100,
+			"example": "Internal CA"
+		}
+	}
+}

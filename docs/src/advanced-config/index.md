@@ -168,6 +168,26 @@ By default, NPM fetches IP ranges from CloudFront and Cloudflare during applicat
       IP_RANGES_FETCH_ENABLED: 'false'
 ```
 
+## Custom ACME Servers
+
+Certificates are requested from Let's Encrypt by default. An admin can add other Certificate
+Authorities that speak ACME, such as a private [step-ca](https://smallstep.com/docs/step-ca/),
+[LabCA](https://github.com/hakwerk/labca) or Boulder instance, under **Settings → ACME Servers**.
+
+Each ACME server has:
+
+ - **Directory URL**: the CA's ACME directory, for example `https://ca.example.com/acme/acme/directory`. It must be `https://`.
+ - **CA Bundle** (optional): the PEM root certificate(s) that signed the ACME server's own HTTPS certificate.
+   Use this for a private CA. Certbot adds these roots to its existing trust bundle for the certificate operation, so the DNS plugin can still reach its provider over HTTPS.
+
+Once a server exists, the Let's Encrypt certificate forms show a **Certificate Authority** choice.
+The chosen server issues, renews and revokes that certificate and can't be changed afterwards.
+An ACME server can't be deleted, and its Directory URL can't be changed, while certificates use it.
+
+The `LE_SERVER` and `LE_STAGING` environment variables still apply to certificates that use the default.
+
+External Account Binding (EAB), which some public CAs require, is not supported yet.
+
 ## Custom Nginx Configurations
 
 If you are a more advanced user, you might be itching for extra Nginx customizability.

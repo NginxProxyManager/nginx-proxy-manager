@@ -33,6 +33,10 @@
 			"description": "Endpoints related to Access Lists"
 		},
 		{
+			"name": "acme-servers",
+			"description": "Endpoints related to ACME Servers used to issue Certificates"
+		},
+		{
 			"name": "certificates",
 			"description": "Endpoints related to Certificates"
 		},
@@ -112,6 +116,25 @@
 			},
 			"delete": {
 				"$ref": "./paths/nginx/access-lists/listID/delete.json"
+			}
+		},
+		"/nginx/acme-servers": {
+			"get": {
+				"$ref": "./paths/nginx/acme-servers/get.json"
+			},
+			"post": {
+				"$ref": "./paths/nginx/acme-servers/post.json"
+			}
+		},
+		"/nginx/acme-servers/{serverID}": {
+			"get": {
+				"$ref": "./paths/nginx/acme-servers/serverID/get.json"
+			},
+			"put": {
+				"$ref": "./paths/nginx/acme-servers/serverID/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/nginx/acme-servers/serverID/delete.json"
 			}
 		},
 		"/nginx/certificates": {
