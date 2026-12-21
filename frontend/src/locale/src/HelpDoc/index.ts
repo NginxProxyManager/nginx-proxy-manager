@@ -24,6 +24,7 @@ import * as hu from "./hu/index";
 import * as uk from "./uk/index";
 import * as az from "./az/index";
 import * as fa from "./fa/index";
+import * as uz from "./uz/index";
 
 const items: any = {
 	en,
@@ -52,6 +53,7 @@ const items: any = {
 	uk,
 	az,
 	fa,
+	uz,
 };
 
 const fallbackLang = "en";
