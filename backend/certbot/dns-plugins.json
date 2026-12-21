@@ -535,6 +535,14 @@
 		"package_name": "certbot-dns-njalla",
 		"version": "~=1.0.0"
 	},
+	"noderings": {
+		"credentials": "dns_noderings_token = your-service-account-token",
+		"dependencies": "",
+		"full_plugin_name": "dns-noderings",
+		"name": "NodeRings",
+		"package_name": "certbot-dns-noderings",
+		"version": "~=0.1.0"
+	},
 	"nsone": {
 		"credentials": "dns_nsone_api_key = MDAwMDAwMDAwMDAwMDAw",
 		"dependencies": "acme=={{certbot-version}}",
