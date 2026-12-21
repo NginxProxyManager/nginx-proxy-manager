@@ -162,7 +162,7 @@
 		"defaultMessage": "RSA 兼容性更好，ECDSA 更快更安全但旧系统可能不支持"
 	},
 	"certificates.key-type-ecdsa": {
-		"defaultMessage": "ECDSA 256"
+		"defaultMessage": "ECDSA P-384"
 	},
 	"certificates.key-type-rsa": {
 		"defaultMessage": "RSA 2048"
