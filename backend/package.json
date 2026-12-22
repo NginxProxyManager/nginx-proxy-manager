@@ -8,12 +8,14 @@
 	"type": "module",
 	"scripts": {
 		"lint": "biome lint",
-		"test": "node --test test/",
+		"test": "node --test test/ && vitest run",
 		"prettier": "biome format --write .",
-		"validate-schema": "node validate-schema.js",
-		"regenerate-config": "node scripts/regenerate-config"
+		"regenerate-config": "node scripts/regenerate-config",
+		"test:watch": "vitest",
+		"validate-schema": "node validate-schema.js"
 	},
 	"dependencies": {
+		"@node-saml/node-saml": "^5.1.0",
 		"@apidevtools/json-schema-ref-parser": "^16.1.8",
 		"ajv": "^8.20.0",
 		"archiver": "^8.0.0",
@@ -28,6 +30,7 @@
 		"gravatar": "^1.8.2",
 		"jsonwebtoken": "^9.0.3",
 		"knex": "3.3.0",
+		"ldapts": "^9.0.0",
 		"liquidjs": "10.31.1",
 		"lodash": "^4.18.1",
 		"moment": "^2.31.0",
@@ -44,6 +47,7 @@
 	},
 	"devDependencies": {
 		"@apidevtools/swagger-parser": "^13.1.0",
+		"vitest": "^4.1.8"
 		"@biomejs/biome": "^2.6.11",
 		"nodemon": "^3.1.14"
 	},
