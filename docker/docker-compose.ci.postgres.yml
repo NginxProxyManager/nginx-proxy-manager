@@ -3,20 +3,23 @@ services:
   cypress:
     environment:
       CYPRESS_stack: "postgres"
+      NPM_ADMIN_PORT: 8000
 
   fullstack:
     environment:
-      DB_ENGINE: "postgres"
-      DB_HOST: "pgdb.internal"
-      DB_PORT: "5432"
-      DB_NAME: "npm"
-      DB_USER: "npm"
-      DB_PASSWORD: "npmpass"
+      DB_POSTGRES_HOST: "pgdb.internal"
+      DB_POSTGRES_PORT: "5432"
+      DB_POSTGRES_USER: "npm"
+      DB_POSTGRES_PASSWORD: "npmpass"
+      DB_POSTGRES_NAME: "npm"
+      NPM_ADMIN_PORT: 8000
     depends_on:
       - db-postgres
       - authentik
       - authentik-worker
       - authentik-ldap
+    expose:
+      - "8000/tcp"
 
   db-postgres:
     image: postgres:17

@@ -2,32 +2,13 @@ import fs from "node:fs";
 import NodeRSA from "node-rsa";
 import { global as logger } from "../logger.js";
 
-const keysFile         = '/data/keys.json';
-const mysqlEngine      = 'mysql2';
-const postgresEngine   = 'pg';
-const sqliteEngine     = 'knex-native';
-const sqliteClientName = 'sqlite3';
+const keysFile = "/data/keys.json";
+const mysqlEngine = "mysql2";
+const postgresEngine = "pg";
+const sqliteClientName = "better-sqlite3";
 
-const dataBaseEngines = {
-	mysql: {
-		engine: mysqlEngine,
-		host:   '127.0.0.1',
-		port:   3306,
-	},
-	mariadb: {
-		engine: mysqlEngine,
-		host:   '127.0.0.1',
-		port:   3306,
-	},
-	postgres: {
-		engine: postgresEngine,
-		host:   '127.0.0.1',
-		port:   5432,
-	},
-	sqlite: {
-		engine: sqliteEngine,
-	},
-};
+// Not used for new setups anymore but may exist in legacy setups
+const legacySqliteClientName = "sqlite3";
 
 let instance = null;
 
@@ -35,8 +16,6 @@ let instance = null;
 // 2. Use config env variables next
 const configure = () => {
 	const filename = `${process.env.NODE_CONFIG_DIR || "./config"}/${process.env.NODE_ENV || "default"}.json`;
-	const toBool   = (v) => /^(1|true|yes|on)$/i.test((v || '').trim());
-
 	if (fs.existsSync(filename)) {
 		let configData;
 		try {
@@ -61,70 +40,21 @@ const configure = () => {
 		}
 	}
 
-	const envDataBaseEngne = process.env.DB_ENGINE || null;
-	if (envDataBaseEngne) {
-		if (envDataBaseEngne === 'sqlite') {
-			const defaultConection = dataBaseEngines[envDataBaseEngne];
-			const sqliteEnvFile    = process.env.DB_SQLITE_FILE || '/data/database.sqlite';
-			logger.info(`Using Sqlite: ${sqliteEnvFile}`);
-			instance               = {
-				database: {
-					engine: defaultConection.engine,
-					knex:   {
-						client:     sqliteClientName,
-						connection: {
-							filename: sqliteEnvFile
-						},
-						useNullAsDefault: true
-					}
-				},
-				keys: getKeys(),
-			};
-		} else if (envDataBaseEngne === 'mysql' || envDataBaseEngne === 'mariadb') {
-			logger.info(`Using ${envDataBaseEngne} configuration`);
-			const defaultConection 	            = dataBaseEngines[envDataBaseEngne];
-			const envMysqlSSL                   = toBool(process.env.DB_MYSQL_SSL);
-			const envMysqlSSLRejectUnauthorized	= process.env.DB_MYSQL_SSL_REJECT_UNAUTHORIZED === undefined ? true : toBool(process.env.DB_MYSQL_SSL_REJECT_UNAUTHORIZED);
-			const envMysqlSSLVerifyIdentity		= process.env.DB_MYSQL_SSL_VERIFY_IDENTITY === undefined ? true : toBool(process.env.DB_MYSQL_SSL_VERIFY_IDENTITY);
-			instance               = {
-				database: {
-					engine:   defaultConection.engine,
-					host:     process.env.DB_HOST || defaultConection.host,
-					port:     process.env.DB_PORT || defaultConection.port,
-					name:     process.env.DB_NAME || 'npm',
-					user:     process.env.DB_USER || 'npm',
-					password: process.env.DB_PASSWORD || 'npmpass',
-					ssl:      envMysqlSSL ? { rejectUnauthorized: envMysqlSSLRejectUnauthorized, verifyIdentity: envMysqlSSLVerifyIdentity } : false,
-				},
-				keys: getKeys(),
-			};
-		} else {
-			// we have enough mysql/mariadb/postgres creds to go with mysql/mariadb/postgres
-			logger.info(`Using ${envDataBaseEngne} configuration`);
-			const defaultConection = dataBaseEngines[envDataBaseEngne];
-			instance               = {
-				database: {
-					engine:   defaultConection.engine,
-					host:     process.env.DB_HOST || defaultConection.host,
-					port:     process.env.DB_PORT || defaultConection.port,
-					name:     process.env.DB_NAME || 'npm',
-					user:     process.env.DB_USER || 'npm',
-					password: process.env.DB_PASSWORD || 'npmpass',
-				},
-				keys: getKeys(),
-			};
-		}
-		return;
-	}
+	const toBool = (v) => /^(1|true|yes|on)$/i.test((v || "").trim());
 
-	// TODO: Remove this section in future versions; it is retained for backward compatibility.
 	const envMysqlHost = process.env.DB_MYSQL_HOST || null;
 	const envMysqlUser = process.env.DB_MYSQL_USER || null;
 	const envMysqlName = process.env.DB_MYSQL_NAME || null;
+	const envMysqlSSL = toBool(process.env.DB_MYSQL_SSL);
+	const envMysqlSSLRejectUnauthorized =
+		process.env.DB_MYSQL_SSL_REJECT_UNAUTHORIZED === undefined
+			? true
+			: toBool(process.env.DB_MYSQL_SSL_REJECT_UNAUTHORIZED);
+	const envMysqlSSLVerifyIdentity =
+		process.env.DB_MYSQL_SSL_VERIFY_IDENTITY === undefined
+			? true
+			: toBool(process.env.DB_MYSQL_SSL_VERIFY_IDENTITY);
 	if (envMysqlHost && envMysqlUser && envMysqlName) {
-		const envMysqlSSL                   = toBool(process.env.DB_MYSQL_SSL);
-		const envMysqlSSLRejectUnauthorized	= process.env.DB_MYSQL_SSL_REJECT_UNAUTHORIZED === undefined ? true : toBool(process.env.DB_MYSQL_SSL_REJECT_UNAUTHORIZED);
-		const envMysqlSSLVerifyIdentity		= process.env.DB_MYSQL_SSL_VERIFY_IDENTITY === undefined ? true : toBool(process.env.DB_MYSQL_SSL_VERIFY_IDENTITY);
 		// we have enough mysql creds to go with mysql
 		logger.info("Using MySQL configuration");
 		instance = {
@@ -134,15 +64,16 @@ const configure = () => {
 				port: process.env.DB_MYSQL_PORT || 3306,
 				user: envMysqlUser,
 				password: process.env.DB_MYSQL_PASSWORD,
-				name:     envMysqlName,
-				ssl:      envMysqlSSL ? { rejectUnauthorized: envMysqlSSLRejectUnauthorized, verifyIdentity: envMysqlSSLVerifyIdentity } : false,
+				name: envMysqlName,
+				ssl: envMysqlSSL
+					? { rejectUnauthorized: envMysqlSSLRejectUnauthorized, verifyIdentity: envMysqlSSLVerifyIdentity }
+					: false,
 			},
 			keys: getKeys(),
 		};
 		return;
 	}
 
-	// TODO: Remove this section in future versions; it is retained for backward compatibility.
 	const envPostgresHost = process.env.DB_POSTGRES_HOST || null;
 	const envPostgresUser = process.env.DB_POSTGRES_USER || null;
 	const envPostgresName = process.env.DB_POSTGRES_NAME || null;
@@ -164,12 +95,13 @@ const configure = () => {
 	}
 
 	const envSqliteFile = process.env.DB_SQLITE_FILE || "/data/database.sqlite";
+
 	logger.info(`Using Sqlite: ${envSqliteFile}`);
 	instance = {
 		database: {
-			engine: sqliteEngine,
-			knex:   {
-				client:     sqliteClientName,
+			engine: "knex-native",
+			knex: {
+				client: sqliteClientName,
 				connection: {
 					filename: envSqliteFile,
 				},
@@ -213,7 +145,7 @@ const generateKeys = () => {
 
 	// Write keys config
 	try {
-		fs.writeFileSync(keysFile, JSON.stringify(keys, null, 2));
+		fs.writeFileSync(keysFile, JSON.stringify(keys, null, 2), { mode: 0o600 });
 	} catch (err) {
 		logger.error(`Could not write JWT key pair to config file: ${keysFile}: ${err.message}`);
 		process.exit(1);
@@ -263,7 +195,7 @@ const configGet = (key) => {
  */
 const isSqlite = () => {
 	instance === null && configure();
-	return instance.database.knex && instance.database.knex.client === sqliteClientName;
+	return instance.database.knex && [sqliteClientName, legacySqliteClientName].includes(instance.database.knex.client);
 };
 
 /**
@@ -287,7 +219,7 @@ const isPostgres = () => {
 };
 
 /**
- * Are we running in debug mdoe?
+ * Are we running in debug mode?
  *
  * @returns {boolean}
  */
@@ -298,7 +230,7 @@ const isDebugMode = () => !!process.env.DEBUG;
  *
  * @returns {boolean}
  */
-const isCI = () => process.env.CI === 'true' && process.env.DEBUG === 'true';
+const isCI = () => process.env.CI === "true" && process.env.DEBUG === "true";
 
 /**
  * Returns a public key
@@ -335,4 +267,16 @@ const useLetsencryptServer = () => {
 	return null;
 };
 
-export { isCI, configHas, configGet, isSqlite, isMysql, isPostgres, isDebugMode, getPrivateKey, getPublicKey, useLetsencryptStaging, useLetsencryptServer };
+export {
+	isCI,
+	configHas,
+	configGet,
+	isSqlite,
+	isMysql,
+	isPostgres,
+	isDebugMode,
+	getPrivateKey,
+	getPublicKey,
+	useLetsencryptStaging,
+	useLetsencryptServer,
+};
