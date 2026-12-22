@@ -41,15 +41,32 @@ type Config struct {
 
 var Current Config
 
+// DataDir is the folder that holds the data the app keeps between restarts.
+var DataDir = "/data"
+
+// Configured reports whether a database has been chosen, by a config file,
+// environment variables or the database setup screen.
+func (d Database) Configured() bool { return d.Engine != "" }
+
 // Load is exported.
 func Load() error {
 	cfg := fromFile()
 	if cfg == nil {
 		cfg = fromEnv()
 	}
+	if cfg == nil {
+		fromDB, err := fromDBConfigFile()
+		if err != nil {
+			return err
+		}
+		cfg = fromDB
+	}
+	if cfg == nil {
+		cfg = fromDefaultSQLite()
+	}
 	keysFile := os.Getenv("NPM_KEYS_FILE")
 	if keysFile == "" {
-		keysFile = "/data/keys.json"
+		keysFile = filepath.Join(DataDir, "keys.json")
 	}
 	if os.Getenv("NPM_KEYS_FILE") == "" && isTest() {
 		keysFile = filepath.Join(os.TempDir(), "npm-test-keys.json")
@@ -62,6 +79,22 @@ func Load() error {
 	cfg.KeysFile = keysFile
 	Current = *cfg
 	return nil
+}
+
+// DefaultSQLiteFile is where the SQLite database lives when no other file is set.
+func DefaultSQLiteFile() string {
+	return filepath.Join(DataDir, "database.sqlite")
+}
+
+// fromDefaultSQLite keeps installs that never set any database options on the
+// SQLite file they have always used. Without that file there is no database yet,
+// and the database setup screen asks for one.
+func fromDefaultSQLite() *Config {
+	file := DefaultSQLiteFile()
+	if _, err := os.Stat(file); err != nil {
+		return &Config{}
+	}
+	return &Config{Database: Database{Engine: engineSQLite, File: file}}
 }
 
 func isTest() bool {
@@ -107,7 +140,7 @@ func fromFile() *Config {
 	if knex, ok := db["knex"].(map[string]any); ok {
 		if conn, ok := knex["connection"].(map[string]any); ok {
 			if file := str(conn["filename"]); file != "" {
-				return &Config{Database: Database{Engine: "sqlite", File: file}}
+				return &Config{Database: Database{Engine: engineSQLite, File: file}}
 			}
 		}
 	}
@@ -138,14 +171,13 @@ func fromEnv() *Config {
 			Name:     os.Getenv("DB_POSTGRES_NAME"),
 		}}
 	}
-	file := os.Getenv("DB_SQLITE_FILE")
-	if file == "" {
-		file = "/data/database.sqlite"
+	if file := os.Getenv("DB_SQLITE_FILE"); file != "" {
+		return &Config{Database: Database{Engine: engineSQLite, File: file}}
 	}
-	if isTest() && os.Getenv("DB_SQLITE_FILE") == "" && os.Getenv("DB_MYSQL_HOST") == "" && os.Getenv("DB_POSTGRES_HOST") == "" {
-		file = filepath.Join(os.TempDir(), "npm-test.sqlite")
+	if isTest() && os.Getenv("DB_MYSQL_HOST") == "" && os.Getenv("DB_POSTGRES_HOST") == "" {
+		return &Config{Database: Database{Engine: engineSQLite, File: filepath.Join(os.TempDir(), "npm-test.sqlite")}}
 	}
-	return &Config{Database: Database{Engine: "sqlite", File: file}}
+	return nil
 }
 
 func loadKeys(path string) (Keys, error) {

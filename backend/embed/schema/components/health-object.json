@@ -9,6 +9,11 @@
 			"description": "Healthy",
 			"example": "OK"
 		},
+		"db_setup": {
+			"type": "boolean",
+			"description": "Whether a database has been configured",
+			"example": true
+		},
 		"setup": {
 			"type": "boolean",
 			"description": "Whether the initial setup has been completed",

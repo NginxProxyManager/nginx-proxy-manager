@@ -18,32 +18,42 @@ import (
 func Router() http.Handler {
 	r := chi.NewRouter()
 	r.Use(securityHeaders)
-	r.Use(cors.Handler(cors.Options{
-		AllowOriginFunc:  func(_ *http.Request, origin string) bool { return origin != "" },
-		AllowedMethods:   []string{"OPTIONS", "GET", "POST", "PUT", "DELETE"},
-		AllowedHeaders:   []string{"Authorization", "Content-Type", "X-Dataset-Total"},
-		ExposedHeaders:   []string{"Authorization", "X-Dataset-Total"},
-		AllowCredentials: true,
-	}))
+	r.Use(corsHandler())
 	r.Get("/", health)
+	r.Post("/setup/database", databaseAlreadySetUp)
 	RegisterHosts(r)
 	r.Mount("/", extra())
 	r.NotFound(notFound())
 	return r
 }
 
+func corsHandler() func(http.Handler) http.Handler {
+	return cors.Handler(cors.Options{
+		AllowOriginFunc:  func(_ *http.Request, origin string) bool { return origin != "" },
+		AllowedMethods:   []string{"OPTIONS", "GET", "POST", "PUT", "DELETE"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", "X-Dataset-Total"},
+		ExposedHeaders:   []string{"Authorization", "X-Dataset-Total"},
+		AllowCredentials: true,
+	})
+}
+
 func health(w http.ResponseWriter, _ *http.Request) {
-	major, minor, revision := config.Version()
 	setup, _ := IsSetup()
-	httpx.OK(w, map[string]any{
-		"status": "OK",
-		"setup":  setup,
+	httpx.OK(w, healthPayload(true, setup))
+}
+
+func healthPayload(dbSetup, setup bool) map[string]any {
+	major, minor, revision := config.Version()
+	return map[string]any{
+		"status":   "OK",
+		"db_setup": dbSetup,
+		"setup":    setup,
 		"version": map[string]any{
 			"major":    atoi(major),
 			"minor":    atoi(minor),
 			"revision": atoi(revision),
 		},
-	})
+	}
 }
 
 func securityHeaders(next http.Handler) http.Handler {

@@ -43,6 +43,23 @@ Then:
 docker compose up -d
 ```
 
+## Choosing a Database
+
+The first time you open the Admin UI, you'll be asked where Nginx Proxy Manager should keep its data:
+
+- **SQLite** keeps everything in a single file in the data folder and needs nothing else.
+- **MySQL / MariaDB** and **PostgreSQL** need a database server that you provide, see below.
+
+The connection is tested before anything is saved. Your choice is saved to `/data/db.conf`,
+which is only readable by its owner because it contains the database password.
+
+You can skip this screen by setting the database with environment variables instead, as shown below.
+Environment variables always take precedence over `db.conf`, and installs that already use
+`/data/database.sqlite` or environment variables carry on without seeing this screen.
+
+To start again with a different database, stop the container and delete `/data/db.conf`
+(and `/data/database.sqlite` if you chose SQLite), then start it again.
+
 ## Using MySQL / MariaDB Database
 
 If you opt for the MySQL configuration you will have to provide the database server yourself.
@@ -185,7 +202,8 @@ on Raspbian.
 After the app is running for the first time, the following will happen:
 
 1. JWT keys will be generated and saved in the data folder
-2. The database will initialize with table structures
-3. A default admin user will be created
+2. If no database has been set with environment variables, you'll be asked to choose one in the Admin UI
+3. The database will initialize with table structures
+4. A default admin user will be created
 
 This process can take a couple of minutes depending on your machine.

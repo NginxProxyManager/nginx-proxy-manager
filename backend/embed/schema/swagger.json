@@ -286,6 +286,11 @@
 				"$ref": "./paths/schema/get.json"
 			}
 		},
+		"/setup/database": {
+			"post": {
+				"$ref": "./paths/setup/database/post.json"
+			}
+		},
 		"/settings": {
 			"get": {
 				"$ref": "./paths/settings/get.json"

@@ -758,6 +758,30 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Chuyển hướng"
 	},
+	"setup-database.driver": {
+		"defaultMessage": "Loại cơ sở dữ liệu"
+	},
+	"setup-database.host": {
+		"defaultMessage": "Máy chủ"
+	},
+	"setup-database.name": {
+		"defaultMessage": "Tên cơ sở dữ liệu"
+	},
+	"setup-database.port": {
+		"defaultMessage": "Cổng"
+	},
+	"setup-database.preamble": {
+		"defaultMessage": "Chọn nơi Nginx Proxy Manager lưu trữ dữ liệu. Các thiết lập này được lưu vào db.conf trong thư mục dữ liệu."
+	},
+	"setup-database.sqlite-description": {
+		"defaultMessage": "SQLite lưu mọi thứ trong một tệp duy nhất trong thư mục dữ liệu và không cần cấu hình thêm."
+	},
+	"setup-database.submit": {
+		"defaultMessage": "Tiếp tục"
+	},
+	"setup-database.title": {
+		"defaultMessage": "Thiết lập cơ sở dữ liệu"
+	},
 	"setup.preamble": {
 		"defaultMessage": "Bắt đầu bằng cách tạo tài khoản quản trị viên."
 	},

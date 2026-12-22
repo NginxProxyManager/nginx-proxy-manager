@@ -1,0 +1,79 @@
+{
+	"operationId": "setupDatabase",
+	"summary": "Set the database connection. Only available before a database has been configured",
+	"tags": ["public"],
+	"requestBody": {
+		"description": "Database Connection Payload",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["driver"],
+					"properties": {
+						"driver": {
+							"type": "string",
+							"enum": ["sqlite", "mysql", "postgres"],
+							"example": "mysql"
+						},
+						"host": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 255,
+							"example": "db"
+						},
+						"port": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 65535,
+							"example": 3306
+						},
+						"username": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 255,
+							"example": "npm"
+						},
+						"password": {
+							"type": "string",
+							"maxLength": 255,
+							"example": "npm"
+						},
+						"name": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64,
+							"example": "npm"
+						}
+					}
+				},
+				"example": {
+					"driver": "mysql",
+					"host": "db",
+					"port": 3306,
+					"username": "npm",
+					"password": "npm",
+					"name": "npm"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": true
+						}
+					},
+					"schema": {
+						"type": "boolean"
+					}
+				}
+			}
+		}
+	}
+}

@@ -758,6 +758,30 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Redirecionar"
 	},
+	"setup-database.driver": {
+		"defaultMessage": "Tipo de Banco de Dados"
+	},
+	"setup-database.host": {
+		"defaultMessage": "Host"
+	},
+	"setup-database.name": {
+		"defaultMessage": "Nome do Banco de Dados"
+	},
+	"setup-database.port": {
+		"defaultMessage": "Porta"
+	},
+	"setup-database.preamble": {
+		"defaultMessage": "Escolha onde o Nginx Proxy Manager guarda seus dados. Estas configurações são salvas em db.conf na pasta de dados."
+	},
+	"setup-database.sqlite-description": {
+		"defaultMessage": "O SQLite guarda tudo em um único arquivo na pasta de dados e não precisa de mais nada."
+	},
+	"setup-database.submit": {
+		"defaultMessage": "Continuar"
+	},
+	"setup-database.title": {
+		"defaultMessage": "Configure seu banco de dados"
+	},
 	"setup.preamble": {
 		"defaultMessage": "Para começar, crie sua conta de administrador."
 	},

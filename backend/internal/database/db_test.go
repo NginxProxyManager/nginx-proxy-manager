@@ -147,3 +147,36 @@ func TestJSONText(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestTestConnectionAndClose(t *testing.T) {
+	if err := TestConnection(config.Database{}); err != ErrNotConfigured {
+		t.Fatalf("unconfigured: %v", err)
+	}
+	file := filepath.Join(t.TempDir(), "probe.sqlite")
+	if err := TestConnection(config.Database{Engine: "sqlite", File: file}); err != nil {
+		t.Fatal(err)
+	}
+	if DB() != nil {
+		t.Fatal("a connection test must not replace the current connection")
+	}
+	if err := TestConnection(config.Database{Engine: "postgres", Host: "127.0.0.1", Port: 1, User: "npm", Name: "npm"}); err == nil {
+		t.Fatal("expected a connection error")
+	}
+
+	old := config.Current
+	t.Cleanup(func() { config.Current = old })
+	config.Current.Database = config.Database{Engine: "sqlite", File: file}
+	SetDB(nil)
+	if _, err := Connect(); err != nil {
+		t.Fatal(err)
+	}
+	Close()
+	if DB() != nil {
+		t.Fatal("Close should forget the connection")
+	}
+	Close()
+	config.Current.Database = config.Database{}
+	if _, err := Connect(); err != ErrNotConfigured {
+		t.Fatalf("connect without a database: %v", err)
+	}
+}

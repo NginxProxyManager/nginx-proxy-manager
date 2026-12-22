@@ -758,6 +758,30 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Ümbersuunamine"
 	},
+	"setup-database.driver": {
+		"defaultMessage": "Andmebaasi tüüp"
+	},
+	"setup-database.host": {
+		"defaultMessage": "Andmebaasiserver"
+	},
+	"setup-database.name": {
+		"defaultMessage": "Andmebaasi nimi"
+	},
+	"setup-database.port": {
+		"defaultMessage": "Pordinumber"
+	},
+	"setup-database.preamble": {
+		"defaultMessage": "Vali, kuhu Nginx Proxy Manager oma andmed salvestab. Need seaded salvestatakse andmekaustas faili db.conf."
+	},
+	"setup-database.sqlite-description": {
+		"defaultMessage": "SQLite hoiab kõike andmekaustas ühes failis ega vaja muud seadistamist."
+	},
+	"setup-database.submit": {
+		"defaultMessage": "Jätka"
+	},
+	"setup-database.title": {
+		"defaultMessage": "Seadista andmebaas"
+	},
 	"setup.preamble": {
 		"defaultMessage": "Alustuseks loo endale administraatori konto."
 	},

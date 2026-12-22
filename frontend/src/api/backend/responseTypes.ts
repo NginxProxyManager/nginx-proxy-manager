@@ -3,6 +3,7 @@ import type { AppVersion, User } from "./models";
 export interface HealthResponse {
 	status: string;
 	version: AppVersion;
+	dbSetup?: boolean;
 	setup: boolean;
 }
 

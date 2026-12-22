@@ -14,6 +14,7 @@ import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
 
 const Setup = lazy(() => import("src/pages/Setup"));
+const SetupDatabase = lazy(() => import("src/pages/SetupDatabase"));
 const Login = lazy(() => import("src/pages/Login"));
 const Dashboard = lazy(() => import("src/pages/Dashboard"));
 const Settings = lazy(() => import("src/pages/Settings"));
@@ -37,6 +38,14 @@ function Router() {
 
 	if (health.isError || health.data?.status !== "OK") {
 		return <Unhealthy />;
+	}
+
+	if (health.data?.dbSetup === false) {
+		return (
+			<Suspense fallback={<LoadingPage />}>
+				<SetupDatabase />
+			</Suspense>
+		);
 	}
 
 	if (!health.data?.setup) {

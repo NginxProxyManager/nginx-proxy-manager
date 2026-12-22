@@ -11,6 +11,7 @@
 						"default": {
 							"value": {
 								"status": "OK",
+								"db_setup": true,
 								"setup": true,
 								"version": {
 									"major": 2,

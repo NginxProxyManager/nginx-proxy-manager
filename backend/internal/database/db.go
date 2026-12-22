@@ -28,6 +28,9 @@ var (
 	mu sync.Mutex
 )
 
+// ErrNotConfigured is returned while no database has been chosen yet.
+var ErrNotConfigured = errors.New("database is not configured")
+
 // Connect is exported.
 func Connect() (*gorm.DB, error) {
 	mu.Lock()
@@ -35,21 +38,60 @@ func Connect() (*gorm.DB, error) {
 	if db != nil {
 		return db, nil
 	}
-	cfg := config.Current.Database
+	next, err := open(config.Current.Database)
+	if err != nil {
+		return nil, err
+	}
+	db = next
+	return db, nil
+}
+
+// TestConnection opens a connection with cfg and pings the server, without
+// touching the current connection. The database setup screen uses it to check
+// the details before they are saved.
+func TestConnection(cfg config.Database) error {
+	conn, err := open(cfg)
+	if err != nil {
+		return err
+	}
+	sqlDB, err := conn.DB()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = sqlDB.Close() }()
+	return sqlDB.Ping()
+}
+
+// Close closes and forgets the current connection, if there is one.
+func Close() {
+	mu.Lock()
+	defer mu.Unlock()
+	if db == nil {
+		return
+	}
+	if sqlDB, err := db.DB(); err == nil {
+		_ = sqlDB.Close()
+	}
+	db = nil
+}
+
+func open(cfg config.Database) (*gorm.DB, error) {
+	if !cfg.Configured() {
+		return nil, ErrNotConfigured
+	}
 	gcfg := &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{SingularTable: true, NoLowerCase: true},
 		Logger:         logger.Default.LogMode(logger.Silent),
 	}
-	var err error
 	switch cfg.Engine {
 	case "mysql":
-		dsn, dsnErr := mysqlDSN(cfg)
-		if dsnErr != nil {
-			return nil, dsnErr
+		dsn, err := mysqlDSN(cfg)
+		if err != nil {
+			return nil, err
 		}
-		db, err = gorm.Open(mysql.Open(dsn), gcfg)
+		return gorm.Open(mysql.Open(dsn), gcfg)
 	case enginePostgres:
-		db, err = gorm.Open(postgres.Open(postgresDSN(cfg)), gcfg)
+		return gorm.Open(postgres.Open(postgresDSN(cfg)), gcfg)
 	default:
 		if err := os.MkdirAll(filepath.Dir(cfg.File), 0o750); err != nil && cfg.File != ":memory:" && !filepath.IsAbs(cfg.File) {
 			return nil, err
@@ -57,12 +99,8 @@ func Connect() (*gorm.DB, error) {
 		if cfg.File != ":memory:" {
 			_ = os.MkdirAll(filepath.Dir(cfg.File), 0o750)
 		}
-		db, err = gorm.Open(sqlite.Open(cfg.File), gcfg)
+		return gorm.Open(sqlite.Open(cfg.File), gcfg)
 	}
-	if err != nil {
-		return nil, err
-	}
-	return db, nil
 }
 
 const (

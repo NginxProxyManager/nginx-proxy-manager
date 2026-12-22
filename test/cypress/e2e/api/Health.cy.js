@@ -10,6 +10,25 @@ describe('Basic API checks', () => {
 		});
 	});
 
+	it('Should report the database as set up', () => {
+		cy.task('backendApiGet', {
+			path: '/api/',
+		}).then((data) => {
+			expect(data.db_setup).to.be.equal(true);
+		});
+	});
+
+	it('Should refuse a database setup once a database is in use', () => {
+		cy.task('backendApiPost', {
+			path:          '/api/setup/database',
+			data:          { driver: 'sqlite' },
+			returnOnError: true,
+		}).then((res) => {
+			expect(res).to.have.property('error');
+			expect(res.error.code).to.equal(403);
+		});
+	});
+
 	it('Should return a valid schema payload', () => {
 		cy.task('backendApiGet', {
 			path: `/api/schema?ts=${Date.now()}`,
