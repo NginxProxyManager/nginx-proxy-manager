@@ -10,6 +10,7 @@ WORKDIR /src
 COPY backend/ ./
 ENV GOPROXY="${GOPROXY:-}" CGO_ENABLED=0
 RUN go build -trimpath -ldflags "-s -w" -o /out/npm ./cmd/server
+RUN go build -trimpath -ldflags "-s -w" -o /out/regenerate-config ./cmd/regenerate-config
 
 FROM nginxproxymanager/testca AS testca
 FROM $BASE_IMAGE
@@ -43,6 +44,7 @@ RUN /tmp/install-s6 "${TARGETPLATFORM}" && rm -f /tmp/install-s6
 EXPOSE 80 81 443
 
 COPY --from=gobuild /out/npm /app/npm
+COPY --from=gobuild /out/regenerate-config /app/regenerate-config
 COPY frontend/dist /app/frontend
 COPY docker/rootfs /
 
