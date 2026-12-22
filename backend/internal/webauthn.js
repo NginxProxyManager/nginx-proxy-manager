@@ -5,6 +5,7 @@ import {
 	verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
 import errs from "../lib/error.js";
+import authModel from "../models/auth.js";
 import TokenModel from "../models/token.js";
 import userModel from "../models/user.js";
 import webauthnCredentialModel from "../models/webauthn_credential.js";
@@ -337,7 +338,7 @@ const internalWebauthn = {
 	},
 
 	/**
-	 * Soft-delete a passkey
+	 * Soft-delete a passkey, unless it is the only way left to sign in to the account
 	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
@@ -356,6 +357,20 @@ const internalWebauthn = {
 
 		if (!cred) {
 			throw new errs.ItemNotFoundError("Passkey not found");
+		}
+
+		const otherCred = await webauthnCredentialModel
+			.query()
+			.where("user_id", userId)
+			.andWhereNot("id", credentialId)
+			.andWhere("is_deleted", 0)
+			.first();
+
+		if (!otherCred) {
+			const auth = await authModel.query().where("user_id", userId).andWhere("type", "password").first();
+			if (!auth?.secret) {
+				throw new errs.ValidationError("Cannot delete the last passkey of an account without a password");
+			}
 		}
 
 		await webauthnCredentialModel
