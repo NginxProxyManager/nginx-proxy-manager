@@ -2,25 +2,6 @@
 	"operationId": "requestPasskeyAuthOptions",
 	"summary": "Generate passkey authentication options",
 	"tags": ["tokens"],
-	"requestBody": {
-		"description": "Optional email to filter credentials",
-		"required": false,
-		"content": {
-			"application/json": {
-				"schema": {
-					"additionalProperties": false,
-					"properties": {
-						"email": {
-							"type": "string",
-							"format": "email",
-							"example": "me@example.com"
-						}
-					},
-					"type": "object"
-				}
-			}
-		}
-	},
 	"responses": {
 		"200": {
 			"content": {

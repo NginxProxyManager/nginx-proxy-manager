@@ -162,47 +162,18 @@ const internalWebauthn = {
 	},
 
 	/**
-	 * Generate authentication options
+	 * Generate authentication options. These never depend on an account: this is unauthenticated, so listing
+	 * the passkeys for an email would tell anyone which accounts exist. The browser offers the right ones.
 	 *
-	 * @param   {string|null}  email  Optional email to filter credentials
-	 * @param   {Object}       req    Express request object
+	 * @param   {Object}  req  Express request object
 	 * @returns {Promise<{options: Object, challenge_token: string}>}
 	 */
-	generateAuthOptions: async (email, req) => {
+	generateAuthOptions: async (req) => {
 		const { rpID } = getRP(req);
-
-		let allowCredentials;
-		if (email) {
-			const user = await userModel
-				.query()
-				.where("email", email.toLowerCase().trim())
-				.andWhere("is_deleted", 0)
-				.andWhere("is_disabled", 0)
-				.first();
-
-			if (!user) {
-				throw new errs.AuthError("Invalid credentials");
-			}
-
-			const creds = await webauthnCredentialModel
-				.query()
-				.where("user_id", user.id)
-				.andWhere("is_deleted", 0);
-
-			if (creds.length === 0) {
-				throw new errs.AuthError("No passkeys registered for this account");
-			}
-
-			allowCredentials = creds.map((cred) => ({
-				id: cred.credential_id,
-				transports: cred.transports || [],
-			}));
-		}
 
 		const options = await generateAuthenticationOptions({
 			rpID,
 			userVerification: "preferred",
-			...(allowCredentials ? { allowCredentials } : {}),
 		});
 
 		const Token = TokenModel();

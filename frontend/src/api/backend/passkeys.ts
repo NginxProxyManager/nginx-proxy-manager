@@ -8,12 +8,9 @@ import type {
 
 // === Authentication (login) ===
 
-export async function getPasskeyAuthOptions(
-	email?: string,
-): Promise<PasskeyAuthOptionsResponse> {
+export async function getPasskeyAuthOptions(): Promise<PasskeyAuthOptionsResponse> {
 	return await api.post({
 		url: "/tokens/passkey/options",
-		data: email ? { email } : {},
 		noAuth: true,
 	});
 }

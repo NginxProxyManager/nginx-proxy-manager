@@ -194,7 +194,7 @@ const internalUser = {
 						.where("user_id", row.id)
 						.andWhere("type", "password")
 						.first();
-					row.has_password = !!passwordAuth;
+					row.has_password = !!passwordAuth?.secret;
 				}
 
 				// Custom omissions
@@ -383,7 +383,7 @@ const internalUser = {
 						.andWhere("type", "password")
 						.first();
 
-					if (existingAuth) {
+					if (existingAuth?.secret) {
 						// Has password — require current password
 						if (typeof data.current === "undefined" || !data.current) {
 							throw new errs.ValidationError("Current password was not supplied");
@@ -454,11 +454,6 @@ const internalUser = {
 	/**
 	 * @param  {Access}  access
 	 * @param  {Object}  data
-	 * @return {Promise}
-	 */
-	/**
-	 * @param  {Access}  access
-	 * @param  {Object}  data
 	 * @param  {Integer} data.id
 	 * @param  {String}  [data.current]
 	 * @return {Promise}
@@ -495,12 +490,21 @@ const internalUser = {
 			});
 		}
 
-		// Delete the password auth row
-		await authModel
-			.query()
-			.where("user_id", user.id)
-			.andWhere("type", "password")
-			.delete();
+		// Blank the password instead of deleting the row: password_changed_at has to outlive it, or the
+		// sessions a password change ended would be accepted again. The rest of meta is 2FA for the
+		// password login, which goes with it.
+		const auth = await authModel.query().where("user_id", user.id).andWhere("type", "password").first();
+		if (auth) {
+			const changedAt = auth.meta?.password_changed_at;
+			await authModel
+				.query()
+				.where("id", auth.id)
+				.patch({
+					type: "password",
+					secret: "",
+					meta: changedAt ? { password_changed_at: changedAt } : {},
+				});
+		}
 
 		await internalAuditLog.add(access, {
 			action: "updated",
@@ -515,6 +519,11 @@ const internalUser = {
 		return true;
 	},
 
+	/**
+	 * @param  {Access}  access
+	 * @param  {Object}  data
+	 * @return {Promise}
+	 */
 	setPermissions: (access, data) => {
 		return access
 			.can("users:permissions", data.id)

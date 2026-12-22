@@ -52,6 +52,23 @@ const twoFactorRateLimiter = createRateLimiter({
 	keyGenerator: (req, clientIp) => `${clientIp}|${challengeUserId(req.body?.challenge_token)}`,
 });
 
+// Every request counts here, as this always succeeds. A sign-in needs one, so the cap leaves room
+// for many users behind a shared proxy.
+const passkeyOptionsRateLimiter = createRateLimiter({
+	windowMs: 60 * 1000,
+	max: 60,
+	message: "Too many login attempts. Please try again in 1 minute.",
+	skipSuccessfulRequests: false,
+});
+
+// Per IP only: a passkey sign-in names no account until it is verified. Only failures count.
+const passkeyVerifyRateLimiter = createRateLimiter({
+	windowMs: 60 * 1000,
+	max: 30,
+	message: "Too many login attempts. Please try again in 1 minute.",
+	skipSuccessfulRequests: true,
+});
+
 const router = express.Router({
 	caseSensitive: true,
 	strict: true,
@@ -133,10 +150,9 @@ router
 	 *
 	 * Generate passkey authentication options
 	 */
-	.post(async (req, res, next) => {
+	.post(passkeyOptionsRateLimiter, async (req, res, next) => {
 		try {
-			const data = await apiValidator(getValidationSchema("/tokens/passkey/options", "post"), req.body);
-			const result = await internalWebauthn.generateAuthOptions(data.email || null, req);
+			const result = await internalWebauthn.generateAuthOptions(req);
 			res.status(200).send(result);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
@@ -155,7 +171,7 @@ router
 	 *
 	 * Verify passkey authentication and get full token
 	 */
-	.post(async (req, res, next) => {
+	.post(passkeyVerifyRateLimiter, async (req, res, next) => {
 		try {
 			const data = await apiValidator(getValidationSchema("/tokens/passkey/verify", "post"), req.body);
 			const credential = JSON.parse(data.credential);

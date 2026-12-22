@@ -58,4 +58,23 @@ describe('Tokens endpoints', () => {
 			});
 		});
 	});
+
+	it('Should not reveal through passkey options which accounts exist', () => {
+		const passkeyOptions = (email) => {
+			return cy.request({
+				method:           'POST',
+				url:              '/api/tokens/passkey/options',
+				body:             {email},
+				failOnStatusCode: false,
+			});
+		};
+
+		[user.email, disabledUser.email, unknownEmail].forEach((email) => {
+			passkeyOptions(email).then((res) => {
+				expect(res.status).to.equal(200);
+				expect(res.body.options).to.have.property('challenge');
+				expect(res.body.options.allowCredentials || []).to.deep.equal([]);
+			});
+		});
+	});
 });
