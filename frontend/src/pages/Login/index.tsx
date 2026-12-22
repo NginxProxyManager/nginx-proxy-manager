@@ -186,6 +186,9 @@ function LoginForm() {
 						type="button"
 						fullWidth
 						onClick={onPasskeyLogin}
+						// Keep focus in the email field: blurring it shows its "required" error, which moves this
+						// button from under the pointer before the click completes, so the click is lost.
+						onMouseDown={(e) => e.preventDefault()}
 						isLoading={passkeyLoading}
 					>
 						<T id="login.passkey-sign-in" />
