@@ -19,6 +19,10 @@ type dbFile struct {
 	Password string `json:"password,omitempty"`
 	Name     string `json:"name,omitempty"`
 	File     string `json:"file,omitempty"`
+	SSL      bool   `json:"ssl,omitempty"`
+	// Pointers, so that a file without them gets the safe default of true
+	SSLRejectUnauthorized *bool `json:"ssl_reject_unauthorized,omitempty"`
+	SSLVerifyIdentity     *bool `json:"ssl_verify_identity,omitempty"`
 }
 
 // DBConfigFile is the path of the file the database setup screen saves to.
@@ -49,6 +53,10 @@ func fromDBConfigFile() (*Config, error) {
 		Password: stored.Password,
 		Name:     stored.Name,
 		File:     stored.File,
+		SSL:      stored.SSL,
+		// Checking the server certificate is on unless db.conf turns it off
+		SSLRejectUnauthorized: stored.SSLRejectUnauthorized == nil || *stored.SSLRejectUnauthorized,
+		SSLVerifyIdentity:     stored.SSLVerifyIdentity == nil || *stored.SSLVerifyIdentity,
 	}
 	switch stored.Engine {
 	case engineSQLite:
@@ -73,7 +81,7 @@ func fromDBConfigFile() (*Config, error) {
 // can read it, and it is written to a temporary file first so that a crash never
 // leaves half a file behind.
 func SaveDBConfig(db Database) error {
-	payload, err := json.MarshalIndent(dbFile{ //nolint:gosec // keeping the password is what db.conf is for
+	stored := dbFile{
 		Engine:   db.Engine,
 		Host:     db.Host,
 		Port:     db.Port,
@@ -81,7 +89,13 @@ func SaveDBConfig(db Database) error {
 		Password: db.Password,
 		Name:     db.Name,
 		File:     db.File,
-	}, "", "  ")
+	}
+	if db.SSL {
+		stored.SSL = true
+		stored.SSLRejectUnauthorized = &db.SSLRejectUnauthorized
+		stored.SSLVerifyIdentity = &db.SSLVerifyIdentity
+	}
+	payload, err := json.MarshalIndent(stored, "", "  ") //nolint:gosec // keeping the password is what db.conf is for
 	if err != nil {
 		return err
 	}

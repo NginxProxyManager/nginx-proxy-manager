@@ -73,7 +73,15 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
-	if Current.Database.Engine != enginePostgres || Current.Database.Port != 6543 {
+	if Current.Database.Engine != enginePostgres || Current.Database.Port != 6543 || Current.Database.SSL {
+		t.Fatalf("%+v", Current.Database)
+	}
+	t.Setenv("DB_POSTGRES_SSL", "true")
+	t.Setenv("DB_POSTGRES_SSL_VERIFY_IDENTITY", "false")
+	if err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	if !Current.Database.SSL || !Current.Database.SSLRejectUnauthorized || Current.Database.SSLVerifyIdentity {
 		t.Fatalf("%+v", Current.Database)
 	}
 

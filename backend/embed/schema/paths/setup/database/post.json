@@ -45,6 +45,21 @@
 							"minLength": 1,
 							"maxLength": 64,
 							"example": "npm"
+						},
+						"ssl": {
+							"type": "boolean",
+							"description": "Connect to MySQL / MariaDB or PostgreSQL over SSL",
+							"example": false
+						},
+						"ssl_reject_unauthorized": {
+							"type": "boolean",
+							"description": "With ssl, check the server certificate is signed by a trusted authority. Defaults to true",
+							"example": true
+						},
+						"ssl_verify_identity": {
+							"type": "boolean",
+							"description": "With ssl, check the server certificate matches the host name. Defaults to true",
+							"example": true
 						}
 					}
 				},

@@ -19,7 +19,10 @@ func TestDBConfigFileRoundTrip(t *testing.T) {
 	if cfg, err := fromDBConfigFile(); cfg != nil || err != nil {
 		t.Fatalf("missing file should leave the database unconfigured: %+v %v", cfg, err)
 	}
-	want := Database{Engine: enginePostgres, Host: "db", Port: 5433, User: "npm", Password: "s3cr\"et", Name: "npm"}
+	want := Database{
+		Engine: enginePostgres, Host: "db", Port: 5433, User: "npm", Password: "s3cr\"et", Name: "npm",
+		SSLRejectUnauthorized: true, SSLVerifyIdentity: true,
+	}
 	if err := SaveDBConfig(want); err != nil {
 		t.Fatal(err)
 	}
@@ -51,9 +54,17 @@ func TestDBConfigFileDefaults(t *testing.T) {
 		raw  string
 		want Database
 	}{
-		{`{"engine":"sqlite"}`, Database{Engine: engineSQLite, File: DefaultSQLiteFile()}},
-		{`{"engine":"mysql","host":"db"}`, Database{Engine: engineMySQL, Host: "db", Port: 3306}},
-		{`{"engine":"postgres","host":"db"}`, Database{Engine: enginePostgres, Host: "db", Port: 5432}},
+		{`{"engine":"sqlite"}`, Database{Engine: engineSQLite, File: DefaultSQLiteFile(), SSLRejectUnauthorized: true, SSLVerifyIdentity: true}},
+		{`{"engine":"mysql","host":"db"}`, Database{Engine: engineMySQL, Host: "db", Port: 3306, SSLRejectUnauthorized: true, SSLVerifyIdentity: true}},
+		{`{"engine":"postgres","host":"db"}`, Database{Engine: enginePostgres, Host: "db", Port: 5432, SSLRejectUnauthorized: true, SSLVerifyIdentity: true}},
+		{
+			`{"engine":"postgres","host":"db","ssl":true}`,
+			Database{Engine: enginePostgres, Host: "db", Port: 5432, SSL: true, SSLRejectUnauthorized: true, SSLVerifyIdentity: true},
+		},
+		{
+			`{"engine":"mysql","host":"db","ssl":true,"ssl_reject_unauthorized":true,"ssl_verify_identity":false}`,
+			Database{Engine: engineMySQL, Host: "db", Port: 3306, SSL: true, SSLRejectUnauthorized: true},
+		},
 	} {
 		if err := os.WriteFile(DBConfigFile(), []byte(tc.raw), 0o600); err != nil {
 			t.Fatal(err)
@@ -61,6 +72,23 @@ func TestDBConfigFileDefaults(t *testing.T) {
 		cfg, err := fromDBConfigFile()
 		if err != nil || cfg.Database != tc.want {
 			t.Fatalf("%s: got %+v %v", tc.raw, cfg, err)
+		}
+	}
+}
+
+func TestDBConfigFileKeepsSSLOptions(t *testing.T) {
+	useDataDir(t)
+	for _, want := range []Database{
+		{Engine: engineMySQL, Host: "db", Port: 3306, SSL: true},
+		{Engine: engineMySQL, Host: "db", Port: 3306, SSL: true, SSLRejectUnauthorized: true},
+		{Engine: enginePostgres, Host: "db", Port: 5432, SSL: true, SSLRejectUnauthorized: true, SSLVerifyIdentity: true},
+	} {
+		if err := SaveDBConfig(want); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := fromDBConfigFile()
+		if err != nil || cfg.Database != want {
+			t.Fatalf("saved %+v, got %+v %v", want, cfg, err)
 		}
 	}
 }

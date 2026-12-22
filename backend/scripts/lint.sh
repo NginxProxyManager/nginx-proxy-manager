@@ -1,9 +1,9 @@
 #!/bin/bash
 set -eufo pipefail
 
-export RED='\E[1;31m'
-export YELLOW='\E[1;33m'
-export RESET='\033[0m'
+RED='\E[1;31m'
+YELLOW='\E[1;33m'
+RESET='\033[0m'
 
 PROJECT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$PROJECT_DIR"

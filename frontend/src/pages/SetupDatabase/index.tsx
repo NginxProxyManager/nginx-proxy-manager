@@ -18,6 +18,9 @@ interface Payload {
 	name: string;
 	username: string;
 	password: string;
+	ssl: boolean;
+	sslRejectUnauthorized: boolean;
+	sslVerifyIdentity: boolean;
 }
 
 const drivers: { value: Driver; label: string }[] = [
@@ -39,6 +42,12 @@ const textFields: { name: "host" | "port" | "name" | "username"; label: string; 
 	{ name: "username", label: "username", validate: validateString(1, 255) },
 ];
 
+const sslFields: { name: "ssl" | "sslRejectUnauthorized" | "sslVerifyIdentity"; label: string }[] = [
+	{ name: "ssl", label: "setup-database.ssl" },
+	{ name: "sslRejectUnauthorized", label: "setup-database.ssl-reject-unauthorized" },
+	{ name: "sslVerifyIdentity", label: "setup-database.ssl-verify-identity" },
+];
+
 export default function SetupDatabase() {
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -55,6 +64,13 @@ export default function SetupDatabase() {
 						name: values.name.trim(),
 						username: values.username.trim(),
 						password: values.password,
+						...(values.ssl
+							? {
+									ssl: true,
+									sslRejectUnauthorized: values.sslRejectUnauthorized,
+									sslVerifyIdentity: values.sslVerifyIdentity,
+								}
+							: {}),
 					};
 		try {
 			await setupDatabase(payload);
@@ -93,6 +109,9 @@ export default function SetupDatabase() {
 								name: "",
 								username: "",
 								password: "",
+								ssl: false,
+								sslRejectUnauthorized: true,
+								sslVerifyIdentity: true,
 							} as Payload
 						}
 						onSubmit={onSubmit}
@@ -189,6 +208,36 @@ export default function SetupDatabase() {
 													</div>
 												)}
 											</Field>
+											{sslFields
+												.filter((item) => item.name === "ssl" || values.ssl)
+												.map((item) => {
+													// Without a certificate check there is no host name to check either
+													const disabled =
+														item.name === "sslVerifyIdentity" &&
+														!values.sslRejectUnauthorized;
+													return (
+														<label key={item.name} className="row mb-2" htmlFor={item.name}>
+															<span className={cn("col", { "text-secondary": disabled })}>
+																<T id={item.label} />
+															</span>
+															<span className="col-auto">
+																<Field name={item.name} type="checkbox">
+																	{({ field }: any) => (
+																		<label className="form-check form-check-single form-switch">
+																			<input
+																				{...field}
+																				id={item.name}
+																				className="form-check-input"
+																				type="checkbox"
+																				disabled={disabled}
+																			/>
+																		</label>
+																	)}
+																</Field>
+															</span>
+														</label>
+													);
+												})}
 										</>
 									)}
 								</div>

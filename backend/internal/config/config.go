@@ -169,6 +169,10 @@ func fromEnv() *Config {
 			User:     os.Getenv("DB_POSTGRES_USER"),
 			Password: os.Getenv("DB_POSTGRES_PASSWORD"),
 			Name:     os.Getenv("DB_POSTGRES_NAME"),
+			SSL:      envBool("DB_POSTGRES_SSL"),
+			// Same meaning as the DB_MYSQL_SSL_* options, mapped to a libpq sslmode
+			SSLRejectUnauthorized: envBoolDefault("DB_POSTGRES_SSL_REJECT_UNAUTHORIZED", true),
+			SSLVerifyIdentity:     envBoolDefault("DB_POSTGRES_SSL_VERIFY_IDENTITY", true),
 		}}
 	}
 	if file := os.Getenv("DB_SQLITE_FILE"); file != "" {

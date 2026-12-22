@@ -163,3 +163,23 @@ func TestDatabaseFromInputDefaultsPort(t *testing.T) {
 		}
 	}
 }
+
+func TestDatabaseFromInputSSL(t *testing.T) {
+	off := false
+	on := true
+	for _, tc := range []struct {
+		in             DatabaseSetupInput
+		reject, verify bool
+	}{
+		// Leaving the checks out keeps them on
+		{DatabaseSetupInput{SSL: true}, true, true},
+		{DatabaseSetupInput{SSL: true, SSLVerifyIdentity: &off}, true, false},
+		{DatabaseSetupInput{SSL: true, SSLRejectUnauthorized: &off, SSLVerifyIdentity: &on}, false, true},
+	} {
+		tc.in.Driver, tc.in.Host, tc.in.Name, tc.in.Username = "postgres", "db", "npm", "npm"
+		db, err := databaseFromInput(tc.in)
+		if err != nil || !db.SSL || db.SSLRejectUnauthorized != tc.reject || db.SSLVerifyIdentity != tc.verify {
+			t.Fatalf("%+v: %+v %v", tc.in, db, err)
+		}
+	}
+}

@@ -776,6 +776,15 @@
 	"setup-database.sqlite-description": {
 		"defaultMessage": "O SQLite guarda tudo em um único arquivo na pasta de dados e não precisa de mais nada."
 	},
+	"setup-database.ssl": {
+		"defaultMessage": "Conectar usando SSL"
+	},
+	"setup-database.ssl-reject-unauthorized": {
+		"defaultMessage": "Verificar se o certificado do servidor é confiável"
+	},
+	"setup-database.ssl-verify-identity": {
+		"defaultMessage": "Verificar se o certificado corresponde ao host"
+	},
 	"setup-database.submit": {
 		"defaultMessage": "Continuar"
 	},

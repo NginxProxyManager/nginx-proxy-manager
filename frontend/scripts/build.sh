@@ -1,7 +1,12 @@
 #!/bin/bash -e
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-. "$DIR/../.common.sh"
+
+BLUE='\E[1;34m'
+CYAN='\E[1;36m'
+GREEN='\E[1;32m'
+RED='\E[1;31m'
+RESET='\E[0m'
 
 DOCKER_IMAGE=jc21/node:latest
 BACKEND_ASSETS=backend/embed/assets
@@ -37,6 +42,9 @@ if hash docker 2>/dev/null; then
 
 	echo -e "${BLUE}❯ ${CYAN}Linting ...${RESET}"
 	docker_cmd yarn lint
+
+	echo -e "${BLUE}❯ ${CYAN}Testing ...${RESET}"
+	docker_cmd yarn test
 
 	echo -e "${BLUE}❯ ${CYAN}Building Frontend ...${RESET}"
 	docker_cmd yarn build

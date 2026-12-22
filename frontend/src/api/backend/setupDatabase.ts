@@ -7,6 +7,9 @@ export interface DatabaseSetup {
 	username?: string;
 	password?: string;
 	name?: string;
+	ssl?: boolean;
+	sslRejectUnauthorized?: boolean;
+	sslVerifyIdentity?: boolean;
 }
 
 export async function setupDatabase(data: DatabaseSetup): Promise<boolean> {

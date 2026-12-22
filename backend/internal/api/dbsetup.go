@@ -52,6 +52,10 @@ type DatabaseSetupInput struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 	Name     string `json:"name"`
+	SSL      bool   `json:"ssl"`
+	// Pointers, so that leaving them out keeps certificate checks on
+	SSLRejectUnauthorized *bool `json:"ssl_reject_unauthorized"`
+	SSLVerifyIdentity     *bool `json:"ssl_verify_identity"`
 }
 
 // SetupRouter is the router used while no database is configured. It serves the
@@ -200,6 +204,10 @@ func databaseFromInput(in DatabaseSetupInput) (config.Database, error) {
 		User:     in.Username,
 		Password: in.Password,
 		Name:     in.Name,
+		SSL:      in.SSL,
+		// Without SSL these are unused, true keeps them at their safe default
+		SSLRejectUnauthorized: in.SSLRejectUnauthorized == nil || *in.SSLRejectUnauthorized,
+		SSLVerifyIdentity:     in.SSLVerifyIdentity == nil || *in.SSLVerifyIdentity,
 	}, nil
 }
 

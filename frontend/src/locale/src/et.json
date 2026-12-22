@@ -776,6 +776,15 @@
 	"setup-database.sqlite-description": {
 		"defaultMessage": "SQLite hoiab kõike andmekaustas ühes failis ega vaja muud seadistamist."
 	},
+	"setup-database.ssl": {
+		"defaultMessage": "Ühenda SSL-iga"
+	},
+	"setup-database.ssl-reject-unauthorized": {
+		"defaultMessage": "Kontrolli, et serveri sertifikaat on usaldusväärne"
+	},
+	"setup-database.ssl-verify-identity": {
+		"defaultMessage": "Kontrolli, et sertifikaat vastab serverile"
+	},
 	"setup-database.submit": {
 		"defaultMessage": "Jätka"
 	},

@@ -166,9 +166,24 @@ func postgresDSN(cfg config.Database) string {
 		User:     url.UserPassword(cfg.User, cfg.Password),
 		Host:     net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)),
 		Path:     "/" + cfg.Name,
-		RawQuery: url.Values{"sslmode": {"disable"}, "TimeZone": {"UTC"}}.Encode(),
+		RawQuery: url.Values{"sslmode": {postgresSSLMode(cfg)}, "TimeZone": {"UTC"}}.Encode(),
 	}
 	return u.String()
+}
+
+// postgresSSLMode maps the SSL options, which work the same way as the MySQL
+// ones, to a libpq sslmode. None of these modes fall back to a plain connection.
+func postgresSSLMode(cfg config.Database) string {
+	switch {
+	case !cfg.SSL:
+		return "disable"
+	case !cfg.SSLRejectUnauthorized:
+		return "require"
+	case !cfg.SSLVerifyIdentity:
+		return "verify-ca"
+	default:
+		return "verify-full"
+	}
 }
 
 // DB is exported.

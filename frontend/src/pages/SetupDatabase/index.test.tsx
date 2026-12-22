@@ -38,6 +38,39 @@ const submit = () => fireEvent.click(screen.getByRole("button", { name: "Continu
 const sentBody = () => JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
 
 describe("database setup page", () => {
+	it("sends the SSL options only when SSL is on", async () => {
+		fetchMock.mockResolvedValueOnce(new Response("true", { status: 200 }));
+		renderPage();
+
+		fireEvent.click(screen.getByLabelText("MySQL / MariaDB"));
+		expect(await screen.findByLabelText("Connect using SSL")).not.toBeChecked();
+		expect(screen.queryByLabelText("Check the server certificate is trusted")).toBeNull();
+
+		fireEvent.click(screen.getByLabelText("Connect using SSL"));
+		const trusted = await screen.findByLabelText("Check the server certificate is trusted");
+		const host = screen.getByLabelText("Check the certificate matches the host");
+		expect(trusted).toBeChecked();
+		expect(host).toBeChecked();
+		fireEvent.click(trusted);
+		await waitFor(() => expect(host).toBeDisabled());
+		fireEvent.click(trusted);
+		await waitFor(() => expect(host).toBeEnabled());
+		fireEvent.click(host);
+
+		fireEvent.change(screen.getByLabelText("Host"), { target: { value: "db" } });
+		fireEvent.change(screen.getByLabelText("Database name"), { target: { value: "npm" } });
+		fireEvent.change(screen.getByLabelText("Username"), { target: { value: "npm" } });
+		submit();
+
+		await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+		expect(sentBody()).toMatchObject({
+			driver: "mysql",
+			ssl: true,
+			ssl_reject_unauthorized: true,
+			ssl_verify_identity: false,
+		});
+	});
+
 	it("sends only the driver for SQLite and moves on", async () => {
 		fetchMock.mockResolvedValueOnce(new Response("true", { status: 200 }));
 		const { refetch } = renderPage();

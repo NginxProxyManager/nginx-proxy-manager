@@ -129,6 +129,24 @@ func TestPostgresDSN(t *testing.T) {
 	if u.Query().Get("sslmode") != "disable" || u.Query().Get("TimeZone") != "UTC" {
 		t.Fatal(u.RawQuery)
 	}
+	for _, tc := range []struct {
+		reject, verify bool
+		mode           string
+	}{
+		{reject: true, verify: true, mode: "verify-full"},
+		{reject: true, verify: false, mode: "verify-ca"},
+		{reject: false, verify: true, mode: "require"},
+		{reject: false, verify: false, mode: "require"},
+	} {
+		cfg.SSL, cfg.SSLRejectUnauthorized, cfg.SSLVerifyIdentity = true, tc.reject, tc.verify
+		u, err := url.Parse(postgresDSN(cfg))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := u.Query().Get("sslmode"); got != tc.mode {
+			t.Fatalf("%+v: sslmode %s", tc, got)
+		}
+	}
 }
 
 func TestJSONText(t *testing.T) {

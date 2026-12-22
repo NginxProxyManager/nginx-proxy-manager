@@ -776,6 +776,15 @@
 	"setup-database.sqlite-description": {
 		"defaultMessage": "SQLite lưu mọi thứ trong một tệp duy nhất trong thư mục dữ liệu và không cần cấu hình thêm."
 	},
+	"setup-database.ssl": {
+		"defaultMessage": "Kết nối bằng SSL"
+	},
+	"setup-database.ssl-reject-unauthorized": {
+		"defaultMessage": "Kiểm tra chứng chỉ máy chủ đáng tin cậy"
+	},
+	"setup-database.ssl-verify-identity": {
+		"defaultMessage": "Kiểm tra chứng chỉ khớp với máy chủ"
+	},
 	"setup-database.submit": {
 		"defaultMessage": "Tiếp tục"
 	},
