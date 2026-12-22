@@ -46,8 +46,8 @@ router
 			);
 
 			const hostId = Number.parseInt(data.host_id, 10);
-			// Call internalProxyHost helper to handle permissions and retrieve host
-			await internalProxyHost.getHostForLogs(res.locals.access, hostId);
+			// Throws if the host doesn't exist or the user isn't allowed to see it
+			await internalProxyHost.get(res.locals.access, { id: hostId });
 
 			const accessLogPath = `/data/logs/proxy-host-${hostId}_access.log`;
 			const errorLogPath = `/data/logs/proxy-host-${hostId}_error.log`;
@@ -82,19 +82,21 @@ router
 			const status_codes = Object.create(null);
 			const pathsMap = Object.create(null);
 			const clientsMap = Object.create(null);
-			let cacheHits = 0;
-			let cacheableCount = 0;
 
-			const regex = /^\[([^\]]+)\] (\S+) (\S+) (\d{3}) - (\S+) (\S+) (\S+) "([^"]+)" \[Client ([^\]]+)\]/;
+			// $upstream_status holds several values when nginx retries an upstream, e.g. "502, 200" or "502, 504 : 200".
+			// Constrain to nginx's actual format (3-digit codes or "-", separated by ", " or " : ") so the
+			// group cannot over-match across field boundaries into attacker-controlled text.
+			// Unused groups are non-capturing; only status (4), request URI (7), and client IP (8) are read.
+			const regex =
+				/^\[([^\]]+)\] (\S+) ((?:\d{3}|-)(?:\s*[,:]\s*(?:\d{3}|-))*) (\d{3}) - (?:\S+) (?:\S+) (?:\S+) "([^"]+)" \[Client ([^\]]+)\]/;
 
 			for (const line of accessLines) {
 				const match = line.match(regex);
 				if (!match) continue;
 
-				const cacheStatus = match[2];
 				const status = match[4];
-				const requestUri = match[8];
-				const clientIp = match[9];
+				const requestUri = match[5];
+				const clientIp = match[6];
 
 				// Status codes
 				status_codes[status] = (status_codes[status] || 0) + 1;
@@ -105,18 +107,7 @@ router
 
 				// Clients
 				clientsMap[clientIp] = (clientsMap[clientIp] || 0) + 1;
-
-				// Cache hit rate
-				if (cacheStatus !== "-") {
-					cacheableCount++;
-					if (cacheStatus === "HIT" || cacheStatus === "REVALIDATED") {
-						cacheHits++;
-					}
-				}
 			}
-
-			const cache_hit_rate =
-				cacheableCount > 0 ? Number.parseFloat((cacheHits / cacheableCount).toFixed(4)) : 0.0;
 
 			const top_paths = Object.entries(pathsMap)
 				.map(([path, count]) => ({ path, count }))
@@ -134,7 +125,6 @@ router
 				status_codes,
 				top_paths,
 				top_clients,
-				cache_hit_rate,
 				access_log_size_bytes,
 				error_log_size_bytes,
 			});

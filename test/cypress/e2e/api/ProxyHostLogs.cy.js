@@ -11,10 +11,16 @@ describe('Proxy Host Logs Summary and Log Viewer Since Filter', () => {
 		secret: 'changeme',
 	};
 
+	const grantedUser = {
+		email:  'granted-logs@example.com',
+		secret: 'changeme',
+	};
+
 	let token;
 	let hostId;
 	let otherUserToken;
 	let noPermToken;
+	let grantedUserToken;
 
 	before(() => {
 		cy.resetUsers();
@@ -96,6 +102,32 @@ describe('Proxy Host Logs Summary and Log Viewer Since Filter', () => {
 					noPermToken = tok3;
 				});
 			});
+
+			// Non-admin user granted access to the admin's host via meta.proxy_host_ids
+			cy.task('backendApiPost', {
+				token: token,
+				path:  '/api/users',
+				data:  {
+					name:     'Granted User',
+					nickname: 'GrantedUser',
+					email:    grantedUser.email,
+					roles:    [],
+					auth:     { type: 'password', secret: grantedUser.secret },
+				},
+			}).then((user) => {
+				cy.task('backendApiPut', {
+					token: token,
+					path:  `/api/users/${user.id}/permissions`,
+					data:  {
+						visibility:  'user',
+						proxy_hosts: 'view',
+						meta:        { proxy_host_ids: [hostId] },
+					},
+				});
+				cy.getToken(null, { identity: grantedUser.email, secret: grantedUser.secret }).then((tok4) => {
+					grantedUserToken = tok4;
+				});
+			});
 		});
 	});
 
@@ -142,6 +174,17 @@ describe('Proxy Host Logs Summary and Log Viewer Since Filter', () => {
 		});
 	});
 
+	it('Should return 200 for user granted access via meta.proxy_host_ids', () => {
+		cy.task('backendApiGet', {
+			token: grantedUserToken,
+			path:  `/api/nginx/proxy-hosts/${hostId}/logs/summary`,
+		}).then((data) => {
+			expect(data).to.have.property('host_id', hostId);
+			expect(data).to.have.property('period', 'last_1000_lines');
+			cy.validateSwaggerSchema('get', 200, '/nginx/proxy-hosts/{hostID}/logs/summary', data);
+		});
+	});
+
 	it('Should handle empty or missing access log', () => {
 		cy.task('backendApiGet', {
 			token:         token,
@@ -157,7 +200,6 @@ describe('Proxy Host Logs Summary and Log Viewer Since Filter', () => {
 				expect(data.status_codes).to.deep.equal({});
 				expect(data.top_paths).to.deep.equal([]);
 				expect(data.top_clients).to.deep.equal([]);
-				expect(data.cache_hit_rate).to.be.equal(0);
 			}
 		});
 	});
@@ -165,6 +207,8 @@ describe('Proxy Host Logs Summary and Log Viewer Since Filter', () => {
 	describe('With populated log files', () => {
 		const accessLogContent = [
 			'[05/Jun/2026:15:00:00 +0000] HIT 200 200 - GET http logs-test.example.com "/api/v1/users" [Client 192.168.1.10] [Length 500] [Gzip 1.2] [Sent-to 127.0.0.1] "Mozilla" "referer"',
+			// Upstream retry: $upstream_status contains more than one value
+			'[05/Jun/2026:15:00:30 +0000] - 502, 200 200 - GET http logs-test.example.com "/api/v1/users" [Client 192.168.1.10] [Length 500] [Gzip 1.2] [Sent-to 127.0.0.1] "Mozilla" "referer"',
 			'[05/Jun/2026:15:01:00 +0000] MISS 200 200 - GET http logs-test.example.com "/api/v1/users" [Client 192.168.1.10] [Length 500] [Gzip 1.2] [Sent-to 127.0.0.1] "Mozilla" "referer"',
 			'[05/Jun/2026:15:02:00 +0000] HIT 304 304 - GET http logs-test.example.com "/assets/logo.png" [Client 192.168.1.11] [Length 120] [Gzip -] [Sent-to 127.0.0.1] "Mozilla" "referer"',
 			'[05/Jun/2026:15:03:00 +0000] - - 404 - GET http logs-test.example.com "/notfound" [Client 192.168.1.12] [Length 230] [Gzip -] [Sent-to 127.0.0.1] "Mozilla" "referer"',
@@ -197,24 +241,23 @@ describe('Proxy Host Logs Summary and Log Viewer Since Filter', () => {
 				expect(data).to.have.property('host_id', hostId);
 				expect(data).to.have.property('period', 'last_1000_lines');
 				expect(data.status_codes).to.deep.equal({
-					'200': 2,
+					'200': 3,
 					'304': 1,
 					'404': 1,
 				});
 				expect(data.top_paths).to.deep.equal([
-					{ path: '/api/v1/users', count: 2 },
+					{ path: '/api/v1/users', count: 3 },
 					{ path: '/assets/logo.png', count: 1 },
 					{ path: '/notfound', count: 1 },
 				]);
 				expect(data.top_clients).to.deep.equal([
-					{ client: '192.168.1.10', count: 2 },
+					{ client: '192.168.1.10', count: 3 },
 					{ client: '192.168.1.11', count: 1 },
 					{ client: '192.168.1.12', count: 1 },
 				]);
-				// 3 cacheable requests: 2 HIT, 1 MISS. Hit rate = 2/3 = 0.6667
-				expect(data.cache_hit_rate).to.be.equal(0.6667);
 				expect(data.access_log_size_bytes).to.be.greaterThan(0);
 				expect(data.error_log_size_bytes).to.be.greaterThan(0);
+				cy.validateSwaggerSchema('get', 200, '/nginx/proxy-hosts/{hostID}/logs/summary', data);
 			});
 		});
 
