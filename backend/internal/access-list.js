@@ -48,6 +48,28 @@ const getProxyHostsUsingAccessListInLocations = async (accessListId) => {
 	return (Array.isArray(result[0]) ? result[0] : result) || [];
 };
 
+/**
+ * Regenerates the configs of the hosts that use an access list and reloads nginx. The reload also runs when a host
+ * fails: the others have their new rules on disk only, and nginx would go on allowing addresses that were removed.
+ *
+ * @param   {Array}  hosts
+ * @returns {Promise<{error: Error|null, reloaded: Boolean}>} the first error, for the caller to throw once it is done
+ */
+const applyToHosts = async (hosts) => {
+	let error = null;
+	if (hosts.length) {
+		await internalNginx.bulkGenerateConfigs("proxy_host", hosts).catch((err) => {
+			error = err;
+		});
+	}
+	try {
+		const outcome = await internalNginx.reload();
+		return { error, reloaded: outcome?.rejected !== true };
+	} catch (err) {
+		return { error: error || err, reloaded: false };
+	}
+};
+
 const internalAccessList = {
 	/**
 	 * @param   {Access}  access
@@ -221,14 +243,10 @@ const internalAccessList = {
 		// host fails, but only after it has gone through all of them
 		const locationHosts = await getProxyHostsUsingAccessListInLocations(data.id);
 		const hostIds = new Set([...(freshRow.proxy_hosts || []), ...locationHosts].map((h) => h.id));
-		if (hostIds.size) {
-			await internalNginx.bulkGenerateConfigs(
-				"proxy_host",
-				[...hostIds].map((id) => ({ id })),
-			);
+		const { error } = await applyToHosts([...hostIds].map((id) => ({ id })));
+		if (error) {
+			throw error;
 		}
-
-		await internalNginx.reload();
 		return internalAccessList.maskItems(freshRow);
 	},
 
@@ -330,24 +348,16 @@ const internalAccessList = {
 			}
 		}
 
-		// 3. reconfigure those hosts from fresh rows, then reload nginx
-		if (affectedHostIds.size) {
-			const affectedHosts = await proxyHostModel
-				.query()
-				.where("is_deleted", 0)
-				.whereIn("id", [...affectedHostIds])
-				.allowGraph(proxyHostModel.defaultAllowGraph)
-				.withGraphFetched("[owner, certificate, access_list.[clients,items]]");
-			await internalNginx.bulkGenerateConfigs("proxy_host", affectedHosts);
-		}
+		// 3. reconfigure those hosts, then reload nginx
+		const { error, reloaded } = await applyToHosts([...affectedHostIds].map((id) => ({ id })));
 
-		await internalNginx.reload();
-
-		// delete the htpasswd file
-		try {
-			fs.unlinkSync(internalAccessList.getFilename(row));
-		} catch (_err) {
-			// do nothing
+		// delete the htpasswd file, unless nginx still runs configs that use it
+		if (reloaded) {
+			try {
+				fs.unlinkSync(internalAccessList.getFilename(row));
+			} catch (_err) {
+				// do nothing
+			}
 		}
 
 		// 4. audit log
@@ -357,6 +367,9 @@ const internalAccessList = {
 			object_id: row.id,
 			meta: _.omit(internalAccessList.maskItems(row), ["is_deleted", "proxy_hosts"]),
 		});
+		if (error) {
+			throw error;
+		}
 		return true;
 	},
 

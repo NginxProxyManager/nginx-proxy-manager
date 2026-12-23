@@ -18,6 +18,16 @@ const real = {};
 const FS_METHODS = ["readFileSync", "writeFileSync", "existsSync", "renameSync", "rmSync", "unlinkSync", "readdirSync"];
 const redirect = (path) => (typeof path === "string" && path.startsWith("/data/nginx/") ? join(root, path) : path);
 let snippetBroken = false;
+// the config nginx runs of each host, see reloadWaiter
+let running = {};
+
+const configs = () =>
+	Object.fromEntries(
+		fs
+			.readdirSync("/data/nginx/proxy_host")
+			.filter((name) => name.endsWith(".conf"))
+			.map((name) => [Number.parseInt(name, 10), fs.readFileSync(`/data/nginx/proxy_host/${name}`, "utf8")]),
+	);
 
 before(() => {
 	fs.mkdirSync(join(root, "data/nginx/proxy_host"), { recursive: true });
@@ -37,8 +47,16 @@ before(() => {
 		if (snippetBroken) {
 			throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
 		}
+		if (Object.values(configs()).some((config) => config.includes("include /snippets/s2.conf"))) {
+			throw new Error('nginx: [emerg] host not found in upstream "auth" in /snippets/s2.conf:1');
+		}
 	};
-	internalNginx.reloadWaiter = { reloadAndWait: async () => ({ confirmed: true }) };
+	internalNginx.reloadWaiter = {
+		reloadAndWait: async () => {
+			running = configs();
+			return { confirmed: true };
+		},
+	};
 	internalAccessList.build = async () => {};
 	internalAuditLog.add = async () => {};
 });
@@ -97,4 +115,27 @@ it("writes the new rules to every host that uses the list when nginx rejects a s
 		assert.match(text(id), /allow 10\.9\.9\.9;/);
 		assert.doesNotMatch(text(id), /10\.0\.0\.1/);
 	}
+});
+
+it("applies a change of the list to the served hosts when another host of the list can't be served", async () => {
+	snippetBroken = false;
+	const audit = [];
+	internalAuditLog.add = async (_access, { action }) => audit.push(action);
+	await db("access_list").insert({ id: 8, owner_user_id: 1, name: "home", meta: "{}", ...ts });
+	await host(3, { access_list_id: 8 });
+	await host(4, {
+		access_list_id: 8,
+		advanced_config: "include /snippets/s2.conf;",
+		meta: JSON.stringify({ nginx_online: false, nginx_err: "offline" }),
+	});
+	fs.writeFileSync(`${conf(4)}.err`, "# old\n");
+
+	const clients = [{ address: "10.9.9.9", directive: "allow" }];
+	await assert.rejects(internalAccessList.update(access, { id: 8, clients, items: [] }), /"auth"|s2\.conf/);
+	assert.match(running[3], /allow 10\.9\.9\.9;/);
+	assert.equal(running[4], undefined);
+
+	await assert.rejects(internalAccessList.delete(access, { id: 8 }), /"auth"|s2\.conf/);
+	assert.doesNotMatch(running[3], /10\.9\.9\.9/);
+	assert.deepEqual(audit, ["updated", "deleted"]);
 });
