@@ -19,7 +19,7 @@
 		},
 		"error": {
 			"type": "string",
-			"description": "Why nginx rejected the host (offline) or why it could not be regenerated (failed)",
+			"description": "Why the host is offline (offline) or why it could not be regenerated (failed)",
 			"example": "unknown directive \"proxy_passs\""
 		},
 		"message": {
@@ -29,7 +29,7 @@
 		},
 		"details": {
 			"type": ["object", "null"],
-			"description": "Offline: the host's meta.nginx_details. Failed: the structured details of the error, if any. For clients that word the error themselves",
+			"description": "Offline: the host's meta.nginx_details, null when its config could not be generated. Failed: the structured details of the error, if any. For clients that word the error themselves",
 			"additionalProperties": true
 		},
 		"locations": {

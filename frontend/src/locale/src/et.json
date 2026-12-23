@@ -966,7 +966,7 @@
 		"defaultMessage": "{count, plural, one {# hosti ei õnnestunud uuesti luua, see jätab alles eelmise konfiguratsiooni:} other {# hosti ei õnnestunud uuesti luua, need jätavad alles eelmise konfiguratsiooni:}}"
 	},
 	"settings.nginx.regenerate.offline": {
-		"defaultMessage": "{count, plural, one {# host on nüüd võrgust väljas, nginx lükkas selle tagasi:} other {# hosti on nüüd võrgust väljas, nginx lükkas need tagasi:}}"
+		"defaultMessage": "{count, plural, one {# host on nüüd võrgust väljas:} other {# hosti on nüüd võrgust väljas:}}"
 	},
 	"settings.nginx.regenerate.partial": {
 		"defaultMessage": "Käivitus ebaõnnestus, kuid oli hoste juba muutnud. Seda tehti enne tõrget:"

@@ -91,7 +91,7 @@ try {
 	}
 	const exitCode = regenerateExitCode(summary);
 	logIt(
-		`Completed${exitCode ? ` with ${summary.failed.length} failed hosts` : ""}: checked ${summary.checked} hosts, regenerated ${summary.regenerated}, offline ${summary.offline.length}, failed ${summary.failed.length}`,
+		`Completed${summary.failed.length ? ` with ${summary.failed.length} failed hosts` : ""}: checked ${summary.checked} hosts, regenerated ${summary.regenerated}, offline ${summary.offline.length}, failed ${summary.failed.length}`,
 		exitCode ? "error" : "success",
 	);
 	process.exit(exitCode);

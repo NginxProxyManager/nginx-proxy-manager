@@ -954,7 +954,7 @@
 		"defaultMessage": "{count, plural, one {# Host konnte nicht neu erzeugt werden und behält seine bisherige Konfiguration:} other {# Hosts konnten nicht neu erzeugt werden und behalten ihre bisherige Konfiguration:}}"
 	},
 	"settings.nginx.regenerate.offline": {
-		"defaultMessage": "{count, plural, one {# Host ist jetzt offline, Nginx hat ihn abgelehnt:} other {# Hosts sind jetzt offline, Nginx hat sie abgelehnt:}}"
+		"defaultMessage": "{count, plural, one {# Host ist jetzt offline:} other {# Hosts sind jetzt offline:}}"
 	},
 	"settings.nginx.regenerate.partial": {
 		"defaultMessage": "Der Lauf ist fehlgeschlagen, hatte aber schon Hosts geändert. Das hat er bis dahin getan:"

@@ -3033,6 +3033,7 @@ const internalNginx = {
 	 * rejects is taken offline, any other failure is logged and returned, nothing throws for one host. Hosts
 	 * that a running certificate request has removed (see suspendHosts()) are left alone and come back as
 	 * {suspended: true}: recreating their config would send the challenge requests to their upstream.
+	 * A failed host without a config file on disk is marked offline, its result has that meta beside the error.
 	 * Only call this while holding the lock.
 	 *
 	 * @param   {Object}    opts
@@ -3090,16 +3091,18 @@ const internalNginx = {
 					results.push({ hostType, row, meta });
 				} catch (err) {
 					logger.error(`${opts.logPrefix}: ${hostLabel(hostType, row)}: ${err.message}`);
+					const result = { hostType, row, error: err };
 					if (!fs.existsSync(internalNginx.getConfigName(hostType, row.id))) {
 						// Not served, whatever the reason is
+						const meta = internalNginx.buildOfflineMeta(row.meta, err);
+						result.meta = meta;
 						try {
-							const meta = internalNginx.buildOfflineMeta(row.meta, err);
 							await model.query().where("id", row.id).patch({ meta });
 						} catch (metaErr) {
 							logger.error(`Could not mark ${hostLabel(hostType, row)} offline: ${metaErr.message}`);
 						}
 					}
-					results.push({ hostType, row, error: err });
+					results.push(result);
 				}
 			}
 		}

@@ -373,7 +373,11 @@ describe("runAudited", () => {
 describe("regenerateExitCode", () => {
 	it("fails the script when hosts could not be regenerated, not for hosts taken offline", () => {
 		assert.equal(regenerateExitCode({ failed: [], offline: [] }), 0);
-		assert.equal(regenerateExitCode({ failed: [], offline: [{ id: 1 }] }), 0);
+		assert.equal(regenerateExitCode({ failed: [], offline: [{ id: 1, details: { scope: "host" } }] }), 0);
 		assert.equal(regenerateExitCode({ failed: [{ id: 2 }], offline: [] }), 1);
+	});
+
+	it("fails the script when a host is offline because its config could not be generated", () => {
+		assert.equal(regenerateExitCode({ failed: [], offline: [{ id: 1, details: null }] }), 1);
 	});
 });

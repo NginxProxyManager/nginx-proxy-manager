@@ -202,7 +202,8 @@ Every enabled proxy host, redirection host, 404 host and stream is regenerated a
 reloaded once. Working hosts stay online, there is no downtime. A host that nginx rejects is taken offline instead of
 blocking the others, just as when you save the host. Afterwards the page lists the hosts that went offline, the hosts
 that could not be regenerated (they keep their previous config, eg. because a certificate file is missing) and the
-hosts that are online but reported a warning. Click a host to open it. Hosts whose Let's Encrypt certificate is being
+hosts that are online but reported a warning. A host that could not be regenerated and has no previous config, eg.
+because its file was lost, is listed as offline. Click a host to open it. Hosts whose Let's Encrypt certificate is being
 requested right now are skipped and listed as such: the request takes them out of nginx for the HTTP challenge and puts
 them back itself once it is done.
 
@@ -223,8 +224,9 @@ from the command line inside the container:
 docker exec -it <container> /app/scripts/regenerate-config --yes
 ```
 
-The script exits with code 1 when the regeneration failed or a host could not be regenerated (it kept its previous
-config), and with 0 otherwise, also when hosts were taken offline.
+The script exits with code 1 when the regeneration failed or the config of a host could not be generated (it kept its
+previous config, or is offline without one), and with 0 otherwise, also when nginx rejected hosts and they were taken
+offline.
 
 Only one regeneration runs at a time, a second request gets `409 Conflict`. Each run is recorded in the audit log,
 also a run that failed half way (eg. nginx could not be reloaded), with the error. Such a run may have rewritten hosts
@@ -233,9 +235,9 @@ or taken them offline already: the page shows these hosts below the error, and t
 contains hosts that the final nginx test took offline, even of host types that were not selected.
 
 Each listed host has an English `error` (offline, failed) or `message` (warnings, skipped). For clients that word
-them in their own language, an offline host also has its `details` (the host's `meta.nginx_details`), a failed one
-the structured details of its error (or `null`), and a host with broken custom locations its `locations` (path,
-status, `code` and `params` as in `meta.nginx_locations`).
+them in their own language, an offline host also has its `details` (the host's `meta.nginx_details` or `null`), a
+failed one the structured details of its error (or `null`), and a host with broken custom locations its `locations`
+(path, status, `code` and `params` as in `meta.nginx_locations`).
 
 The command line script runs outside the backend and does not share its lock, so prefer the UI or the API while NPM
 is running and don't save hosts while the script runs. Config files that an interrupted config test left behind as

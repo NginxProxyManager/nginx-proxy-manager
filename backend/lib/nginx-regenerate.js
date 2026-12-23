@@ -70,8 +70,9 @@ const SUSPENDED_MESSAGE = "A certificate request for this host is running, it is
 
 /**
  * @param   {Array<{hostType: String, row: Object, meta?: Object, error?: Error, suspended?: Boolean}>} results
- *          one entry per host: `meta` is what configure returned, `error` what it threw; `suspended` hosts were
- *          left alone because a certificate request has removed their config (see internalNginx.suspendHosts())
+ *          one entry per host: `meta` is what configure returned, `error` what it threw (with the offline `meta`
+ *          when the host has no previous config to keep); `suspended` hosts were left alone because a certificate
+ *          request has removed their config (see internalNginx.suspendHosts())
  * @returns {{checked: Number, regenerated: Number, offline: Array, failed: Array, warnings: Array, skipped: Array}}
  *          skipped hosts are not counted in `checked`
  */
@@ -84,16 +85,16 @@ const summarise = (results) => {
 			continue;
 		}
 		summary.checked++;
+		if (meta?.nginx_online === false) {
+			summary.offline.push(
+				Object.assign(item, { error: meta.nginx_err || "", details: errorDetails(meta.nginx_details) }),
+			);
+			continue;
+		}
 		if (error) {
 			// Not a host level nginx error (eg. a certificate file is missing): the previous config was kept
 			summary.failed.push(
 				Object.assign(item, { error: `${error.message || error}`, details: errorDetails(error.details) }),
-			);
-			continue;
-		}
-		if (meta?.nginx_online === false) {
-			summary.offline.push(
-				Object.assign(item, { error: meta.nginx_err || "", details: errorDetails(meta.nginx_details) }),
 			);
 			continue;
 		}
@@ -238,9 +239,11 @@ const createSingleFlight = (makeBusyError) => {
 /**
  * @param   {Object} summary  of a regeneration that completed, see regenerateAll() in internal/nginx.js
  * @returns {Number} the exit code of backend/scripts/regenerate-config: 1 when hosts could not be regenerated
- *          (they kept their previous config), 0 otherwise. Hosts taken offline are a handled outcome.
+ *          (they kept their previous config, or are offline without one), 0 otherwise. Hosts taken offline for
+ *          their config are a handled outcome, only those have details.
  */
-const regenerateExitCode = (summary) => (summary?.failed?.length ? 1 : 0);
+const regenerateExitCode = (summary) =>
+	summary?.failed?.length || summary?.offline?.some((host) => !host.details) ? 1 : 0;
 
 export {
 	auditMeta,

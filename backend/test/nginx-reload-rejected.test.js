@@ -1500,6 +1500,61 @@ describe("a regeneration whose reload nginx rejects", () => {
 		assert.deepEqual(retries, []);
 	});
 
+	it("lists a host without a config as offline when another file keeps it from being tested", async () => {
+		const missing = await stream(2222, false);
+		const served = await stream(2223, true);
+		const fakeTest = internalNginx.test;
+		internalNginx.test = async () => {
+			throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
+		};
+		try {
+			await assert.rejects(internalNginx.regenerateAll({ hostTypes: ["stream"], restoreAside: false }), (err) => {
+				const { offline, failed, regenerated } = err.regenerateSummary;
+				assert.deepEqual(
+					offline.map((o) => o.id),
+					[missing],
+				);
+				assert.match(offline[0].error, /custom\/http\.conf/);
+				assert.equal(offline[0].details.scope, "global");
+				// its previous config is still on disk
+				assert.deepEqual(
+					failed.map((f) => f.id),
+					[served],
+				);
+				assert.equal(regenerated, 0);
+				return true;
+			});
+		} finally {
+			internalNginx.test = fakeTest;
+		}
+		assert.equal(onDisk(missing), null);
+		assert.equal((await row(missing)).meta.nginx_online, false);
+		assert.equal((await row(served)).meta.nginx_online, true);
+	});
+
+	it("lists a host without a config as offline when its config can't be generated", async () => {
+		const missing = await stream(2222, false);
+		const served = await stream(2223, true);
+		const fakeGenerate = internalNginx.generateConfig;
+		internalNginx.generateConfig = async () => {
+			throw new Error("EACCES: permission denied");
+		};
+		let summary;
+		try {
+			summary = await internalNginx.regenerateAll({ hostTypes: ["stream"], restoreAside: false });
+		} finally {
+			internalNginx.generateConfig = fakeGenerate;
+		}
+		assert.deepEqual(summary.offline, [
+			{ host_type: "stream", id: missing, name: "2222", error: "EACCES: permission denied", details: null },
+		]);
+		assert.deepEqual(
+			summary.failed.map((f) => f.id),
+			[served],
+		);
+		assert.equal((await row(missing)).meta.nginx_online, false);
+	});
+
 	it("returns the summary when nginx applies the reload", async () => {
 		await stream(3333, false);
 		const summary = await internalNginx.regenerateAll({ hostTypes: ["stream"], restoreAside: false });

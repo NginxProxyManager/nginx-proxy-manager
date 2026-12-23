@@ -966,7 +966,7 @@
 		"defaultMessage": "{count, plural, =1 {# host could not be regenerated and keeps its previous config:} other {# hosts could not be regenerated and keep their previous config:}}"
 	},
 	"settings.nginx.regenerate.offline": {
-		"defaultMessage": "{count, plural, =1 {# host is offline now, nginx rejected it:} other {# hosts are offline now, nginx rejected them:}}"
+		"defaultMessage": "{count, plural, =1 {# host is offline now:} other {# hosts are offline now:}}"
 	},
 	"settings.nginx.regenerate.partial": {
 		"defaultMessage": "The run failed, but it had already changed hosts. This is what it did until then:"
