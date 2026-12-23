@@ -380,6 +380,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Používateľské mená pre autorizáciu musia byť jedinečné"
 	},
+	"error.integer": {
+		"defaultMessage": "Musí byť celé číslo"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Neplatný email alebo heslo"
 	},

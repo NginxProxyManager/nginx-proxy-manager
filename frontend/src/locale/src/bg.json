@@ -323,6 +323,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Потребителските имена за достъп трябва да са уникални"
 	},
+	"error.integer": {
+		"defaultMessage": "Трябва да е цяло число"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Невалиден имейл или парола"
 	},

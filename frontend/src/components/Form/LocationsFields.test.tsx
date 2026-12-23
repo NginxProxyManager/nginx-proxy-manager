@@ -59,6 +59,8 @@ describe("validateLocations", () => {
 		expect(e2?.forwardPort).toMatch(/65535/);
 		const [e3] = validateLocations([loc({ forwardPort: 0 })]);
 		expect(e3?.forwardPort).toMatch(/1/);
+		const [e4] = validateLocations([loc({ forwardPort: 80.5 })]);
+		expect(e4?.forwardPort).toBe("Must be a whole number");
 	});
 
 	it("flags whitespace and nginx syntax characters in the host", () => {

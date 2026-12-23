@@ -30,6 +30,9 @@ const validateNumber = (min = -1, max = -1) => {
 		if (min > -1 && !int) {
 			return intl.formatMessage({ id: "error.required" });
 		}
+		if (int % 1) {
+			return intl.formatMessage({ id: "error.integer" });
+		}
 		if (min > -1 && int < min) {
 			return intl.formatMessage({ id: "error.minimum" }, { min });
 		}

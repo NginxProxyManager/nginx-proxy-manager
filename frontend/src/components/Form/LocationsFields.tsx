@@ -107,7 +107,9 @@ export const validateLocations = (items: ProxyLocation[] = []): (LocationErrors 
 		const port = Number(rawPort);
 		if (rawPort === "" || rawPort === null || typeof rawPort === "undefined" || Number.isNaN(port)) {
 			errors.forwardPort = intl.formatMessage({ id: "error.required" });
-		} else if (!Number.isInteger(port) || port < 1) {
+		} else if (!Number.isInteger(port)) {
+			errors.forwardPort = intl.formatMessage({ id: "error.integer" });
+		} else if (port < 1) {
 			errors.forwardPort = intl.formatMessage({ id: "error.minimum" }, { min: 1 });
 		} else if (port > 65535) {
 			errors.forwardPort = intl.formatMessage({ id: "error.maximum" }, { max: 65535 });

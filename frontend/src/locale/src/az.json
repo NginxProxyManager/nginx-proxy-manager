@@ -389,6 +389,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Səlahiyyət istifadəçi adları unikal olmalıdır"
 	},
+	"error.integer": {
+		"defaultMessage": "Tam ədəd olmalıdır"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Yanlış e-poçt və ya parol"
 	},

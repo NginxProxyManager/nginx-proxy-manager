@@ -323,6 +323,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Los nombres de usuario de autorización deben ser únicos"
 	},
+	"error.integer": {
+		"defaultMessage": "Debe ser un número entero"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Correo electrónico o contraseña no válidos"
 	},

@@ -401,6 +401,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Authorization Usernames must be unique"
 	},
+	"error.integer": {
+		"defaultMessage": "Must be a whole number"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Invalid email or password"
 	},

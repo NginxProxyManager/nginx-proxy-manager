@@ -401,6 +401,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Kasutajanimed peavad olema unikaalsed"
 	},
+	"error.integer": {
+		"defaultMessage": "Peab olema täisarv"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Vale e-post või parool"
 	},

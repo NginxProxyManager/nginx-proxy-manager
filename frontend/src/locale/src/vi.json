@@ -401,6 +401,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Tên người dùng xác thực không được trùng nhau"
 	},
+	"error.integer": {
+		"defaultMessage": "Phải là số nguyên"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Email hoặc mật khẩu không hợp lệ"
 	},

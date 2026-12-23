@@ -386,6 +386,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Autorisasjonsbrukernavn må være unike"
 	},
+	"error.integer": {
+		"defaultMessage": "Må være et heltall"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Ugyldig e-post eller passord"
 	},

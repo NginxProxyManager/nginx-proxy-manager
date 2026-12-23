@@ -389,6 +389,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Імена користувачів для авторизації мають бути унікальними"
 	},
+	"error.integer": {
+		"defaultMessage": "Має бути цілим числом"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Невірна адреса ел. пошти або пароль"
 	},

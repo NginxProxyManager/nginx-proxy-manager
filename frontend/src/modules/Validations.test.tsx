@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateForwardHost } from "./Validations";
+import { validateForwardHost, validateNumber } from "./Validations";
 
 describe("validateForwardHost", () => {
 	it("checks the trimmed value, which is what the form sends", () => {
@@ -17,5 +17,16 @@ describe("validateForwardHost", () => {
 		for (const host of ["$backend", "a b", "a;b", "/x", "app/a b"]) {
 			expect(validateForwardHost(host)).toMatch(/Invalid host/);
 		}
+	});
+});
+
+describe("validateNumber", () => {
+	it("only accepts whole numbers in the range", () => {
+		const validate = validateNumber(1, 65535);
+		expect(validate("80")).toBeUndefined();
+		expect(validate("80.5")).toBe("Must be a whole number");
+		expect(validate("0.5")).toBe("Must be a whole number");
+		expect(validate("65536")).toBe("Maximum is 65535");
+		expect(validate("")).toBe("This is required");
 	});
 });
