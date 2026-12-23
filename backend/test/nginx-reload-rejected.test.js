@@ -634,6 +634,26 @@ describe("a reload that nginx rejects after configs were written without reloadi
 		assert.deepEqual((await row(served)).meta, ONLINE);
 	});
 
+	it("startup reconcile tries a host again whose snippet names an upstream that doesn't resolve yet", async () => {
+		const id = await stream(2222, false);
+		const fakeTest = internalNginx.test;
+		internalNginx.test = async () => {
+			if (fs.existsSync(conf(id))) {
+				throw new Error('nginx: [emerg] host not found in upstream "authelia" in /snippets/authelia.conf:1');
+			}
+		};
+		try {
+			const summary = await internalNginx.reconcile();
+			assert.deepEqual(summary.retry, { stream: [id] });
+			assert.deepEqual(retries, [{ only: { stream: [id] }, attempt: 1 }]);
+			assert.equal((await row(id)).meta.nginx_online, false);
+		} finally {
+			internalNginx.test = fakeTest;
+		}
+		await internalNginx.reconcile(retries[0]);
+		assert.equal((await row(id)).meta.nginx_online, true);
+	});
+
 	it("startup reconcile keeps one reload when nginx applies it", async () => {
 		const id = await stream(2222, false);
 		const summary = await internalNginx.reconcile();

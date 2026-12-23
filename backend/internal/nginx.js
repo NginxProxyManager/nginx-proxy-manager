@@ -2602,8 +2602,8 @@ const internalNginx = {
 	 * running certificate request has removed (see suspendHosts()) are skipped, the request puts them back.
 	 *
 	 * Upstream names often don't resolve yet right after a host reboot (all containers start at once).
-	 * Hosts that end offline because of that are tried again a few times with backoff
-	 * (RECONCILE_RETRY_DELAYS), so they come back on their own.
+	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, are tried again
+	 * a few times with backoff (RECONCILE_RETRY_DELAYS), so they come back on their own.
 	 *
 	 * The regenerated configs pass `nginx -t`, but nginx can still reject the reload (eg. a stream's port is used
 	 * by another process, -t doesn't bind ports). The hosts whose configs it rejects are then taken offline, see
@@ -2689,6 +2689,10 @@ const internalNginx = {
 					} catch (err) {
 						summary.failed++;
 						logger.error(`Startup reconcile: ${hostLabel(hostType, row)}: ${err.message}`);
+						if (err.details?.scope === "global") {
+							// eg. a snippet names an upstream that is not up yet, or is fixed in the meantime
+							retryList([{ host_type: hostType, host_id: row.id }], summary.retry);
+						}
 						if (!fs.existsSync(filename)) {
 							// Not served, whatever the reason is
 							try {
