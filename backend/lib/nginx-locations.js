@@ -22,7 +22,7 @@ import fs from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createIncludeReader, REWRITE_PHASE } from "./nginx-includes.js";
+import { createIncludeReader, quoteToken, REWRITE_PHASE } from "./nginx-includes.js";
 import { scanNginxConfig, unescapeToken } from "./nginx-tokenize.js";
 import { isTokenSafe, isValid, unsafeValueError, unsafeValueField } from "./nginx-values.js";
 
@@ -625,6 +625,9 @@ const assetAdvancedConfig = (advancedConfig, includes = createIncludeReader()) =
  * The variable is set again right before the generated rewrite (see templates/_location_body.conf), so the later
  * phases read the URI after the user's rewrites too.
  *
+ * Lua's ngx.req.set_uri() runs after that: the variable would hide the new URI from a check behind it, so nothing is
+ * replaced then.
+ *
  * @param   {String} text  the advanced config as the asset location repeats it, see assetAdvancedConfig()
  * @param   {String} name  variable name without `$`, eg. npm_loc_0_uri
  * @returns {{text: String, replaced: Number}}
@@ -632,6 +635,9 @@ const assetAdvancedConfig = (advancedConfig, includes = createIncludeReader()) =
 const LUA_CODE = /_by_lua(?:_block)?$/;
 
 const keepUriVariables = (text, name) => {
+	if (/\bset_uri\b/.test(text)) {
+		return { text, replaced: 0 };
+	}
 	const { statements } = scanNginxConfig(text);
 	const ranges = [];
 	statements.forEach((statement, i) => {
@@ -670,6 +676,25 @@ const keepUriVariables = (text, name) => {
 	return { text: out, replaced };
 };
 
+/**
+ * nginx encodes what a rewrite writes, a `%20` would reach the upstream as `%2520`. The characters that a rewrite
+ * can't write literally (`/`, `?` and `$` from an escape, control characters) stay as they are.
+ *
+ * @param   {String} forwardPath
+ * @returns {String} it with its percent-encoding decoded, but not after a `?`: a rewrite writes that as it is
+ */
+const decodePath = (forwardPath) =>
+	forwardPath.replace(/^[^?]+/, (path) =>
+		path.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+			try {
+				return decodeURIComponent(run).replace(/[/?$]|\p{Cc}/gu, (ch) => encodeURIComponent(ch));
+			} catch {
+				// not UTF-8
+				return run;
+			}
+		}),
+	);
+
 // the group is non-capturing so the parent's captures ($1 in the forward path) are kept
 const ASSETS = "~* ^.*\\.(?:css|js|jpe?g|gif|png|webp|woff|woff2|eot|ttf|svg|ico|css\\.map|js\\.map)$";
 
@@ -706,8 +731,9 @@ const buildLocationContext = (loc, state) => {
 	// the upstream outside of the forward path. Quoted, so a quoted path with spaces stays one argument. nginx
 	// resolves `\\` and `\"` in the quoted string before PCRE sees it, so a backslash of the path is written as
 	// `\x5c` and a quote as `\"`; the other escapes of escapeRegex() (`\/`, `\.`, ...) reach PCRE as they are.
+	const target = quoteToken(`${decodePath(fp)}$1`);
 	const rewrite = canRewrite
-		? `"(?s)^${escapeRegex(parsed.unquoted).replace(/\\\\/g, "\\x5c").replace(/"/g, '\\"')}(.*)$" ${fp}$1`
+		? `"(?s)^${escapeRegex(parsed.unquoted).replace(/\\\\/g, "\\x5c").replace(/"/g, '\\"')}(.*)$" ${target}`
 		: "";
 	const redirect = canRewrite ? `${upstreamBase}${fp} ${parsed.uri}` : `${upstreamBase}/ /`;
 	// A nested asset location (see hasAssetLocation()) doesn't run the parent's rewrite-phase directives (set, if,

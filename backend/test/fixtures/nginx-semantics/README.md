@@ -53,8 +53,9 @@ through a glob), `/rdvi/` and `/crdoi/` include a `proxy_redirect off;` or a rul
 the included file and stays static, a `proxy_redirect` line of NPM would replace or duplicate it.
 `/le/`, `/len/` (`limit_except`), `/brk/`, `/brks/` (`break`), `/epn/` (`error_page` to a named location), `/ifp/`
 (`proxy_pass` in an `if`), `/pct/`, `/pcte/`, `/fpq/` and `/dol/$meta` (paths a `rewrite` or `proxy_redirect` writes
-differently) must stay static too, `/ws/` has settings that allow the dynamic rendering. `/cdol/$meta/` and
-`/cpx/` (an include with a character class) check the same for the nested asset location.
+differently) must stay static too, `/ws/` has settings that allow the dynamic rendering. `/cpct/`, `/cpctq/` (percent-encoding in the query
+of the forward path), `/cdol/$meta/`, `/csu/`
+(`ngx.req.set_uri`) and `/cpx/` (an include with a character class) check the same for the nested asset location.
 `/curi/` (Cache Assets, forward path, `proxy_set_header X-Sem-In $uri;`) checks that an asset request still sends the
 location's own path in that header, although the nested asset location rewrites the URI. `/lug/`, `/lugi/` (included)
 and `/clug/` (Cache Assets) deny a path in Lua through `ngx.var.uri` and `/cap/` sends a capture of an `if`: the rewrite

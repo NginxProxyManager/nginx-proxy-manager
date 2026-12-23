@@ -1,5 +1,5 @@
 {
-"cachedHost":["cache","cacheroot","qc%20p","avc","cachere","cro","cvt","api","cvar","cvarfp","nolocation","private","crw","crwg","cif","cnest","cacl","cinc","cincg","clua","csm","cstore","cstorei","cluab","cluabi","credi","cref","crdoi","curi","clug","cpred","cpct","cdol","csu","cpx"],
+"cachedHost":["cache","cacheroot","qc%20p","avc","cachere","cro","cvt","api","cvar","cvarfp","nolocation","private","crw","crwg","cif","cnest","cacl","cinc","cincg","clua","csm","cstore","cstorei","cluab","cluabi","credi","cref","crdoi","curi","clug","cpred","cpct","cpctq","cdol","csu","cpx"],
 "skipLegacy":["acl"],
 "requests":[
  {"path":"/a"},
@@ -257,6 +257,10 @@
  {"path":"/pct/f%20g","expect":"\"url\":\"/a%20b/%C3%A9/%25/f%20g\""},
  {"path":"/pcte/f","expect":"\"url\":\"/a%2Fb/f\""},
  {"path":"/pcte/r?redir=abs"},
+ {"path":"/cpct/f","expect":"\"url\":\"/a%20b%22%5C/%C3%A9/%25/f\""},
+ {"path":"/cpct/f.css","expect":"\"url\":\"/a%20b%22%5C/%C3%A9/%25/f.css\""},
+ {"path":"/cpctq/n","expect":"\"url\":\"/a%20b?dir=My%20Docs&t=a%26b&f=n\""},
+ {"path":"/cpctq/n.css","expect":"\"url\":\"/a%20b?dir=My%20Docs&t=a%26b&f=n.css\""},
  {"path":"/fpq/f?z=1"},
  {"path":"/dol/$meta/x","expect":"\"url\":\"/meta/x\""},
  {"path":"/dol/$meta/r?redir=abs","expect":"/dol/$meta/r/next"},
@@ -269,6 +273,8 @@
  {"path":"/epn/x","expect":"X-Sem-Uri: /epn/x"},
  {"path":"/ifp/x","expect":"\"url\":\"/x/x\""},
  {"path":"/ifp/x","header":"X-Beta: 1","expect":"\"host\":\"srv\",\"upstream\":\"main\""},
+ {"path":"/csu/x","expect":"403"},
+ {"path":"/csu/x.css","expect":"403"},
  {"path":"/cpx/x","expect":"403"},
  {"path":"/cpx/x.css","expect":"403"},
  {"path":"/ws/x","header":"X-In: a","expect":"\"in\":\"a\""}

@@ -908,6 +908,23 @@ describe("renderLocation", () => {
 		assert.match(nested, /proxy_pass http:\/\/\$npm_loc_0_host:8080;/);
 	});
 
+	it("decodes the forward path for the asset location's rewrite, nginx encodes it again", async () => {
+		const target = async (forward_path) => {
+			const out = await render({ ...base, path: "/a/", forward_path }, { mode: "static" }, { caching_enabled: true });
+			assert.ok(out.includes(`proxy_pass       http://app:8080${forward_path};`));
+			return out.match(/rewrite "[^"]*" (.*) break;/)[1];
+		};
+		assert.equal(await target("/x/"), "/x/$1");
+		assert.equal(await target("/a%20b/"), '"/a b/$1"');
+		assert.equal(await target("/%C3%A9/%25/"), "/\u00e9/%/$1");
+		assert.equal(await target("/a%22%3B%5C/"), '"/a\\";\\\\/$1"');
+		// a rewrite can't write these
+		assert.equal(await target("/a%2Fb%3F%24%0A%20/"), '"/a%2Fb%3F%24%0A /$1"');
+		// a rewrite writes its arguments as they are
+		assert.equal(await target("/a%20b?dir=My%20Docs&t=a%26b?&f="), '"/a b?dir=My%20Docs&t=a%26b?&f=$1"');
+		assert.equal(await target("/%FF/"), "/%FF/$1");
+	});
+
 	it("renders a regex location with captures in the forward path literally, in either mode", async () => {
 		const loc = { ...base, path: "~ ^/api/(.*)$", forward_path: "/v1/$1" };
 		const mode = chooseLocationMode(prepareLocation(loc), { mode: "dynamic", status: "ok" });
@@ -1095,6 +1112,12 @@ describe("the nested asset location of a location with a forward path", () => {
 		assert.ok(asset.includes("local a, b, c = ngx.var.npm_loc_0_uri, ngx.var.npm_loc_0_uri, ngx.var.uri_x\n"));
 		assert.ok(asset.includes("access_by_lua 'return ngx.var.npm_loc_0_uri';"));
 		assert.match(asset, /set \$npm_loc_0_uri \$uri;/);
+	});
+
+	it("replaces nothing when Lua code sets the URI itself, a check behind it must see that one", async () => {
+		const adv = 'rewrite_by_lua_block { ngx.req.set_uri("/private/x") }\naccess_by_lua_block { return ngx.var.uri }';
+		const out = await render({ ...loc, advanced_config: adv }, { mode: "static" });
+		assert.doesNotMatch(out, /npm_loc_0_uri/);
 	});
 
 	it("leaves other variables and locations without the rewrite alone", async () => {

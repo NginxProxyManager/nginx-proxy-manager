@@ -321,6 +321,7 @@ export {
 	MAX_DEPTH,
 	MAX_FILE_SIZE,
 	NGINX_CONF_PREFIX,
+	quoteToken,
 	REWRITE_PHASE,
 	readRegularFile,
 };

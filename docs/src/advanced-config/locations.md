@@ -78,7 +78,8 @@ location. These still see the **forwarded** path, for example `/x/private/a.css`
 - a `proxy_set_header`, Lua handler or other setting inherited from the host's advanced configuration, a file in
   `/data/nginx/custom/` or `/etc/nginx/conf.d/`, or a file included at the top level of the location's advanced
   configuration
-- a `*_by_lua_file`, and Lua code that reads the path in another way (`local v = ngx.var`)
+- a `*_by_lua_file`, Lua code that reads the path in another way (`local v = ngx.var`), and all code of a location in
+  which Lua calls `ngx.req.set_uri`
 
 So a check there that denies a path doesn't cover the assets. Copy the path with `set $my_path $uri;` in the host's
 advanced configuration, which runs before the rewrite, and check `$my_path` (`ngx.var.my_path`). Captures used outside of
@@ -88,7 +89,8 @@ That rewrite also has limits of its own. They only concern assets of a location 
 
 - A `break;` in the advanced configuration, and `limit_except` for the methods it restricts, skip the rewrite: the asset
   is requested from the upstream with its original path.
-- Percent-encoding in the forward path reaches the upstream encoded twice (`%2520` for `%20`).
+- `%2F`, `%3F`, `%24`, encoded control characters and bytes that aren't UTF-8 in the forward path reach the upstream
+  encoded twice (`%252F`). Other percent-encoding, such as `%20` or `%C3%A9`, is sent as it is.
 - With a `?` in the forward path, the client's query string is appended with `&`.
 
 A forward path with an nginx variable is written into the config exactly as before too

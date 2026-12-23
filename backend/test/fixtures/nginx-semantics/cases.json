@@ -84,7 +84,9 @@
  {"path":"/len/","fp":"","adv":"limit_except GET { allow 127.0.0.1; deny all; }"},
  {"path":"/pct/","fp":"/a%20b/%C3%A9/%25/"},
  {"path":"/pcte/","fp":"/a%2Fb/"},
+ {"path":"/cpct/","fp":"/a%20b%22%5C/%C3%A9/%25/","cache":true},
  {"path":"/fpq/","fp":"/x?y="},
+ {"path":"/cpctq/","fp":"/a%20b?dir=My%20Docs&t=a%26b&f=","cache":true},
  {"path":"/dol/$meta","fp":"/meta"},
  {"path":"/cdol/$meta/","fp":"/meta/","cache":true},
  {"path":"/brk/","fp":"/x/","adv":"if ($request_method = POST) { break; }"},
@@ -92,6 +94,7 @@
  {"path":"/epn/","fp":"/x/","adv":"error_page 418 = @fb; if ($arg_t) { return 418; } auth_request /auth; error_page 401 = @seen;"},
  {"path":"@seen","fp":"","adv":"add_header X-Sem-Uri $uri always;"},
  {"path":"/ifp/","fp":"/x/","adv":"if ($http_x_beta) { proxy_pass http://echo:9001; }"},
+ {"path":"/csu/","fp":"/x/","cache":true,"adv":"rewrite_by_lua_block { ngx.req.set_uri(\"/hidden\" .. ngx.var.uri) }\naccess_by_lua_block { if ngx.var.uri:find(\"^/hidden/\") then return ngx.exit(403) end }"},
  {"path":"/cpx/","fp":"/x/","cache":true,"adv":"include /tmp/nginx-sem/snip/[[:alpha:]]uard.conf;"},
  {"path":"/ws/","fp":"/x/","adv":"proxy_read_timeout 1h; proxy_buffering off; client_max_body_size 0; proxy_set_header X-Sem-In $http_x_in;"}
 ]
