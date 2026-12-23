@@ -215,8 +215,8 @@ const causedByProtected = async ({ parsed, protect, namesProtected, testWithoutP
  *
  * @param   {Object}   opts
  * @param   {boolean}  opts.enabled     the host's row exists and is enabled
- * @param   {boolean}  [opts.mayRegenerate]  false when the host was already regenerated in this operation or the
- *                                      repair budget is used up (see newRepair() in internal/nginx.js)
+ * @param   {boolean}  [opts.mayRegenerate]  false when the host was already regenerated in this operation (see
+ *                                      newRepair() in internal/nginx.js)
  * @param   {Function} opts.regenerate  async (): configure the host again, throws when that fails
  * @param   {Function} opts.disable     async (regenerateError?): move the file aside, mark the host offline
  * @param   {Function} [opts.isAbort]   async (err) => boolean: a regenerate error that must not disable the

@@ -142,14 +142,14 @@ describe("healOtherHost repairs nested broken hosts", () => {
 			findsBroken[chain[i]] = [chain[i + 1]];
 		}
 
-		await heal(chain[0]);
+		await assert.rejects(heal(chain[0]), (err) => err.details?.reason === "too_many_broken_hosts");
 
-		// MAX_HEAL_ITERATIONS (10) regenerations, the next host is moved aside and marked offline
+		// MAX_HEAL_ITERATIONS (10) regenerations, the next host is left alone
 		assert.deepEqual(
 			regenerated.map(([id]) => id),
 			chain.slice(0, 10),
 		);
-		assert.equal(fs.existsSync(`${file(chain[10])}.err`), true);
-		assert.equal(await isOffline(chain[10]), true);
+		assert.equal(fs.existsSync(`${file(chain[10])}.err`), false);
+		assert.equal(await isOffline(chain[10]), false);
 	});
 });

@@ -304,13 +304,17 @@ const describedError = (humanised) => ({
 const unsafeValueDetails = (err) =>
 	err.unsafeField ? { field: err.unsafeField, detail: err.unsafeValue } : { field: null, detail: err.message };
 
-const tooManyBrokenDetails = () => ({
-	kind: "nginx_config",
-	scope: "global",
-	reason: "too_many_broken_hosts",
-	max: MAX_HEAL_ITERATIONS,
-	detail: null,
-});
+const tooManyBrokenError = () => {
+	logger.error(TOO_MANY_BROKEN_HOSTS);
+	return new errs.NginxConfigError(TOO_MANY_BROKEN_HOSTS, {
+		kind: "nginx_config",
+		scope: "global",
+		reason: "too_many_broken_hosts",
+		max: MAX_HEAL_ITERATIONS,
+		detail: null,
+	});
+};
+const isTooManyBroken = (err) => err?.details?.reason === "too_many_broken_hosts";
 
 /**
  * @param   {String|null} [saved]  config file of the host the operation saves; null when no host is saved,
@@ -665,13 +669,15 @@ const internalNginx = {
 					break;
 				}
 				if (others.length && heals >= MAX_HEAL_ITERATIONS) {
-					logger.error(`${hostLabel(hostType, host)}: ${TOO_MANY_BROKEN_HOSTS}`);
 					failure = { scope: "global", tooMany: true, parsed: blame.parsed };
 					break;
 				}
 				let healed = false;
+				// a group counts once, see MAX_HEAL_ITERATIONS
+				const { budget } = repair;
 				try {
 					for (const other of others) {
+						repair.budget = budget;
 						const otherParsed =
 							others.length > 1
 								? Object.assign({}, blame.parsed, {
@@ -731,6 +737,7 @@ const internalNginx = {
 
 		if (
 			failure &&
+			!failure.tooMany &&
 			opts.protect?.length &&
 			(await causedByProtected({
 				parsed: failure.parsed,
@@ -767,7 +774,7 @@ const internalNginx = {
 
 		if (failure) {
 			const error = failure.tooMany
-				? new errs.NginxConfigError(TOO_MANY_BROKEN_HOSTS, tooManyBrokenDetails())
+				? tooManyBrokenError()
 				: failure.conflict
 					? internalNginx.buildConflictError(hostType, host, failure.parsed)
 					: internalNginx.buildConfigError(failure.scope, hostType, host, failure.parsed, configText);
@@ -1531,7 +1538,8 @@ const internalNginx = {
 	 * @param   {String[]} [protect]  config files the regeneration must not repair or move aside (the host
 	 *                                being saved)
 	 * @param   {Object}   [repair]   the operation's repair state, see newRepair(): each host is regenerated at
-	 *                                most once per operation and all levels share one budget
+	 *                                most once per operation and all levels share one budget. When that is used
+	 *                                up the operation fails, a host that was not tried is not taken offline
 	 * @returns {Promise<boolean>} true when something was changed and the test should be repeated
 	 */
 	healOtherHost: async (other, parsed, depth, protect = [], repair = newRepair()) => {
@@ -1557,8 +1565,11 @@ const internalNginx = {
 
 		// Every host gets one regeneration attempt per operation, also when it is found broken while another host
 		// is being regenerated. The protect list keeps the recursion from coming back to a host above it.
-		const mayRegenerate = !repair.tried.has(filename) && repair.budget > 0;
+		const mayRegenerate = !repair.tried.has(filename);
 		if (row?.enabled && mayRegenerate) {
+			if (repair.budget <= 0) {
+				throw tooManyBrokenError();
+			}
 			repair.tried.add(filename);
 			repair.budget--;
 		}
@@ -1571,6 +1582,9 @@ const internalNginx = {
 			// A conflict only with hosts above it that are themselves regenerated (their config comes from their
 			// database rows) takes this host, which was broken already, offline instead, see configureHost().
 			isAbort: async (err) => {
+				if (isTooManyBroken(err)) {
+					return true;
+				}
 				if (err?.protectedConflict === true) {
 					return err.involvesSaved === true;
 				}
@@ -1771,7 +1785,7 @@ const internalNginx = {
 		}
 		const { host_type: hostType, host_id: hostId } = err.details;
 		// too_many_broken_hosts is a fixed message without nginx output
-		let visible = err.details.scope !== "global" || err.details.reason === "too_many_broken_hosts";
+		let visible = err.details.scope !== "global" || isTooManyBroken(err);
 		if (!visible && hostId) {
 			try {
 				const permission = hostType === "stream" ? "streams" : `${hostType}s`;
@@ -1943,7 +1957,10 @@ const internalNginx = {
 				}
 			}
 			let healed = false;
+			// a group counts once, see MAX_HEAL_ITERATIONS
+			const { budget } = repair;
 			for (const target of targets) {
+				repair.budget = budget;
 				if (await internalNginx.healOtherHost(target.other, target.parsed, 0, [], repair)) {
 					healed = true;
 				}
@@ -1953,8 +1970,7 @@ const internalNginx = {
 			}
 			throw internalNginx.buildConfigError("global", "default", { id: 0 }, result.parsed, "");
 		}
-		logger.error(TOO_MANY_BROKEN_HOSTS);
-		throw new errs.NginxConfigError(TOO_MANY_BROKEN_HOSTS, tooManyBrokenDetails());
+		throw tooManyBrokenError();
 	},
 
 	/**
