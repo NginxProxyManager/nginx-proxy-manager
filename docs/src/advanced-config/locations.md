@@ -91,6 +91,29 @@ were not repaired yet keep their files: regenerate all host configs (restart NPM
 
 Save the affected host again once the cause is fixed.
 
+### Upstreams that don't resolve
+
+nginx looks up every upstream name that is written out in a config (`proxy_pass http://authentik:9000;`) when it loads
+the config, and rejects all of it when one can't be resolved, for example because that container is stopped for a
+moment. The next save, delete or reload then takes every host whose own config names it offline
+(`host "authentik" could not be resolved`), in one go and without counting towards the 10 rounds of repairs, so that
+other hosts can still be changed. Saving a host that names it itself fails, and the other hosts are left alone.
+
+These hosts come back without a save. NPM tries them again after 30 seconds, 2 minutes and 5 minutes.
+
+When a file that isn't a host's names the upstream, for example a snippet, no host is taken offline and the save fails
+with scope `global`.
+
+To keep a host online while its upstream is down, use a variable: nginx then looks the name up for each request, and
+only answers `502` for that location. Write no path after the port, nginx then passes the request's own path on.
+
+```nginx
+location /outpost.goauthentik.io {
+    set $authentik authentik;
+    proxy_pass http://$authentik:9000;
+}
+```
+
 Requesting a certificate takes the hosts that use its domains out of nginx until the request is done. When nginx can't
 load them again afterwards, for example because `/data/nginx/custom/http.conf` broke in the meantime, they are shown as
 offline with the reason. NPM tries them again after 30 seconds, 2 minutes and 5 minutes, and they also come back with
@@ -168,8 +191,8 @@ Three steps keep one broken host from stopping nginx, every site, and the admin 
    it reloads nginx once. Hosts that still fail are shown as offline with the reason.
 3. Right after a host reboot, upstream containers may not be resolvable yet. Hosts that end offline because nginx
    could not find an upstream host (`host not found in upstream`, typical for streams), or because of a file that is
-   not their own (for example a snippet they include), are tried again after 30 seconds, 2 minutes and 5 minutes. A
-   host that still fails after that stays offline until it is saved again.
+   not their own (for example a snippet they include), are tried again after 30 seconds, 2 minutes and 5 minutes.
+   A host that still fails after that stays offline until it is saved again.
 
 To skip the second step:
 

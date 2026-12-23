@@ -264,17 +264,29 @@ const sentence = (str) => {
 };
 
 /**
+ * @param   {String} message  nginx message or output
+ * @returns {String|null} the upstream name (without its port) nginx could not resolve
+ */
+const unresolvedUpstream = (message) => {
+	const match = /host not found in upstream "([^"]+)"/i.exec(`${message || ""}`);
+	return match ? stripPort(match[1]).toLowerCase() : null;
+};
+
+/**
+ * @param   {Object}  meta  host meta written by configure
+ * @returns {String|null} the upstream name the host is offline for because it did not resolve
+ */
+const offlineForUpstream = (meta) =>
+	meta?.nginx_online === false
+		? unresolvedUpstream(`${meta.nginx_details?.nginx_output || ""} ${meta.nginx_err || ""}`)
+		: null;
+
+/**
  * @param   {Object}  meta  host meta written by configure
  * @returns {boolean} true when the host is offline because an upstream name did not resolve. That can fix
  *                    itself once the upstream container is up.
  */
-const mayResolveLater = (meta) => {
-	if (meta?.nginx_online === false) {
-		const text = `${meta.nginx_details?.nginx_output || ""} ${meta.nginx_err || ""}`;
-		return /host not found in upstream/i.test(text);
-	}
-	return false;
-};
+const mayResolveLater = (meta) => offlineForUpstream(meta) !== null;
 
 /**
  * Maps a line of a generated host config to the host's advanced configuration (between the
@@ -314,7 +326,10 @@ export {
 	humaniseNginxMessage,
 	MANAGED_FILE_REGEX,
 	mayResolveLater,
+	offlineForUpstream,
 	parseManagedFile,
 	parseNginxTestOutput,
 	sentence,
+	stripPort,
+	unresolvedUpstream,
 };

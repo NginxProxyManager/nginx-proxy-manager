@@ -9,6 +9,7 @@ import {
 	errorPaths,
 	mentionsPath,
 	regenerateOrDisable,
+	unresolvedIn,
 } from "../lib/nginx-blame.js";
 
 const CERT = "/etc/letsencrypt/live/npm-2/fullchain.pem";
@@ -25,6 +26,42 @@ const LOG_ERROR = {
 	message: `open() "${LOG}" failed (13: Permission denied)`,
 	output: "",
 };
+
+describe("unresolvedIn", () => {
+	const found = (text) => unresolvedIn({ file: "/data/nginx/proxy_host/3.conf", text }, "app");
+
+	it("finds the line that passes requests to the name, as nginx reports it", () => {
+		assert.deepEqual(found("server {\n  # proxy_pass http://app;\n  proxy_pass http://app:80/x;\n}"), {
+			file: "/data/nginx/proxy_host/3.conf",
+			line: 3,
+			message: 'host not found in upstream "app"',
+			output: 'nginx: [emerg] host not found in upstream "app" in /data/nginx/proxy_host/3.conf:3',
+		});
+		for (const line of [
+			"proxy_pass https://App;",
+			"proxy_pass app:22;",
+			'proxy_pass "http://app/x?y=1";',
+			"grpc_pass grpc://app:50051;",
+			"fastcgi_pass app:9000;",
+			"upstream x { server app:80 weight=2; }",
+		]) {
+			assert.equal(found(line)?.line, 1, line);
+		}
+	});
+
+	it("ignores names nginx doesn't look up when it reads the config", () => {
+		for (const line of [
+			"proxy_pass http://app2;",
+			"proxy_pass http://other/app;",
+			"proxy_pass http://app$request_uri;",
+			"set $x http://app; proxy_pass $x;",
+			"add_header X http://app;",
+			"server_name app;",
+		]) {
+			assert.equal(found(line), null, line);
+		}
+	});
+});
 
 describe("mentionsPath", () => {
 	it("matches any directive but not comments", () => {

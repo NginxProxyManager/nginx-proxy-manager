@@ -5,6 +5,7 @@ import {
 	describeConfigLine,
 	humaniseNginxMessage,
 	mayResolveLater,
+	offlineForUpstream,
 	parseManagedFile,
 	parseNginxTestOutput,
 	sentence,
@@ -174,6 +175,12 @@ describe("mayResolveLater", () => {
 			}),
 			false,
 		);
+	});
+
+	it("names the upstream without its port", () => {
+		const nginx_details = { nginx_output: 'nginx: [emerg] host not found in upstream "App:80" in /x:1' };
+		assert.equal(offlineForUpstream({ nginx_online: false, nginx_details }), "app");
+		assert.equal(offlineForUpstream({ nginx_online: true, nginx_details }), null);
 	});
 
 	it("is false for an online host", () => {

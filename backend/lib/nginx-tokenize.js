@@ -51,6 +51,7 @@ const unescapeToken = (raw) => {
  * @property {String}   end     what ended it: ";", "{" (a block starts), "}" (a block ended right after
  *                              tokens without `;`, which nginx rejects) or "eof"
  * @property {Number}   depth   block depth the statement is in, 0 at the top
+ * @property {Number}   line    1-based line the statement ends in, the one nginx names in its errors
  */
 
 /**
@@ -65,6 +66,7 @@ const scanNginxConfig = (text) => {
 	const errors = [];
 	let tokens = [];
 	let depth = 0;
+	let line = 1;
 	let negative = false;
 
 	// the state of ngx_conf_read_token()
@@ -79,7 +81,7 @@ const scanNginxConfig = (text) => {
 
 	const endStatement = (end) => {
 		if (tokens.length || end === "{") {
-			statements.push({ tokens, end, depth });
+			statements.push({ tokens, end, depth, line });
 		}
 		tokens = [];
 	};
@@ -105,6 +107,9 @@ const scanNginxConfig = (text) => {
 
 	for (let i = 0; i < src.length; i++) {
 		const ch = src[i];
+		if (ch === "\n") {
+			line++;
+		}
 
 		if (sharpComment) {
 			if (ch === "\n") {

@@ -9,7 +9,7 @@
  * This module has no database imports so it can be unit tested.
  */
 
-import { parseManagedFile } from "./nginx-errors.js";
+import { parseManagedFile, stripPort } from "./nginx-errors.js";
 import { scanNginxConfig } from "./nginx-tokenize.js";
 
 /**
@@ -31,6 +31,32 @@ const mentionsPath = (configText, path) =>
 	scanNginxConfig(`${configText || ""}`).statements.some((statement) =>
 		statement.tokens.some((token) => token.includes(path)),
 	);
+
+/**
+ * nginx resolves every literal upstream name when it reads the config, but reports only the first config that
+ * uses a name that doesn't resolve. This finds the others.
+ *
+ * @param   {{file: String, text: String}} config
+ * @param   {String} name  see unresolvedUpstream()
+ * @returns {Object|null} the error nginx has for this config, like parseNginxTestOutput(); null when the config
+ *          doesn't pass requests to that name (a value with a variable is resolved per request, not here)
+ */
+const unresolvedIn = ({ file, text }, name) => {
+	const statement = scanNginxConfig(text || "").statements.find(
+		({ tokens: [directive, value], end }) =>
+			end === ";" &&
+			/^(server|\w+_pass)$/.test(directive) &&
+			value &&
+			!value.includes("$") &&
+			stripPort(value.replace(/^\w+:\/\//, "").replace(/\/.*/s, "")).toLowerCase() === name,
+	);
+	if (!statement) {
+		return null;
+	}
+	const message = `host not found in upstream "${name}"`;
+	const { line } = statement;
+	return { file, line, message, output: `nginx: [emerg] ${message} in ${file}:${line}` };
+};
 
 /**
  * Some errors (eg. `cannot load certificate "/etc/letsencrypt/live/npm-1/fullchain.pem"` or
@@ -274,4 +300,5 @@ export {
 	errorPaths,
 	mentionsPath,
 	regenerateOrDisable,
+	unresolvedIn,
 };
