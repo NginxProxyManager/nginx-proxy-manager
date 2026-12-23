@@ -1,3 +1,4 @@
+import cn from "classnames";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
 import { Field, Form } from "formik";
 import { type ReactNode, useState } from "react";
@@ -155,7 +156,12 @@ const StreamModal = EasyModal.create(({ id, visible, remove }: Props) => {
 										</ul>
 									</div>
 									<div className="card-body">
-										<div className="tab-content">
+										{/* Read-only while saving: a save with warnings resets the form to the submitted values */}
+										<fieldset
+											className={cn("tab-content", { "pe-none": isSubmitting })}
+											disabled={isSubmitting}
+											aria-busy={isSubmitting}
+										>
 											<div className="tab-pane active show" id="tab-details" role="tabpanel">
 												<Field name="incomingPort" validate={validateNumber(1, 65535)}>
 													{({ field, form }: any) => (
@@ -343,7 +349,7 @@ const StreamModal = EasyModal.create(({ id, visible, remove }: Props) => {
 													requireDomainNames
 												/>
 											</div>
-										</div>
+										</fieldset>
 									</div>
 								</div>
 							</Modal.Body>

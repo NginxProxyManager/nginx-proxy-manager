@@ -216,7 +216,13 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 										</ul>
 									</div>
 									<div className="card-body">
-										<div className="tab-content">
+										{/* Read-only while a save is in flight: a save with warnings keeps the modal open and resets
+										    the form to the submitted values, so an edit made meanwhile would be lost */}
+										<fieldset
+											className={cn("tab-content", { "pe-none": isSubmitting })}
+											disabled={isSubmitting}
+											aria-busy={isSubmitting}
+										>
 											<div className="tab-pane active show" id="tab-details" role="tabpanel">
 												<DomainNamesField isWildcardPermitted dnsProviderWildcardSupported />
 												<div className="row">
@@ -411,7 +417,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 													<NginxConfigField />
 												</div>
 											)}
-										</div>
+										</fieldset>
 									</div>
 								</div>
 							</Modal.Body>

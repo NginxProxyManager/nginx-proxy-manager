@@ -1,4 +1,5 @@
 import { IconSettings } from "@tabler/icons-react";
+import cn from "classnames";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
 import { Form } from "formik";
 import { type ReactNode, useState } from "react";
@@ -180,7 +181,12 @@ const DeadHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 										</ul>
 									</div>
 									<div className="card-body">
-										<div className="tab-content">
+										{/* Read-only while saving: a save with warnings resets the form to the submitted values */}
+										<fieldset
+											className={cn("tab-content", { "pe-none": isSubmitting })}
+											disabled={isSubmitting}
+											aria-busy={isSubmitting}
+										>
 											<div className="tab-pane active show" id="tab-details" role="tabpanel">
 												<DomainNamesField isWildcardPermitted dnsProviderWildcardSupported />
 											</div>
@@ -197,7 +203,7 @@ const DeadHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 													<NginxConfigField />
 												</div>
 											)}
-										</div>
+										</fieldset>
 									</div>
 								</div>
 							</Modal.Body>
