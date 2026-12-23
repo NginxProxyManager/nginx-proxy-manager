@@ -702,7 +702,7 @@
 		"defaultMessage": "Näita nginxi väljundit"
 	},
 	"nginx-error.too-many-broken-hosts": {
-		"defaultMessage": "Liiga palju vigaseid hostide seadistusi, et neid korraga parandada (rohkem kui {max}). Loo kõigi hostide seadistused uuesti (taaskäivita NPM või käivita backend/scripts/regenerate-config) ja proovi siis uuesti."
+		"defaultMessage": "Liiga palju vigaseid hostide seadistusi, et neid korraga parandada (rohkem kui {max}). Loo kõigi hostide seadistused uuesti (taaskäivita NPM või käivita /app/scripts/regenerate-config) ja proovi siis uuesti."
 	},
 	"nginx-error.unsafe-value": {
 		"defaultMessage": "Selle hosti salvestatud väärtust ei saa nginxi seadistusse turvaliselt kirjutada, seetõttu eemaldati selle seadistus"

@@ -65,7 +65,7 @@ const HOST_LABELS = {
 const MAX_HEAL_ITERATIONS = 10;
 // Subject of the conflict error of a host whose regenerated config conflicts, see buildConflictError()
 const REGENERATED_SUBJECT = "The regenerated configuration";
-const TOO_MANY_BROKEN_HOSTS = `Too many broken host configs to repair in one go (more than ${MAX_HEAL_ITERATIONS}). Regenerate all host configs (restart NPM or run backend/scripts/regenerate-config), then try again.`;
+const TOO_MANY_BROKEN_HOSTS = `Too many broken host configs to repair in one go (more than ${MAX_HEAL_ITERATIONS}). Regenerate all host configs (restart NPM or run /app/scripts/regenerate-config), then try again.`;
 // When the startup reconcile tries hosts again whose upstream names did not resolve yet
 const RECONCILE_RETRY_DELAYS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
 

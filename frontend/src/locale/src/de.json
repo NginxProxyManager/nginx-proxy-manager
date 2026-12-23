@@ -699,7 +699,7 @@
 		"defaultMessage": "Nginx-Ausgabe anzeigen"
 	},
 	"nginx-error.too-many-broken-hosts": {
-		"defaultMessage": "Zu viele fehlerhafte Host-Konfigurationen, um sie auf einmal zu reparieren (mehr als {max}). Erzeuge alle Host-Konfigurationen neu (starte NPM neu oder führe backend/scripts/regenerate-config aus) und versuche es dann erneut."
+		"defaultMessage": "Zu viele fehlerhafte Host-Konfigurationen, um sie auf einmal zu reparieren (mehr als {max}). Erzeuge alle Host-Konfigurationen neu (starte NPM neu oder führe /app/scripts/regenerate-config aus) und versuche es dann erneut."
 	},
 	"nginx-error.unsafe-value": {
 		"defaultMessage": "Ein gespeicherter Wert dieses Hosts kann nicht sicher in die nginx-Konfiguration geschrieben werden, daher wurde seine Konfiguration entfernt"

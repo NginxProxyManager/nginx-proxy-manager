@@ -702,7 +702,7 @@
 		"defaultMessage": "Mostrar saída do nginx"
 	},
 	"nginx-error.too-many-broken-hosts": {
-		"defaultMessage": "Configurações de host com defeito demais para reparar de uma vez (mais de {max}). Regenere todas as configurações de host (reinicie o NPM ou execute backend/scripts/regenerate-config) e tente novamente."
+		"defaultMessage": "Configurações de host com defeito demais para reparar de uma vez (mais de {max}). Regenere todas as configurações de host (reinicie o NPM ou execute /app/scripts/regenerate-config) e tente novamente."
 	},
 	"nginx-error.unsafe-value": {
 		"defaultMessage": "Um valor salvo deste host não pode ser escrito na configuração do nginx com segurança, por isso a configuração dele foi removida"

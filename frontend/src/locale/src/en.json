@@ -702,7 +702,7 @@
 		"defaultMessage": "Show nginx output"
 	},
 	"nginx-error.too-many-broken-hosts": {
-		"defaultMessage": "Too many broken host configs to repair in one go (more than {max}). Regenerate all host configs (restart NPM or run backend/scripts/regenerate-config), then try again."
+		"defaultMessage": "Too many broken host configs to repair in one go (more than {max}). Regenerate all host configs (restart NPM or run /app/scripts/regenerate-config), then try again."
 	},
 	"nginx-error.unsafe-value": {
 		"defaultMessage": "A saved value of this host can't be written into the nginx configuration safely, so its configuration was removed"
