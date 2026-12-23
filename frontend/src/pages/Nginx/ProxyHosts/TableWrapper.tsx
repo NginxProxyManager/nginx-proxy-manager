@@ -4,7 +4,7 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteProxyHost, toggleProxyHost } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useProxyHosts, useUser } from "src/hooks";
+import { HOST_QUERY_KEYS, invalidateHosts, useProxyHosts, useUser } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showHostLogsModal, showProxyHostModal } from "src/modals";
 import { formatApiError } from "src/modules/HostStatus";
@@ -39,9 +39,8 @@ export default function TableWrapper() {
 		} catch (err) {
 			showError(formatApiError(err));
 		} finally {
-			// Also after a failure: the host's status (meta) may have changed
-			queryClient.invalidateQueries({ queryKey: ["proxy-hosts"] });
-			queryClient.invalidateQueries({ queryKey: ["proxy-host", id] });
+			// Also after a failure: the status of any host may have changed
+			invalidateHosts(queryClient);
 		}
 	};
 
@@ -115,7 +114,7 @@ export default function TableWrapper() {
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "proxy-host" }} />,
 							onConfirm: () => handleDelete(id),
-							invalidations: [["proxy-hosts"], ["proxy-host", id]],
+							invalidations: HOST_QUERY_KEYS,
 							children: (
 								<>
 									<T id="object.delete.content" tData={{ object: "proxy-host" }} />

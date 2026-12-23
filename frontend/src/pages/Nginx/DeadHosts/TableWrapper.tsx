@@ -4,7 +4,7 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteDeadHost, toggleDeadHost } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useDeadHosts } from "src/hooks";
+import { HOST_QUERY_KEYS, invalidateHosts, useDeadHosts } from "src/hooks";
 import { T } from "src/locale";
 import { showDeadHostModal, showDeleteConfirmModal, showHelpModal } from "src/modals";
 import { DEAD_HOSTS, MANAGE } from "src/modules/Permissions";
@@ -37,9 +37,8 @@ export default function TableWrapper() {
 		} catch (err) {
 			showError(formatApiError(err));
 		} finally {
-			// Also after a failure: the host's status (meta) may have changed
-			queryClient.invalidateQueries({ queryKey: ["dead-hosts"] });
-			queryClient.invalidateQueries({ queryKey: ["dead-host", id] });
+			// Also after a failure: the status of any host may have changed
+			invalidateHosts(queryClient);
 		}
 	};
 
@@ -104,7 +103,7 @@ export default function TableWrapper() {
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "dead-host" }} />,
 							onConfirm: () => handleDelete(id),
-							invalidations: [["dead-hosts"], ["dead-host", id]],
+							invalidations: HOST_QUERY_KEYS,
 							children: <T id="object.delete.content" tData={{ object: "dead-host" }} />,
 						})
 					}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteStream, toggleStream } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useStreams } from "src/hooks";
+import { HOST_QUERY_KEYS, invalidateHosts, useStreams } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showStreamModal } from "src/modals";
 import { MANAGE, STREAMS } from "src/modules/Permissions";
@@ -38,9 +38,8 @@ export default function TableWrapper() {
 		} catch (err) {
 			showError(formatApiError(err));
 		} finally {
-			// Also after a failure: the host's status (meta) may have changed
-			queryClient.invalidateQueries({ queryKey: ["streams"] });
-			queryClient.invalidateQueries({ queryKey: ["stream", id] });
+			// Also after a failure: the status of any host may have changed
+			invalidateHosts(queryClient);
 		}
 	};
 
@@ -108,7 +107,7 @@ export default function TableWrapper() {
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "stream" }} />,
 							onConfirm: () => handleDelete(id),
-							invalidations: [["streams"], ["stream", id]],
+							invalidations: HOST_QUERY_KEYS,
 							children: <T id="object.delete.content" tData={{ object: "stream" }} />,
 						})
 					}

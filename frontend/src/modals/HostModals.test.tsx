@@ -71,9 +71,9 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-const open = async (showModal: (id: number) => void) => {
+const open = async (showModal: (id: number) => void, client = new QueryClient()) => {
 	render(
-		<QueryClientProvider client={new QueryClient()}>
+		<QueryClientProvider client={client}>
 			<LocaleProvider>
 				<EasyModal.Provider />
 			</LocaleProvider>
@@ -110,6 +110,24 @@ describe.each([
 		await screen.findByTestId("save-warning");
 		expect(input).not.toBeDisabled();
 		expect(input.closest("fieldset")).not.toHaveClass("pe-none");
+	});
+
+	it.each([
+		["accepted", () => savedWithWarning()],
+		["rejected", () => json({ error: { code: 400, message: "nginx test failed" } }, 400)],
+	])("refreshes the status of all host types after a save was %s", async (_, answer) => {
+		answerPut = answer;
+		const client = new QueryClient();
+		const lists = ["proxy-hosts", "redirection-hosts", "dead-hosts", "streams"];
+		for (const list of lists) {
+			client.setQueryData([list], []);
+		}
+		await open(showModal, client);
+
+		save();
+
+		await waitFor(() => expect(putBodies).toHaveLength(1));
+		await waitFor(() => expect(lists.filter((list) => !client.getQueryState([list])?.isInvalidated)).toEqual([]));
 	});
 });
 

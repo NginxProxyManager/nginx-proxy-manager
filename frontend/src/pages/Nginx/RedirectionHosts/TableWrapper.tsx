@@ -4,7 +4,7 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteRedirectionHost, toggleRedirectionHost } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useRedirectionHosts } from "src/hooks";
+import { HOST_QUERY_KEYS, invalidateHosts, useRedirectionHosts } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showRedirectionHostModal } from "src/modals";
 import { MANAGE, REDIRECTION_HOSTS } from "src/modules/Permissions";
@@ -37,9 +37,8 @@ export default function TableWrapper() {
 		} catch (err) {
 			showError(formatApiError(err));
 		} finally {
-			// Also after a failure: the host's status (meta) may have changed
-			queryClient.invalidateQueries({ queryKey: ["redirection-hosts"] });
-			queryClient.invalidateQueries({ queryKey: ["redirection-host", id] });
+			// Also after a failure: the status of any host may have changed
+			invalidateHosts(queryClient);
 		}
 	};
 
@@ -110,7 +109,7 @@ export default function TableWrapper() {
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "redirection-host" }} />,
 							onConfirm: () => handleDelete(id),
-							invalidations: [["redirection-hosts"], ["redirection-host", id]],
+							invalidations: HOST_QUERY_KEYS,
 							children: <T id="object.delete.content" tData={{ object: "redirection-host" }} />,
 						})
 					}
