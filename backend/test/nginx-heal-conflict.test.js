@@ -276,6 +276,32 @@ describe("a regenerated host that conflicts with another regenerated host", () =
 		assert.equal((await meta(b)).nginx_online, true);
 	});
 
+	for (const [name, run] of [
+		["saving A", async (a) => internalNginx.configure(proxyHostModel, "proxy_host", await row(a), { reload: false })],
+		["startup / reload test", () => internalNginx.withLock(() => internalNginx.testAndHeal())],
+	]) {
+		it(`${name}: B and C, both broken on disk, stay when a file every host shares is broken`, async () => {
+			const a = await host("", "server {\n}\n");
+			const others = [await host("", TAMPERED), await host("", TAMPERED)];
+			snippetBroken = true;
+			try {
+				await assert.rejects(run(a), /custom\/http\.conf/);
+			} finally {
+				snippetBroken = false;
+			}
+			for (const id of others) {
+				assert.equal(onDisk(id), TAMPERED);
+				assert.notEqual((await meta(id)).nginx_online, false);
+			}
+
+			await run(a);
+			for (const id of others) {
+				assert.match(onDisk(id), /# ok/, "the next run repairs it");
+				assert.equal((await meta(id)).nginx_online, true);
+			}
+		});
+	}
+
 	it("saving A: B goes offline when the broken file is one that only B includes", async () => {
 		const a = await host("");
 		const b = await host("include own_snippet;", TAMPERED);

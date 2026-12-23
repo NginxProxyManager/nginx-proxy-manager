@@ -1559,11 +1559,17 @@ const internalNginx = {
 				if (err?.protectedConflict === true) {
 					return err.involvesSaved === true;
 				}
+				if (err?.sharedFileBroken) {
+					// Found for a host regenerated on behalf of this one, with this host aside. Testing again could
+					// name that host's file instead, it is broken as before.
+					return true;
+				}
 				if (err?.details?.scope !== "global" || !err.details.file) {
 					return false;
 				}
 				const without = await internalNginx.testAside([filename, ...protect]);
-				return !without.ok && without.parsed?.file === err.details.file;
+				err.sharedFileBroken = !without.ok && without.parsed?.file === err.details.file;
+				return err.sharedFileBroken;
 			},
 			regenerate: async () => {
 				const meta = await internalNginx.configureHost(model, other.host_type, row, {
