@@ -148,10 +148,11 @@ Three steps keep one broken host from stopping nginx, every site, and the admin 
 
 1. Before nginx starts, the container checks the configuration with `nginx -t`, as the user nginx runs as
    (`PUID`/`PGID`). It moves the host config file named in the error (warnings don't count) to `<id>.conf.err` and
-   checks again, until nginx accepts the configuration. An error that names no config file, such as a missing
-   certificate or a log file nginx can't open, is blamed on a host whose config mentions that file only if moving
-   that host's config aside makes the error go away (each candidate is tried in turn, the others are put back; when
-   none helps alone, all of them are tried together and, if that helps, all are moved to `.err`). This never stops
+   checks again, until nginx accepts the configuration. Many errors don't name a host config, for example a missing
+   certificate, a log file nginx can't open, an unknown variable or an error in a snippet the host includes. For
+   these the check is repeated with only some of the host configs until it is clear which one causes the error. A
+   broken snippet takes every host that includes it offline. When the error is there without any host (for example
+   in `/data/nginx/custom/http.conf`), nothing is moved and nginx can't start until you fix it. This never stops
    the container from starting. Files left as `<id>.conf.npm-aside` by an interrupted check are put back first (or
    deleted when the `.conf` exists).
 2. A few seconds after the backend is up, it regenerates host configs that are missing or were moved to `.err`. Then
