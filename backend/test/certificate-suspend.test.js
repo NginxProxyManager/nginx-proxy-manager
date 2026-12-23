@@ -455,30 +455,35 @@ describe("when nginx rejects the shared config", () => {
 		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
 	});
 
-	it("doesn't show a host offline that nginx serves when a reconcile waits for the end of the request", async () => {
-		const id = await host("window.example.com");
-		// broken before already, nginx runs from memory
-		snippetBroken = true;
-		let testing;
-		const reconciled = new Promise((resolve) => {
-			testing = resolve;
-		}).then(() => internalNginx.reconcile());
-		const fakeTest = internalNginx.test;
-		internalNginx.test = async () => {
-			// the reload of the request holds the lock, the reconcile is next
-			testing();
-			await tick();
-			return fakeTest();
-		};
-		try {
-			await assert.rejects(createCertificate("window.example.com"), /custom\/http\.conf/);
-			await reconciled;
-		} finally {
-			internalNginx.test = fakeTest;
-		}
-		assert.equal(onDisk(id), true);
-		assert.notEqual((await metaOf("proxy_host", id)).nginx_online, false);
-	});
+	for (const [name, run] of [
+		["a reconcile", () => internalNginx.reconcile()],
+		["a regeneration of all hosts", () => internalNginx.regenerateAll().catch(() => {})],
+	]) {
+		it(`doesn't show a host offline that nginx serves when ${name} waits for the end of the request`, async () => {
+			const id = await host("window.example.com");
+			// broken before already, nginx runs from memory
+			snippetBroken = true;
+			let testing;
+			const reconciled = new Promise((resolve) => {
+				testing = resolve;
+			}).then(() => run());
+			const fakeTest = internalNginx.test;
+			internalNginx.test = async () => {
+				// the reload of the request holds the lock, this is next
+				testing();
+				await tick();
+				return fakeTest();
+			};
+			try {
+				await assert.rejects(createCertificate("window.example.com"), /custom\/http\.conf/);
+				await reconciled;
+			} finally {
+				internalNginx.test = fakeTest;
+			}
+			assert.equal(onDisk(id), true);
+			assert.notEqual((await metaOf("proxy_host", id)).nginx_online, false);
+		});
+	}
 
 	it("the startup reconcile brings a host online whose config is on disk but was not served", async () => {
 		const id = await host("restart.example.com");
