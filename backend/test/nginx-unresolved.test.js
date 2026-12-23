@@ -676,6 +676,17 @@ describe("more broken hosts than one operation repairs", () => {
 		}
 	});
 
+	it("leaves them as they are at startup, only the host without a config is offline", async () => {
+		const missing = await host("");
+		fs.rmSync(conf(missing));
+		const broken = await hosts(12, TAMPERED);
+		await internalNginx.reconcile();
+		assert.equal(reloads, 0);
+		await assertServed(broken);
+		assert.equal((await row(missing)).meta.nginx_online, false);
+		assert.deepEqual(retries.at(-1), { ids: [missing], attempt: 1 });
+	});
+
 	it("counts hosts that share a missing certificate once", async () => {
 		const healthy = await host("");
 		const sharing = await hosts(12, "ssl_certificate /etc/letsencrypt/live/npm-1/fullchain.pem;");
@@ -740,6 +751,47 @@ describe("regenerating all host configs", () => {
 			named.map((id) => ["proxy_host", id]),
 		);
 		assert.match(summary.offline[0].error, /host "authentik" could not be resolved/);
+	});
+
+	it("keeps hosts online that have a name from an upstream block which streams can't resolve", async () => {
+		const uses = "location /x { proxy_pass http://nextcloud; }";
+		const named = [await host(`upstream nextcloud { server 127.0.0.1:9000; }\n${uses}`), await host(uses)];
+		const dead = await stream("nextcloud");
+		down.add("nextcloud");
+		const summary = await internalNginx.regenerateAll();
+		assert.deepEqual(
+			summary.offline.map(({ host_type, id }) => [host_type, id]),
+			[["stream", dead]],
+		);
+		await assertServed(named);
+	});
+
+	it("still brings hosts back that waited for a name while a file that isn't a host's was broken", async () => {
+		const named = await hosts(2, uses("authentik"));
+		down.add("authentik");
+		await internalNginx.reload();
+		down = new Set();
+		customBroken = true;
+		await assert.rejects(internalNginx.regenerateAll(), (err) => {
+			assert.deepEqual(
+				err.regenerateSummary.offline.map(({ id }) => id),
+				named,
+			);
+			return err.details?.scope === "global";
+		});
+
+		customBroken = false;
+		await internalNginx.checkUnresolved();
+		await assertServed(named);
+	});
+
+	it("leaves hosts of other types alone when the reload finds too many broken ones", async () => {
+		const broken = await hosts(12, TAMPERED);
+		await assert.rejects(internalNginx.regenerateAll({ hostTypes: ["dead_host"] }), (err) => {
+			assert.deepEqual(err.regenerateSummary.offline, []);
+			return err.details?.reason === "too_many_broken_hosts";
+		});
+		await assertServed(broken);
 	});
 
 	it("repairs more broken files than a save does", async () => {
