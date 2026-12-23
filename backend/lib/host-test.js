@@ -109,24 +109,27 @@ const takePendingCertificate = (input) => {
  */
 const buildAsideWarnings = async (aside, canSee) => {
 	const warnings = [];
+	let hidden = false;
 	for (const other of aside || []) {
-		warnings.push(
-			(await canSee(other))
-				? {
-						code: "other_host_broken",
-						message: `${other.message} Saving would repair or disable it.`,
-						host_type: other.host_type,
-						host_id: other.host_id,
-						detail: other.detail ?? null,
-					}
-				: {
-						code: "other_host_broken",
-						message: WARNING_MESSAGES.other_host_hidden,
-						host_type: null,
-						host_id: null,
-						detail: null,
-					},
-		);
+		if (await canSee(other)) {
+			warnings.push({
+				code: "other_host_broken",
+				message: `${other.message} Saving would repair or disable it.`,
+				host_type: other.host_type,
+				host_id: other.host_id,
+				detail: other.detail ?? null,
+			});
+		} else if (!hidden) {
+			// once, the text is the same for each of them
+			hidden = true;
+			warnings.push({
+				code: "other_host_broken",
+				message: WARNING_MESSAGES.other_host_hidden,
+				host_type: null,
+				host_id: null,
+				detail: null,
+			});
+		}
 	}
 	return warnings;
 };

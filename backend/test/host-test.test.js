@@ -404,6 +404,15 @@ describe("buildAsideWarnings", () => {
 		]);
 		assert.deepEqual(await buildAsideWarnings([], async () => true), []);
 	});
+
+	it("says once that there are broken hosts the user can't see", async () => {
+		const aside = [4, 5, 6].map((id) => ({ host_type: "proxy_host", host_id: id, message: "broken" }));
+		const warnings = await buildAsideWarnings(aside, async (other) => other.host_id === 5);
+		assert.deepEqual(
+			warnings.map((warning) => warning.host_id),
+			[null, 5],
+		);
+	});
 });
 
 describe("takePendingCertificate", () => {
