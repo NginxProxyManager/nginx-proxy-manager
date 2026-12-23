@@ -98,7 +98,8 @@ it("writes the new rules to every host that uses the list when nginx rejects a s
 	await host(1, { access_list_id: 7 });
 	await host(2, {
 		locations: JSON.stringify([
-			{ path: "/admin", forward_scheme: "http", forward_host: "app", forward_port: 80, access_list_id: 7 },
+			// a name that doesn't resolve would leave a placeholder without rules
+			{ path: "/admin", forward_scheme: "http", forward_host: "10.0.0.5", forward_port: 80, access_list_id: 7 },
 		]),
 	});
 	const update = (address) =>

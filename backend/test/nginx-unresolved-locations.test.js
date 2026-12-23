@@ -1,5 +1,5 @@
 // Custom locations whose upstream name doesn't resolve, eg. a container that is stopped for a moment. The real
-// templates and configureHost() / healUnresolved() / checkUnresolved() run against a fake
+// templates and configureHost() / healUnresolved() / bulkGenerateConfigs() / checkUnresolved() run against a fake
 // nginx -t that looks up the name of every literal proxy_pass. The managed config files live in a temporary directory
 // (fs calls for /data/nginx/ are redirected there).
 import assert from "node:assert/strict";
@@ -26,6 +26,7 @@ const redirect = (path) =>
 
 // the names that don't resolve
 let down = new Set();
+let httpConfBroken = false;
 let tests = 0;
 let retries = 0;
 
@@ -55,6 +56,9 @@ const fakeNginxTest = async () => {
 				throw new Error(`nginx: [emerg] host not found in upstream "${name}" ${at}`);
 			}
 		}
+	}
+	if (httpConfBroken) {
+		throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
 	}
 };
 
@@ -90,6 +94,7 @@ before(() => {
 
 afterEach(async () => {
 	down = new Set();
+	httpConfBroken = false;
 	tests = 0;
 	retries = 0;
 	fs.writeFileSync(RESOLVERS_FILE, "resolver 127.0.0.11 valid=10s;\n");
@@ -310,5 +315,45 @@ describe("locations on upstreams that don't resolve", () => {
 			assert.deepEqual(await states(id), ["unresolved authentik"]);
 		}
 		assert.equal(retries, 0);
+	});
+});
+
+describe("a config that is written while another file is broken", () => {
+	it("keeps the locations that were set aside and has none on a name that doesn't resolve", async () => {
+		const id = await host([
+			location("/bad/", "app", "nonsense on;"),
+			location("/auth/", "authentik"),
+			location("/late/", "other"),
+			location("/ok/", "app"),
+			location("/in/", "app", "location /in/x/ { proxy_pass http://inside:9000; }"),
+		]);
+		down.add("authentik").add("inside");
+		await save(id);
+		const before = ["quarantined", "unresolved authentik", "ok", "ok", "unresolved inside"];
+		assert.deepEqual(await states(id), before);
+
+		down.add("other");
+		httpConfBroken = true;
+		await db("proxy_host").where("id", id).update({ advanced_config: "# new" });
+		await assert.rejects(internalNginx.bulkGenerateConfigs("proxy_host", [{ id }]), /http\.conf/);
+		assert.match(text(id), /# new/);
+		// its status says the same, so the location comes back
+		assert.deepEqual(await states(id), before.with(2, "unresolved other"));
+
+		httpConfBroken = false;
+		await fakeNginxTest();
+		down = new Set();
+		await internalNginx.checkUnresolved();
+		assert.deepEqual(await states(id), ["quarantined", "ok", "ok", "ok", "ok"]);
+	});
+
+	it("doesn't keep a location set aside that was changed since", async () => {
+		const id = await host([location("/bad/", "app", "nonsense on;"), location("/ok/", "app")]);
+		httpConfBroken = true;
+		await db("proxy_host")
+			.where("id", id)
+			.update({ locations: JSON.stringify([location("/ok/", "app"), location("/new/", "app")]) });
+		await assert.rejects(internalNginx.bulkGenerateConfigs("proxy_host", [{ id }]), /http\.conf/);
+		assert.match(block(id, 0), /proxy_pass /);
 	});
 });

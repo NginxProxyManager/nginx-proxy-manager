@@ -3276,8 +3276,9 @@ const internalNginx = {
 	 * none, when a certificate request had removed it). A host that was offline before is left alone.
 	 *
 	 * When a file that is not this host's is broken (eg. custom/http.conf), the new config goes on disk untested:
-	 * without it the host would be gone, or keep its old access rules, once that file is fixed. Its status follows
-	 * with the next reload, see updateRemovedHosts(). When nginx only fails with this host (eg. for a snippet no
+	 * without it the host would be gone, or keep its old access rules, once that file is fixed. So the locations nginx
+	 * rejected before stay set aside in it, and one that would need a name that doesn't resolve is a placeholder. Its
+	 * status follows with the next reload, see updateRemovedHosts(). When nginx only fails with this host (eg. for a snippet no
 	 * other host includes), a config that is no longer on disk goes to .err and the host offline: in place it would
 	 * make every other save fail. Never throws. Only call this while holding the lock.
 	 *
@@ -3294,6 +3295,7 @@ const internalNginx = {
 		if (!onDisk && !removed && host.meta?.nginx_online === false) {
 			return false;
 		}
+		let states = null;
 		try {
 			if (err.details?.scope === "global") {
 				const served = onDisk || removed?.dropped === false;
@@ -3303,9 +3305,21 @@ const internalNginx = {
 				const shared =
 					err.sharedFileBroken || (!without.ok && (served || !file || without.parsed?.file === file));
 				if (shared || !onDisk) {
-					await internalNginx.generateConfig(type, host, { modeResolver });
+					states = await internalNginx.storedLocationStates(host, modeResolver);
+					const forwardHosts = (states || [])
+						.filter((state) => state.mode === "static")
+						.map((state) => prepareLocation(host.locations[state.index]).forward_host)
+						.filter((name) => !isVariableHost(name));
+					const names = await notResolving([...unresolvedNames(host.meta), ...forwardHosts], modeResolver);
+					const keys = [...names].map((name) => upstreamKey(filename, name));
+					await internalNginx.generateResolvable(type, host, states, keys, modeResolver);
 				}
 				if (shared) {
+					if (states) {
+						// checkUnresolved() finds the placeholders by them
+						const meta = { ...host.meta, nginx_locations: states.map(publicLocationState) };
+						await HOST_MODELS[type].query().where("id", host.id).patch({ meta });
+					}
 					return false;
 				}
 			}
@@ -3321,7 +3335,7 @@ const internalNginx = {
 			await HOST_MODELS[type]
 				.query()
 				.where("id", host.id)
-				.patch({ meta: internalNginx.buildOfflineMeta(host.meta, err) });
+				.patch({ meta: internalNginx.buildOfflineMeta(host.meta, err, states) });
 		} catch (metaErr) {
 			logger.error(`Could not mark ${hostLabel(type, host)} offline: ${metaErr.message}`);
 		}
