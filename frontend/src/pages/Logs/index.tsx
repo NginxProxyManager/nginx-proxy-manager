@@ -1,6 +1,6 @@
 import { IconListSearch } from "@tabler/icons-react";
 import { useSearchParams } from "react-router-dom";
-import { HasPermission } from "src/components";
+import { HasPermission, type SectionTab, SectionTabs } from "src/components";
 import { useNoReferrer } from "src/hooks";
 import { T } from "src/locale";
 import { PROXY_HOSTS, VIEW } from "src/modules/Permissions";
@@ -9,7 +9,7 @@ import styles from "./Logs.module.css";
 import RawLogs from "./RawLogs";
 
 type Tab = "events" | "raw";
-const tabs: { value: Tab; label: string }[] = [
+const tabs: SectionTab<Tab>[] = [
 	{ value: "events", label: "security.events" },
 	{ value: "raw", label: "security.raw-logs" },
 ];
@@ -45,19 +45,7 @@ function Logs() {
 				<p className="text-secondary">
 					<T id="logs.description" />
 				</p>
-				<nav className={styles.tabs} aria-label="Log sections">
-					{tabs.map((item) => (
-						<button
-							type="button"
-							key={item.value}
-							className={`btn ${tab === item.value ? "btn-primary" : "btn-outline-primary"}`}
-							aria-current={tab === item.value ? "page" : undefined}
-							onClick={() => update({ tab: item.value })}
-						>
-							<T id={item.label} />
-						</button>
-					))}
-				</nav>
+				<SectionTabs label="logs.sections" tabs={tabs} value={tab} onChange={(value) => update({ tab: value })} />
 				{tab === "events" ? <Events params={params} update={update} /> : <RawLogs />}
 			</main>
 		</HasPermission>

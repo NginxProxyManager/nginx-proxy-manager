@@ -13,6 +13,7 @@ export * from "./NavLink";
 export * from "./Page";
 export * from "./QueryError";
 export * from "./RangeSelector";
+export * from "./SectionTabs";
 export * from "./SeverityBadge";
 export * from "./SiteContainer";
 export * from "./SiteFooter";

@@ -352,6 +352,15 @@ const getRetention = async (access) => {
 		: null;
 	return settings;
 };
+/**
+ * Dates audit entries exactly as the audit log model does. A JavaScript Date is
+ * stored as an integer on SQLite, which sorts below every other entry, and in
+ * the app's time zone rather than the database's on MySQL.
+ */
+const auditTimestamps = (database) => {
+	const now = database.raw(database.client.dialect === "sqlite3" ? "datetime('now','localtime')" : "NOW()");
+	return { created_on: now, modified_on: now };
+};
 const updateRetention = async (access, value) => {
 	const actor = await securityAccess(access, "security:settings-update");
 	if (!actor.admin) throw new errs.PermissionError();
@@ -359,8 +368,7 @@ const updateRetention = async (access, value) => {
 	await databaseFactory().transaction(async (trx) => {
 		const updated = await trx("setting").where("id", "security-event-retention-days").update({ value: String(days) });
 		if (updated !== 1) throw new errs.ItemNotFoundError("security-event-retention-days");
-		const now = new Date();
-		await trx("audit_log").insert({ user_id: actor.userId, action: "security.event-retention.update", object_type: "setting", object_id: 0, meta: JSON.stringify({ retention_days: days }), created_on: now, modified_on: now });
+		await trx("audit_log").insert({ user_id: actor.userId, action: "security.event-retention.update", object_type: "setting", object_id: 0, meta: JSON.stringify({ retention_days: days }), ...auditTimestamps(trx) });
 	});
 	return { retention_days: days };
 };
@@ -397,4 +405,4 @@ const resetSecurityApiTestState = () => {
 	activeScans = 0;
 };
 
-export { applyVisibleEvents, authorizeHost, configureSecurityApiForTesting, escapeLike, getEvent, getRetention, guardAggregateVisibility, listEvents, listLogFiles, literalSearch, overview, parseAccessListId, rangeSince, readLog, registerSecurityCache, resetSecurityApiTestState, rules, securityAccess, securityDatabase, updateRetention, validateEventFilters };
+export { applyVisibleEvents, auditTimestamps, authorizeHost, configureSecurityApiForTesting, decodeCursor, encodeCursor, escapeLike, getEvent, getRetention, guardAggregateVisibility, listEvents, listLogFiles, literalSearch, overview, parseAccessListId, parseInteger, rangeSince, readLog, registerSecurityCache, resetSecurityApiTestState, rules, securityAccess, securityDatabase, updateRetention, validateEventFilters };

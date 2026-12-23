@@ -51,6 +51,40 @@ interface TrendChartProps {
 const bucketTotal = (bucket: TrendBucket, series: TrendSeriesKey[]) =>
 	bucket.total ?? series.reduce((sum, key) => sum + (bucket.values[key.id] || 0), 0);
 
+/** Round an axis maximum up to 1, 2 or 5 times a power of ten. */
+const niceMax = (value: number): number => {
+	if (!Number.isFinite(value) || value <= 0) return 1;
+	let magnitude = 10 ** Math.floor(Math.log10(value));
+	if (!Number.isFinite(magnitude) || magnitude <= 0) return 1;
+	while (value > magnitude * 10) magnitude *= 10;
+	if (value > magnitude * 5) return magnitude * 10;
+	if (value > magnitude * 2) return magnitude * 5;
+	if (value > magnitude) return magnitude * 2;
+	return magnitude;
+};
+
+const spacedIndexes = (length: number, count: number): Set<number> => {
+	const indexes = new Set<number>();
+	if (length <= 0) return indexes;
+	if (length <= count) {
+		for (let index = 0; index < length; index++) indexes.add(index);
+		return indexes;
+	}
+	for (let step = 0; step < count; step++) {
+		indexes.add(Math.round((step * (length - 1)) / (count - 1)));
+	}
+	return indexes;
+};
+
+const bucketTooltip = (bucket: TrendBucket, series: TrendSeriesKey[], total: number) => {
+	const lines = [`${bucket.label}: ${formatNumber(total)}`];
+	for (const key of series) {
+		const value = bucket.values[key.id];
+		if (value) lines.push(`${key.shortLabel}: ${formatNumber(value)}`);
+	}
+	return lines.join("\n");
+};
+
 /**
  * A stacked bar chart in CSS. No charting library: the data is a few dozen
  * buckets of small integers, and a dependency that ships its own canvas
@@ -70,8 +104,10 @@ export const TrendChart = ({
 	totalHeading,
 	range,
 }: TrendChartProps) => {
-	const max = buckets.reduce((highest, bucket) => Math.max(highest, bucketTotal(bucket, series)), 0);
-	const labelIndexes = new Set([0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]);
+	const rawMax = buckets.reduce((highest, bucket) => Math.max(highest, bucketTotal(bucket, series)), 0);
+	const max = niceMax(rawMax);
+	const wideLabelIndexes = spacedIndexes(buckets.length, 6);
+	const narrowLabelIndexes = spacedIndexes(buckets.length, 3);
 
 	return (
 		<section className="card" aria-labelledby={headingId}>
@@ -84,42 +120,74 @@ export const TrendChart = ({
 				</div>
 			</div>
 			<div className={cn("card-body", styles.chartBody)}>
-				{buckets.length === 0 || max === 0 ? (
+				{buckets.length === 0 || rawMax === 0 ? (
 					<p className={styles.note}>{emptyLabel}</p>
 				) : (
 					<>
-						<div className={styles.chartPlot}>
-							<div className={styles.chartGrid} aria-hidden="true" />
-							<div className={styles.chart} role="img" aria-labelledby={headingId} data-range={range}>
-								{buckets.map((bucket) => {
-									const total = bucketTotal(bucket, series);
-									return (
-										<div
-											key={bucket.key}
-											className={styles.bar}
-											style={{ height: `${(total / max) * 100}%` }}
-											title={`${bucket.label}: ${formatNumber(total)}`}
-										>
-											{series.map((key) =>
-												bucket.values[key.id] ? (
-													<div
-														key={key.id}
-														className={TREND_TONES[key.tone]}
-														style={{
-															height: `${(bucket.values[key.id] / Math.max(1, total)) * 100}%`,
-														}}
-													/>
-												) : null,
-											)}
-										</div>
-									);
-								})}
+						<div className={styles.chartArea}>
+							<div className={styles.chartYAxis} aria-hidden="true">
+								<span>{formatNumber(max)}</span>
+								<span>{formatNumber(max / 2)}</span>
+								<span>{formatNumber(0)}</span>
 							</div>
-						</div>
-						<div className={styles.chartLabels} aria-hidden="true">
-							{buckets.map((bucket, index) => (
-								<span key={bucket.key}>{labelIndexes.has(index) ? bucket.label : ""}</span>
-							))}
+							<div className={styles.chartMain}>
+								<div className={styles.chartPlot}>
+									<div className={styles.chartGrid} aria-hidden="true" />
+									<div
+										className={styles.chart}
+										role="img"
+										aria-labelledby={headingId}
+										data-range={range}
+									>
+										{buckets.map((bucket) => {
+											const total = bucketTotal(bucket, series);
+											return (
+												<div
+													key={bucket.key}
+													className={styles.bar}
+													style={{ height: `${(total / max) * 100}%` }}
+													title={bucketTooltip(bucket, series, total)}
+												>
+													{series.map((key) =>
+														bucket.values[key.id] ? (
+															<div
+																key={key.id}
+																className={TREND_TONES[key.tone]}
+																style={{
+																	height: `${(bucket.values[key.id] / Math.max(1, total)) * 100}%`,
+																}}
+															/>
+														) : null,
+													)}
+												</div>
+											);
+										})}
+									</div>
+								</div>
+								<div className={styles.chartLabels} aria-hidden="true">
+									{buckets.map((bucket, index) => {
+										const wide = wideLabelIndexes.has(index);
+										const narrow = narrowLabelIndexes.has(index);
+										return (
+											<span key={bucket.key}>
+												{wide || narrow ? (
+													<span
+														className={
+															wide && narrow
+																? undefined
+																: wide
+																	? styles.labelWide
+																	: styles.labelNarrow
+														}
+													>
+														{bucket.label}
+													</span>
+												) : null}
+											</span>
+										);
+									})}
+								</div>
+							</div>
 						</div>
 						<div className={styles.legend}>
 							{series.map((key) => (

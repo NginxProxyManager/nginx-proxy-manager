@@ -1,15 +1,29 @@
-import { IconActivity, IconAlertTriangle, IconDatabaseExport, IconServerOff, IconShieldSearch } from "@tabler/icons-react";
+import {
+	IconActivity,
+	IconAlertTriangle,
+	IconDatabaseExport,
+	IconServerOff,
+	IconShieldSearch,
+} from "@tabler/icons-react";
 import cn from "classnames";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { DashboardRange, DashboardReport, DashboardSeriesPoint } from "src/api/backend";
-import { AccessListFilter, Button, Loading, MetricCard, MetricGrid, TrendChart, type TrendSeriesKey } from "src/components";
+import {
+	AccessListFilter,
+	Button,
+	Loading,
+	MetricCard,
+	MetricGrid,
+	RangeSelector,
+	TrendChart,
+	type TrendSeriesKey,
+} from "src/components";
 import { useDashboardReport, useSecurityFindings } from "src/hooks";
-import { getLocale, T } from "src/locale";
+import { getLocale, intl, T } from "src/locale";
 import { formatBytes, formatNumber } from "src/modules/Format";
+import { securityFindings, urgentCount } from "src/modules/SecurityFindings";
 import styles from "./Dashboard.module.css";
-
-const RANGES: DashboardRange[] = ["24h", "7d", "30d"];
 
 const formatBucketLabel = (bucketStart: number, range: DashboardRange): string => {
 	try {
@@ -59,6 +73,24 @@ const fillSeriesGaps = (
 	});
 };
 
+const eventsHref = (range: DashboardRange, params: Record<string, string | number | undefined>) => {
+	const search = new URLSearchParams({ tab: "events", range });
+	for (const [key, value] of Object.entries(params)) {
+		if (value !== undefined && value !== "") search.set(key, String(value));
+	}
+	return `/logs?${search.toString()}`;
+};
+
+const formatShare = (count: number, total: number): string | undefined => {
+	if (total <= 0) return undefined;
+	const ratio = count / total;
+	try {
+		return new Intl.NumberFormat(getLocale(), { style: "percent", maximumFractionDigits: 1 }).format(ratio);
+	} catch {
+		return `${(ratio * 100).toFixed(1)}%`;
+	}
+};
+
 const SecurityTrafficDashboard = () => {
 	const [range, setRange] = useState<DashboardRange>("24h");
 	const [accessListId, setAccessListId] = useState<number | undefined>(undefined);
@@ -89,19 +121,7 @@ const SecurityTrafficDashboard = () => {
 						</span>
 					)}
 					<AccessListFilter value={accessListId} onChange={setAccessListId} />
-					<div className={styles.rangeGroup} role="group" aria-labelledby="security-traffic-heading">
-						{RANGES.map((value) => (
-							<button
-								key={value}
-								type="button"
-								className={cn(styles.rangeButton, range === value && styles.rangeButtonSelected)}
-								aria-pressed={range === value}
-								onClick={() => setRange(value)}
-							>
-								<T id={`dashboard.range.${value}`} />
-							</button>
-						))}
-					</div>
+					<RangeSelector value={range} onChange={setRange} />
 				</div>
 			</div>
 
@@ -188,11 +208,12 @@ const OpenFindings = ({ range, accessListId }: { range: DashboardRange; accessLi
 	if (!data) {
 		return null;
 	}
-	const urgent = data.counts.critical + data.counts.high;
+	const open = securityFindings(data);
+	const urgent = urgentCount(open);
 	return (
 		<MetricCard
 			label={<T id="dashboard.metrics.open-findings" />}
-			value={formatNumber(data.findings.length)}
+			value={formatNumber(open.length)}
 			hint={urgent ? <T id="dashboard.metrics.urgent-findings" data={{ count: urgent }} /> : undefined}
 			icon={<IconShieldSearch aria-hidden="true" />}
 			tone={urgent ? "orange" : "green"}
@@ -203,6 +224,8 @@ const OpenFindings = ({ range, accessListId }: { range: DashboardRange; accessLi
 
 const Summary = ({ report, accessListId }: SectionProps & { accessListId?: number }) => {
 	const { traffic } = report;
+	const clientErrorShare = formatShare(traffic.status4xx, traffic.requests);
+	const serverErrorShare = formatShare(traffic.status5xx, traffic.requests);
 	return (
 		<section aria-labelledby="metrics-summary-heading">
 			<h4 id="metrics-summary-heading" className={styles.sectionLabel}>
@@ -224,19 +247,29 @@ const Summary = ({ report, accessListId }: SectionProps & { accessListId?: numbe
 				<MetricCard
 					label={<T id="dashboard.metrics.client-errors" />}
 					value={formatNumber(traffic.status4xx)}
+					hint={
+						clientErrorShare ? (
+							<T id="dashboard.metrics.errors-share" data={{ percent: clientErrorShare }} />
+						) : undefined
+					}
 					icon={<IconAlertTriangle aria-hidden="true" />}
 					tone="yellow"
 				/>
 				<MetricCard
 					label={<T id="dashboard.metrics.server-errors" />}
 					value={formatNumber(traffic.status5xx)}
+					hint={
+						serverErrorShare ? (
+							<T id="dashboard.metrics.errors-share" data={{ percent: serverErrorShare }} />
+						) : undefined
+					}
 					icon={<IconServerOff aria-hidden="true" />}
 					tone="red"
 				/>
-			<OpenFindings range={report.range} accessListId={accessListId} />
-		</MetricGrid>
-	</section>
-);
+				<OpenFindings range={report.range} accessListId={accessListId} />
+			</MetricGrid>
+		</section>
+	);
 };
 
 const TREND_SERIES: TrendSeriesKey[] = [
@@ -271,42 +304,108 @@ const Trend = ({ series, range }: { series: DashboardSeriesPoint[]; range: Dashb
 	/>
 );
 
-const POSTURE_ROWS: { key: keyof DashboardReport["posture"]; id: string }[] = [
-	{ key: "enabled", id: "dashboard.posture.enabled" },
-	{ key: "disabled", id: "dashboard.posture.disabled" },
+const COVERAGE_ROWS: {
+	key: "certificateConfigured" | "forcedHttps" | "effectiveHsts" | "exploitRulesEnabled" | "accessControlled";
+	id: string;
+}[] = [
 	{ key: "certificateConfigured", id: "dashboard.posture.certificate-configured" },
 	{ key: "forcedHttps", id: "dashboard.posture.forced-https" },
 	{ key: "effectiveHsts", id: "dashboard.posture.effective-hsts" },
 	{ key: "exploitRulesEnabled", id: "dashboard.posture.exploit-rules" },
 	{ key: "accessControlled", id: "dashboard.posture.access-controlled" },
-	{ key: "certificatesExpiring", id: "dashboard.posture.certificates-expiring" },
-	{ key: "certificatesExpired", id: "dashboard.posture.certificates-expired" },
 ];
 
-const Posture = ({ report }: SectionProps) => (
-	<section className="card" aria-labelledby="metrics-posture-heading">
-		<div className="card-header">
-			<div>
-				<h4 id="metrics-posture-heading" className="card-title">
-					<T id="dashboard.posture.title" />
-				</h4>
-				<p className={cn("card-subtitle", styles.postureNote)}>
-					<T id="dashboard.posture.note" />
-				</p>
-			</div>
-		</div>
-		<dl className={cn("list-group list-group-flush", styles.postureList)}>
-			{POSTURE_ROWS.map((row) => (
-				<div key={row.key} className="list-group-item">
-					<dt>
-						<T id={row.id} />
-					</dt>
-					<dd className="mb-0">{formatNumber(report.posture[row.key])}</dd>
+const Posture = ({ report }: SectionProps) => {
+	const { posture } = report;
+	const total = posture.enabled + posture.disabled;
+	const attention = [
+		{
+			key: "certificatesExpired",
+			id: "dashboard.posture.certificates-expired",
+			count: posture.certificatesExpired,
+			className: styles.attentionRed,
+		},
+		{
+			key: "certificatesExpiring",
+			id: "dashboard.posture.certificates-expiring",
+			count: posture.certificatesExpiring,
+			className: styles.attentionYellow,
+		},
+		{
+			key: "disabled",
+			id: "dashboard.posture.disabled",
+			count: posture.disabled,
+			className: styles.attentionNeutral,
+		},
+	].filter((row) => row.count > 0);
+	const certificatesClear = posture.certificatesExpired === 0 && posture.certificatesExpiring === 0;
+	return (
+		<section className="card" aria-labelledby="metrics-posture-heading">
+			<div className="card-header">
+				<div>
+					<h4 id="metrics-posture-heading" className="card-title">
+						<T id="dashboard.posture.title" />
+					</h4>
+					<p className={cn("card-subtitle", styles.postureNote)}>
+						<T id="dashboard.posture.note" />
+					</p>
 				</div>
-			))}
-		</dl>
-	</section>
-);
+			</div>
+			<div className={cn("card-body", styles.postureBody)}>
+				<h5 className={styles.postureHeading}>
+					<T id="dashboard.posture.coverage" />
+				</h5>
+				<dl className={styles.coverageList}>
+					{COVERAGE_ROWS.map((row) => {
+						const count = posture[row.key];
+						const percent = total > 0 ? Math.min(100, Math.max(0, (count / total) * 100)) : 0;
+						return (
+							<div key={row.key} className={styles.coverageRow}>
+								<div className={styles.coverageLabel}>
+									<dt>
+										<T id={row.id} />
+									</dt>
+									<dd>
+										<T
+											id="dashboard.posture.of-total"
+											data={{
+												count: formatNumber(count),
+												total: formatNumber(total),
+											}}
+										/>
+									</dd>
+								</div>
+								<div className={styles.coverageBar} aria-hidden="true">
+									<div className={styles.coverageBarFill} style={{ width: `${percent}%` }} />
+								</div>
+							</div>
+						);
+					})}
+				</dl>
+				<h5 className={styles.postureHeading}>
+					<T id="dashboard.posture.attention" />
+				</h5>
+				{attention.length ? (
+					<dl className={styles.attentionList}>
+						{attention.map((row) => (
+							<div key={row.key} className={cn(styles.attentionRow, row.className)}>
+								<dt>
+									<T id={row.id} />
+								</dt>
+								<dd>{formatNumber(row.count)}</dd>
+							</div>
+						))}
+					</dl>
+				) : null}
+				{certificatesClear ? (
+					<p className={styles.attentionClear}>
+						<T id="dashboard.posture.all-clear" />
+					</p>
+				) : null}
+			</div>
+		</section>
+	);
+};
 
 const TopHosts = ({ report }: SectionProps) => (
 	<section className="card" aria-labelledby="metrics-top-hosts-heading">
@@ -346,7 +445,17 @@ const TopHosts = ({ report }: SectionProps) => (
 					<tbody>
 						{report.topHosts.map((host) => (
 							<tr key={host.id}>
-								<td className={styles.domainCell}>{host.domain}</td>
+								<td className={styles.domainCell}>
+									<Link
+										to={eventsHref(report.range, { proxyHostId: host.id })}
+										aria-label={intl.formatMessage(
+											{ id: "dashboard.metrics.view-events" },
+											{ source: host.domain },
+										)}
+									>
+										{host.domain}
+									</Link>
+								</td>
 								<td className="text-end">{formatNumber(host.requestCount)}</td>
 								<td className="text-end">{formatBytes(host.bytesSent)}</td>
 								<td className="text-end">{formatNumber(host.status4xx)}</td>
@@ -403,7 +512,17 @@ const TopSources = ({ report }: SectionProps) => (
 					<tbody>
 						{report.topSources.items.map((source) => (
 							<tr key={`${source.clientIp}-${source.proxyHostId}`}>
-								<td className="text-nowrap font-monospace">{source.clientIp}</td>
+								<td className="text-nowrap font-monospace">
+									<Link
+										to={eventsHref(report.range, { clientIp: source.clientIp })}
+										aria-label={intl.formatMessage(
+											{ id: "dashboard.metrics.view-events" },
+											{ source: source.clientIp },
+										)}
+									>
+										{source.clientIp}
+									</Link>
+								</td>
 								<td className={styles.domainCell}>{source.domain}</td>
 								<td className="text-end">{formatNumber(source.status4xx)}</td>
 								<td className="text-end">{formatNumber(source.status5xx)}</td>

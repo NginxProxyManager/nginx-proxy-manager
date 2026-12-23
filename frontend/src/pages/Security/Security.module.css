@@ -19,48 +19,175 @@
 	padding: 0.5rem 0.75rem;
 }
 
+.topBar {
+	height: 0.2rem;
+	margin-top: 0.25rem;
+	overflow: hidden;
+	border-radius: 1px;
+	background: var(--tblr-border-color-translucent);
+}
+
+.topBarFill {
+	height: 100%;
+	background: var(--tblr-secondary);
+	opacity: 0.55;
+}
+
 .findingList {
+	display: flex;
+	flex-direction: column;
+}
+
+.findingGroup + .findingGroup {
+	border-top: var(--tblr-border-width) solid var(--tblr-border-color);
+}
+
+.findingGroupRow {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 3rem;
+	padding: 0.55rem 1rem;
+}
+
+.findingGroupMain {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	gap: 0.35rem 0.6rem;
+	align-items: center;
+	min-width: 0;
+}
+
+.findingSubject {
+	overflow-wrap: anywhere;
+	font-size: 0.875rem;
+}
+
+.findingTitles {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+}
+
+.findingLastActive {
+	color: var(--tblr-secondary);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.disclosure {
+	flex: 0 0 auto;
+	padding: 0.2rem 0.35rem;
+	line-height: 1;
+}
+
+.disclosure svg {
+	transition: transform 120ms ease;
+}
+
+.disclosureOpen {
+	transform: rotate(180deg);
+}
+
+.findingGroupPanel {
 	display: grid;
 	gap: 0.75rem;
+	padding: 0.75rem 1rem 0.9rem;
+	border-top: var(--tblr-border-width) solid var(--tblr-border-color);
 }
 
-.finding {
-	padding: 0.85rem 1rem;
-	border: var(--tblr-border-width) solid var(--tblr-border-color);
-	border-radius: var(--tblr-border-radius);
+.findingDetail + .findingDetail {
+	padding-top: 0.75rem;
+	border-top: var(--tblr-border-width) solid var(--tblr-border-color-translucent);
 }
 
-.findingHead {
+.findingDetailHead {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5rem;
 	align-items: center;
-}
-
-.findingTitle {
-	margin: 0;
-	font-size: 1rem;
+	margin-bottom: 0.4rem;
 }
 
 .findingSummary {
-	margin: 0.4rem 0 0.6rem;
+	margin: 0;
 }
 
-.findingMeta {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-	gap: 0.25rem 1rem;
-	margin: 0 0 0.75rem;
+.findingMeta,
+.findingFacts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.15rem 1.25rem;
+	align-items: center;
+	margin: 0;
+	font-size: 0.8125rem;
+}
+
+.findingFacts > div {
+	display: flex;
+	gap: 0.35rem;
 }
 
 .findingMeta dt {
 	color: var(--tblr-secondary);
-	font-size: 0.6875rem;
-	font-weight: 600;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	font-weight: 400;
 }
 
 .findingMeta dd {
 	margin: 0;
+}
+
+.findingOperational {
+	border-top: var(--tblr-border-width) solid var(--tblr-border-color);
+}
+
+.findingOperationalHead {
+	padding: 0.75rem 1rem 0.5rem;
+}
+
+.findingOperationalHead h4 {
+	margin: 0;
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.findingOperationalHead p {
+	margin: 0.15rem 0 0;
+	color: var(--tblr-secondary);
+	font-size: 0.75rem;
+}
+
+.findingOperational .findingList {
+	border-top: var(--tblr-border-width) solid var(--tblr-border-color);
+}
+
+.findingTruncated {
+	padding: 0.75rem 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.disclosure svg {
+		transition: none;
+	}
+}
+
+@media (max-width: 575.98px) {
+	.findingGroupRow {
+		align-items: flex-start;
+		padding: 0.5rem 0.75rem;
+	}
+
+	.findingLastActive {
+		white-space: normal;
+	}
+
+	.findingGroupPanel {
+		padding: 0.65rem 0.75rem 0.75rem;
+	}
+
+	.findingOperationalHead {
+		padding: 0.65rem 0.75rem 0.45rem;
+	}
 }

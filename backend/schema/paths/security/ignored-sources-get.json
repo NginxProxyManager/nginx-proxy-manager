@@ -1,0 +1,38 @@
+{
+	"operationId": "securityIgnoredSources",
+	"summary": "List sources that never raise an alert",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"headers": {
+				"$ref": "./common.json#/headers"
+			},
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "array",
+						"items": {
+							"$ref": "../../components/security-ignored-source-object.json"
+						}
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "Invalid request"
+		},
+		"403": {
+			"description": "Administrator permission required"
+		}
+	}
+}

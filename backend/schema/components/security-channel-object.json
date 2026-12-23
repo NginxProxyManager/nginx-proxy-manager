@@ -1,0 +1,73 @@
+{
+	"type": "object",
+	"description": "A notification destination. The URL and token are write-only.",
+	"additionalProperties": false,
+	"required": [
+		"id",
+		"name",
+		"type",
+		"destination",
+		"has_secret",
+		"min_severity",
+		"enabled"
+	],
+	"properties": {
+		"id": {
+			"type": "integer"
+		},
+		"name": {
+			"type": "string"
+		},
+		"type": {
+			"type": "string",
+			"enum": [
+				"webhook",
+				"discord",
+				"slack",
+				"ntfy"
+			]
+		},
+		"destination": {
+			"type": "string",
+			"description": "Masked destination: scheme and host only.",
+			"example": "https://discord.com/\u2026"
+		},
+		"has_secret": {
+			"type": "boolean"
+		},
+		"min_severity": {
+			"type": "string",
+			"enum": [
+				"low",
+				"medium",
+				"high",
+				"critical"
+			]
+		},
+		"include_operational": {
+			"type": "boolean"
+		},
+		"enabled": {
+			"type": "boolean"
+		},
+		"last_success_at": {
+			"type": [
+				"integer",
+				"null"
+			]
+		},
+		"last_error_at": {
+			"type": [
+				"integer",
+				"null"
+			]
+		},
+		"last_error": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "Failure code such as timeout or http-404. Null after a successful delivery."
+		}
+	}
+}

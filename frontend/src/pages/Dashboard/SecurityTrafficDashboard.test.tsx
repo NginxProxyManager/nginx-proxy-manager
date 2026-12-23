@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import type { DashboardReport } from "src/api/backend";
+import type { DashboardReport, SecurityFinding, SecurityFindingReport } from "src/api/backend";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock the API layer so the component can be tested in isolation.
@@ -16,10 +16,34 @@ vi.mock("src/api/backend", async () => {
 	return { ...actual, getDashboardReport, getAccessLists, getSecurityFindings };
 });
 
-const { getDashboardReport } = await import("src/api/backend");
+const { getDashboardReport, getSecurityFindings } = await import("src/api/backend");
 // vi.mocked() restores the Mock typing needed for mockResolvedValue / toHaveBeenCalledWith.
 const mockedGetDashboardReport = vi.mocked(getDashboardReport);
+const mockedGetSecurityFindings = vi.mocked(getSecurityFindings);
 const SecurityTrafficDashboard = (await import("./SecurityTrafficDashboard")).default;
+
+const emptyFindingsReport = (): SecurityFindingReport => ({
+	range: "24h",
+	generatedAt: 0,
+	window: { from: 0, to: 0 },
+	counts: { low: 0, medium: 0, high: 0, critical: 0 },
+	truncated: false,
+	findings: [],
+});
+
+const finding = (overrides: Partial<SecurityFinding> = {}): SecurityFinding => ({
+	id: "f1",
+	type: "path_scanning",
+	severity: "high",
+	operational: false,
+	firstSeen: 1,
+	lastSeen: 2,
+	evidenceCount: 3,
+	subject: { clientIp: "203.0.113.9", proxyHostId: 1, hostDomain: "example.com" },
+	metrics: {},
+	filter: {},
+	...overrides,
+});
 
 const sampleReport = (): DashboardReport => ({
 	range: "24h",
@@ -100,6 +124,7 @@ const renderWithClient = () => {
 describe("SecurityTrafficDashboard", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockedGetSecurityFindings.mockResolvedValue(emptyFindingsReport());
 	});
 
 	afterEach(() => {
@@ -122,8 +147,8 @@ describe("SecurityTrafficDashboard", () => {
 		await waitFor(() => {
 			expect(screen.getAllByText("185,430").length).toBeGreaterThan(0);
 		});
-		// Posture counts render (not only color).
-		expect(screen.getAllByText("12").length).toBeGreaterThan(0);
+		// Posture coverage renders as "x of y" (not only color).
+		expect(screen.getAllByText("11 of 13").length).toBeGreaterThan(0);
 		expect(screen.getAllByText("example.com").length).toBeGreaterThan(0);
 		expect(screen.getByText("1xx informational")).toBeInTheDocument();
 		expect(screen.getByText("2xx success")).toBeInTheDocument();
@@ -278,5 +303,91 @@ describe("SecurityTrafficDashboard", () => {
 			expect(screen.getByText(/Traffic metrics collection is disabled/i)).toBeInTheDocument();
 			expect(screen.getByText("Security posture")).toBeInTheDocument();
 		});
+	});
+
+	it("counts only non-operational findings on the open findings tile", async () => {
+		mockedGetDashboardReport.mockResolvedValue(sampleReport());
+		mockedGetSecurityFindings.mockResolvedValue({
+			...emptyFindingsReport(),
+			findings: [
+				finding({ id: "security", operational: false, severity: "high" }),
+				finding({ id: "operational", operational: true, severity: "high" }),
+			],
+		});
+		renderWithClient();
+
+		await waitFor(() => {
+			expect(screen.getByText("Open findings")).toBeInTheDocument();
+		});
+		const tile = screen.getByText("Open findings").closest("a");
+		expect(tile).not.toBeNull();
+		expect(within(tile as HTMLElement).getByText("1")).toBeInTheDocument();
+		expect(within(tile as HTMLElement).getByText("1 needs attention")).toBeInTheDocument();
+	});
+
+	it("omits the open findings tile when the findings request fails", async () => {
+		mockedGetDashboardReport.mockResolvedValue(sampleReport());
+		mockedGetSecurityFindings.mockRejectedValue(new Error("findings unavailable"));
+		renderWithClient();
+
+		await waitFor(() => {
+			expect(screen.getAllByText("185,430").length).toBeGreaterThan(0);
+			expect(mockedGetSecurityFindings).toHaveBeenCalled();
+		});
+		await waitFor(() => {
+			expect(screen.queryByText("Open findings")).not.toBeInTheDocument();
+		});
+	});
+
+	it("links top hosts and observed client IPs to their events", async () => {
+		mockedGetDashboardReport.mockResolvedValue(sampleReport());
+		renderWithClient();
+
+		await waitFor(() => {
+			expect(screen.getAllByText("185,430").length).toBeGreaterThan(0);
+		});
+		expect(screen.getByRole("link", { name: "View events from example.com" })).toHaveAttribute(
+			"href",
+			"/logs?tab=events&range=24h&proxyHostId=1",
+		);
+		expect(screen.getByRole("link", { name: "View events from 203.0.113.25" })).toHaveAttribute(
+			"href",
+			"/logs?tab=events&range=24h&clientIp=203.0.113.25",
+		);
+	});
+
+	it("renders posture coverage when there are zero hosts", async () => {
+		const report = sampleReport();
+		report.posture = {
+			enabled: 0,
+			disabled: 0,
+			certificateConfigured: 0,
+			forcedHttps: 0,
+			effectiveHsts: 0,
+			exploitRulesEnabled: 0,
+			accessControlled: 0,
+			certificatesExpired: 0,
+			certificatesExpiring: 0,
+		};
+		mockedGetDashboardReport.mockResolvedValue(report);
+		renderWithClient();
+
+		await waitFor(() => {
+			expect(screen.getByText("Security posture")).toBeInTheDocument();
+		});
+		expect(screen.getAllByText("0 of 0").length).toBeGreaterThanOrEqual(5);
+		expect(screen.getByText("No expired or expiring certificates.")).toBeInTheDocument();
+		expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+	});
+
+	it("shows the error share of requests on the 4xx and 5xx tiles", async () => {
+		mockedGetDashboardReport.mockResolvedValue(sampleReport());
+		renderWithClient();
+
+		await waitFor(() => {
+			expect(screen.getAllByText("185,430").length).toBeGreaterThan(0);
+		});
+		expect(screen.getByText("1.5% of requests")).toBeInTheDocument();
+		expect(screen.getByText("0.1% of requests")).toBeInTheDocument();
 	});
 });

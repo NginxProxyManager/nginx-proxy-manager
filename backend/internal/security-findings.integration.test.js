@@ -7,6 +7,7 @@ import knex from "knex";
 import errs from "../lib/error.js";
 import { down as securityMigrationDown, up as securityMigrationUp } from "../migrations/20260813120000_security_events.js";
 import { down as progressMigrationDown, up as progressMigrationUp } from "../migrations/20260814120000_security_telemetry_progress.js";
+import { down as alertsMigrationDown, up as alertsMigrationUp } from "../migrations/20261223120000_security_alerts.js";
 
 let configureSecurityApiForTesting;
 let resetSecurityApiTestState;
@@ -63,6 +64,7 @@ before(async () => {
 	});
 	await securityMigrationUp(database);
 	await progressMigrationUp(database);
+	await alertsMigrationUp(database);
 	await database("proxy_host").insert([
 		{ id: 1, owner_user_id: 10, access_list_id: 5 },
 		{ id: 2, owner_user_id: 20, access_list_id: 0 },
@@ -78,6 +80,7 @@ beforeEach(async () => {
 
 after(async () => {
 	resetSecurityApiTestState();
+	await alertsMigrationDown(database);
 	await progressMigrationDown(database);
 	await securityMigrationDown(database);
 	await database.destroy();

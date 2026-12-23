@@ -1,0 +1,74 @@
+{
+	"operationId": "securityAlertUpdate",
+	"summary": "Change the status of a security alert",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "id",
+			"required": true,
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"example": 1
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"required": [
+						"status"
+					],
+					"additionalProperties": false,
+					"properties": {
+						"status": {
+							"type": "string",
+							"enum": [
+								"open",
+								"acknowledged",
+								"resolved"
+							]
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"headers": {
+				"$ref": "./common.json#/headers"
+			},
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../components/security-alert-object.json"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "Invalid request"
+		},
+		"403": {
+			"description": "Administrator permission required"
+		},
+		"404": {
+			"description": "Not found"
+		}
+	}
+}

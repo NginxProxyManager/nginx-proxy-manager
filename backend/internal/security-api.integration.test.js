@@ -227,6 +227,7 @@ describe("security API database-backed authorization and raw-log boundaries", ()
 		await updateRetention(access({ userId: 1, admin: true }), 7);
 		assert.equal((await database("setting").where("id", "security-event-retention-days").first()).value, "7");
 		assert.equal((await database("audit_log").where("action", "security.event-retention.update").first()).user_id, 1);
+		assert.match((await database("audit_log").where("action", "security.event-retention.update").first()).created_on, /^\d{4}-\d{2}-\d{2} \d{2}:/);
 		await database.schema.dropTable("audit_log");
 		await assert.rejects(() => updateRetention(access({ userId: 1, admin: true }), 365));
 		assert.equal((await database("setting").where("id", "security-event-retention-days").first()).value, "7");

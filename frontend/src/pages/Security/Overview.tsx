@@ -1,7 +1,7 @@
 import { IconAlertTriangle, IconShieldCheck, IconServer, IconUsers } from "@tabler/icons-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
-import type { SecurityCollectorHealth, SecurityCountItem, SecurityOverview, SecurityRange } from "src/api/backend";
+import type { SecurityCollectorHealth, SecurityOverview, SecurityRange } from "src/api/backend";
 import {
 	AccessListFilter,
 	LoadingPage,
@@ -13,9 +13,10 @@ import {
 	TrendChart,
 	type TrendSeriesKey,
 } from "src/components";
-import { useSecurityFindings, useSecurityOverview } from "src/hooks";
+import { useProxyHosts, useSecurityFindings, useSecurityOverview } from "src/hooks";
 import { getLocale, T } from "src/locale";
 import { formatDuration, formatNumber } from "src/modules/Format";
+import { securityFindings, urgentCount } from "src/modules/SecurityFindings";
 import Findings from "./Findings";
 import styles from "./Security.module.css";
 
@@ -112,66 +113,102 @@ const Collector = ({ health }: { health: SecurityCollectorHealth }) => {
 	);
 };
 
+const topHref = (
+	range: SecurityRange,
+	accessListId: number | undefined,
+	params: Record<string, string | number | undefined>,
+) => {
+	const search = new URLSearchParams({ tab: "events", range });
+	for (const [key, value] of Object.entries(params)) {
+		if (value !== undefined && value !== "") search.set(key, String(value));
+	}
+	if (accessListId !== undefined) search.set("accessListId", String(accessListId));
+	return `/logs?${search.toString()}`;
+};
+
 const Top = ({
 	title,
-	values,
-	field,
-	range,
-	accessListId,
+	items,
 }: {
 	title: string;
-	values: SecurityCountItem[];
-	field: "ruleId" | "clientIp";
-	range: SecurityRange;
-	accessListId?: number;
-}) => (
-	<section className="col-lg-6">
-		<div className="card h-100">
-			<div className="card-header">
-				<h3 className="card-title">
-					<T id={title} />
-				</h3>
+	items: { key: string; label: ReactNode; count: number; href: string }[];
+}) => {
+	const max = items.reduce((highest, item) => Math.max(highest, item.count), 0);
+	return (
+		<section className="col-lg-6">
+			<div className="card h-100">
+				<div className="card-header">
+					<h3 className="card-title">
+						<T id={title} />
+					</h3>
+				</div>
+				{items.length ? (
+					<div className="table-responsive">
+						<table className="table table-sm table-vcenter card-table">
+							<tbody>
+								{items.map((item) => (
+									<tr key={item.key}>
+										<td>
+											<Link to={item.href}>{item.label}</Link>
+											<div className={styles.topBar} aria-hidden="true">
+												<div
+													className={styles.topBarFill}
+													style={{ width: `${max > 0 ? (item.count / max) * 100 : 0}%` }}
+												/>
+											</div>
+										</td>
+										<td className="text-end">{formatNumber(item.count)}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				) : (
+					<div className="card-body">
+						<p className="text-secondary mb-0">
+							<T id="security.empty" />
+						</p>
+					</div>
+				)}
 			</div>
-			{values.length ? (
-				<div className="table-responsive">
-					<table className="table table-sm table-vcenter card-table">
-						<tbody>
-							{values.map((value) => (
-								<tr key={String(value[field])}>
-									<td>
-										<Link
-											to={`/logs?tab=events&range=${range}&${field}=${encodeURIComponent(String(value[field]))}${accessListId ? `&accessListId=${accessListId}` : ""}`}
-										>
-											{String(value[field])}
-										</Link>
-									</td>
-									<td className="text-end">{formatNumber(value.count)}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			) : (
-				<div className="card-body">
-					<p className="text-secondary mb-0">
-						<T id="security.empty" />
-					</p>
-				</div>
-			)}
-		</div>
-	</section>
-);
+		</section>
+	);
+};
 
 function Overview() {
 	const [range, setRange] = useState<SecurityRange>("24h");
 	const [accessListId, setAccessListId] = useState<number | undefined>(undefined);
 	const overview = useSecurityOverview(range, accessListId);
 	const findings = useSecurityFindings(range, accessListId);
+	const { data: hosts = [] } = useProxyHosts();
 	if (overview.isLoading) return <LoadingPage noLogo />;
 	if (overview.isError || !overview.data) return <QueryError onRetry={() => overview.refetch()} />;
 	const data = overview.data;
-	const open = findings.data?.findings.filter((finding) => !finding.operational) ?? [];
-	const urgent = open.filter((finding) => finding.severity === "critical" || finding.severity === "high").length;
+	const open = securityFindings(findings.data);
+	const urgent = urgentCount(open);
+	const hostLabel = (id: number | undefined) => {
+		if (id === undefined) return "—";
+		const host = hosts.find((item) => item.id === id);
+		return host?.domainNames.join(", ") || `#${id}`;
+	};
+	const sourceItems = data.topSources.map((item, index) => ({
+		key: `source:${item.clientIp ?? index}`,
+		label: item.clientIp ?? "—",
+		count: item.count,
+		href: topHref(range, accessListId, { clientIp: item.clientIp }),
+	}));
+	const ruleItems = data.topRules.map((item, index) => ({
+		key: `rule:${item.ruleId ?? index}`,
+		label: item.ruleId ?? "—",
+		count: item.count,
+		href: topHref(range, accessListId, { ruleId: item.ruleId }),
+	}));
+	const hostItems = data.topHosts.map((item, index) => ({
+		key: `host:${item.proxyHostId ?? index}`,
+		label: hostLabel(item.proxyHostId),
+		count: item.count,
+		href: topHref(range, accessListId, { proxyHostId: item.proxyHostId }),
+	}));
 
 	return (
 		<section aria-labelledby="security-overview-heading">
@@ -235,8 +272,9 @@ function Overview() {
 				/>
 			</div>
 			<div className="row row-cards mt-3">
-				<Top title="security.top-sources" values={data.topSources} field="clientIp" range={range} accessListId={accessListId} />
-				<Top title="security.top-rules" values={data.topRules} field="ruleId" range={range} accessListId={accessListId} />
+				<Top title="security.top-sources" items={sourceItems} />
+				<Top title="security.top-rules" items={ruleItems} />
+				<Top title="security.top-hosts" items={hostItems} />
 			</div>
 		</section>
 	);

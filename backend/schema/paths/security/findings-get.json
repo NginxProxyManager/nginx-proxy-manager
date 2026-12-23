@@ -1,7 +1,7 @@
 {
 	"operationId": "securityFindings",
 	"summary": "Behavioural security findings",
-	"description": "Patterns computed over the visible security events in the requested range: path scanning, credential brute force, rule-match campaigns, forced browsing, rate-limit tripping, scanner tooling, and operational 5xx spikes. Read-only; nothing here blocks or notifies.",
+	"description": "Patterns computed over the visible security events in the requested range: path scanning, credential brute force, rule-match campaigns, forced browsing, rate-limit tripping, scanner tooling, and operational 5xx spikes. Read-only; nothing here blocks. For administrators each finding carries the triage state of its stored alert.",
 	"tags": [
 		"security"
 	],

@@ -52,13 +52,110 @@
 }
 
 /* A URI or user agent can be kilobytes long; the row must not become the page. */
+.requestCell {
+	display: inline-flex;
+	gap: 0.35rem;
+	align-items: baseline;
+	max-width: 100%;
+	min-width: 0;
+	overflow: hidden;
+	vertical-align: bottom;
+}
+
+.requestMethod {
+	flex: 0 0 auto;
+	color: var(--tblr-secondary);
+	font-size: 0.75rem;
+	text-transform: uppercase;
+}
+
 .uriCell {
 	display: inline-block;
-	max-width: 22rem;
+	max-width: 100%;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	vertical-align: bottom;
+}
+
+.hostCell {
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: bottom;
+}
+
+.eventsTable {
+	min-width: 0;
+}
+
+.eventsTable table {
+	table-layout: fixed;
+}
+
+.colTime {
+	width: 12.5rem;
+}
+
+.colSeverity {
+	width: 6rem;
+}
+
+.colStatus {
+	width: 4rem;
+}
+
+.colSource {
+	width: 8.5rem;
+}
+
+.colHost {
+	width: 9rem;
+}
+
+.colRule {
+	width: 8.5rem;
+}
+
+.colDetails {
+	width: 7rem;
+}
+
+@media (max-width: 767.98px) {
+	.eventsTable table {
+		min-width: 68rem;
+	}
+}
+
+.filterButton {
+	display: inline-block;
+	max-width: 100%;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	background: none;
+	color: var(--tblr-link-color);
+	font-size: inherit;
+	line-height: inherit;
+	text-align: left;
+	text-decoration: none;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: bottom;
+	cursor: pointer;
+}
+
+.filterButton:hover {
+	text-decoration: underline;
+}
+
+.filterButton:focus-visible {
+	outline: 2px solid var(--tblr-primary);
+	outline-offset: 2px;
+	border-radius: 2px;
 }
 
 .detailGrid {

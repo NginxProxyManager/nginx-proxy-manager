@@ -344,6 +344,9 @@
 	"dashboard.metrics.urgent-findings": {
 		"defaultMessage": "{count, plural, other {# vajab tähelepanu}}"
 	},
+	"dashboard.posture.of-total": {
+		"defaultMessage": "{count} / {total}"
+	},
 	"dead-host": {
 		"defaultMessage": "404-host"
 	},
@@ -569,6 +572,9 @@
 	"logs.search-placeholder": {
 		"defaultMessage": "Otsi logist…"
 	},
+	"logs.sections": {
+		"defaultMessage": "Logide jaotised"
+	},
 	"logs.source": {
 		"defaultMessage": "Allikas"
 	},
@@ -652,6 +658,9 @@
 	},
 	"object.event.renewed": {
 		"defaultMessage": "Uuendatud: {object}"
+	},
+	"object.event.security.event-retention.update": {
+		"defaultMessage": "Turvasündmuste säilitusaega muudeti"
 	},
 	"object.event.updated": {
 		"defaultMessage": "Muudetud: {object}"
@@ -760,6 +769,21 @@
 	},
 	"save": {
 		"defaultMessage": "Salvesta"
+	},
+	"security-alert": {
+		"defaultMessage": "Turvahoiatus"
+	},
+	"security-channel": {
+		"defaultMessage": "Teavituskanal"
+	},
+	"security-ignored-source": {
+		"defaultMessage": "Eiratud allikas"
+	},
+	"security.alert-occurrences": {
+		"defaultMessage": "Avatud {count, plural, one {# kord} other {# korda}}"
+	},
+	"security.channel-delete-confirm": {
+		"defaultMessage": "Kustutada {name}? Hoiatusi sinna enam ei saadeta."
 	},
 	"security.finding.credential_brute_force.summary": {
 		"defaultMessage": "{source} esitas hosti {host} suhtes {count} volitamata päringut."

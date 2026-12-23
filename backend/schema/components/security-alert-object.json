@@ -1,0 +1,113 @@
+{
+	"type": "object",
+	"description": "A finding that is remembered, triaged, and announced.",
+	"required": [
+		"id",
+		"type",
+		"severity",
+		"status",
+		"subject",
+		"filter",
+		"evidence_count",
+		"first_seen",
+		"last_seen"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"id": {
+			"type": "integer"
+		},
+		"type": {
+			"type": "string",
+			"enum": [
+				"path_scanning",
+				"credential_brute_force",
+				"rule_match_campaign",
+				"forced_browsing",
+				"rate_limit_tripping",
+				"scanner_tooling",
+				"error_spike",
+				"collector_degraded"
+			]
+		},
+		"severity": {
+			"type": "string",
+			"enum": [
+				"low",
+				"medium",
+				"high",
+				"critical"
+			]
+		},
+		"status": {
+			"type": "string",
+			"enum": [
+				"open",
+				"acknowledged",
+				"resolved"
+			]
+		},
+		"operational": {
+			"type": "boolean"
+		},
+		"subject": {
+			"type": "object",
+			"properties": {
+				"client_ip": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"proxy_host_id": {
+					"type": [
+						"integer",
+						"null"
+					]
+				},
+				"host_domain": {
+					"type": [
+						"string",
+						"null"
+					]
+				}
+			}
+		},
+		"metrics": {
+			"type": "object",
+			"additionalProperties": {
+				"type": "number"
+			}
+		},
+		"filter": {
+			"type": [
+				"object",
+				"null"
+			],
+			"description": "Event filter that reproduces the evidence, or null when the alert is not about events."
+		},
+		"evidence_count": {
+			"type": "integer"
+		},
+		"occurrences": {
+			"type": "integer",
+			"description": "How many times this pattern has opened, including the current one."
+		},
+		"first_seen": {
+			"type": "integer"
+		},
+		"last_seen": {
+			"type": "integer"
+		},
+		"status_changed_at": {
+			"type": "integer"
+		},
+		"status_changed_by": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "User name, or null when the system changed the status."
+		}
+	}
+}

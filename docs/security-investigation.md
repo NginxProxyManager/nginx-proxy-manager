@@ -4,7 +4,7 @@ The top-level **Security** page turns locally generated Nginx telemetry into an 
 
 Two pages, with a deliberate division:
 
-- **Security** — findings and analysis. What stands out, why, and a link to the evidence.
+- **Security** — findings, alerts, and analysis. What stands out, why, and a link to the evidence.
 - **Logs** — the explorer. Event search with filters, and the raw Nginx logs behind them.
 
 Anything that answers "show me the records themselves" lives under **Logs**. Links to the old `Security → Events` and `Security → Raw Logs` tabs redirect there and keep their filters.
@@ -70,6 +70,45 @@ Findings are computed on read from the same indexes the event list uses and neve
 
 Reports return at most 20 findings per detector and 60 overall. `truncated=true` signals either limit. Severity `counts` describe only the returned findings (including findings marked operational), not an uncapped total; when truncated, their sum is a lower bound on all qualifying findings.
 
+The Overview groups findings by source, so one address that trips three detectors is one row. Operational findings are listed separately and are not in the "open findings" count on either the Security page or the dashboard.
+
+## Alerts
+
+A finding is recomputed every time someone looks. An **alert** is the same finding remembered: it is announced once, has a status, and can be closed. Alerts are for administrators only, because one alert counts a source's activity across every host. Other users keep the findings page, limited to the hosts they can see.
+
+Every minute NSPM runs the finding detectors over the last 24 hours and compares the result with the stored alerts:
+
+| Situation | What happens |
+| --- | --- |
+| A new pattern | Opens an alert and notifies. |
+| More of the same | Updates the evidence count. No new notification. |
+| Severity rises | Notifies again. An acknowledged alert goes back to open. |
+| 24 hours without activity | Resolves by itself. |
+| Activity after an alert was resolved | Reopens and notifies, at most once an hour unless it is worse than before. After a manual resolve, activity has 30 minutes to stop first. |
+
+There is one alert per pattern and subject. A recurrence reopens it and raises its count. Resolved alerts are kept for the event-retention period.
+
+**Collection stopped** is also an alert, raised when the collector has not completed a cycle for 15 minutes or has paused at a storage limit. It is operational, so a channel receives it only with **Include operational alerts** on.
+
+Alerts depend on the thresholds in the findings table, so slow activity below them does not raise one. Nothing here blocks traffic.
+
+### Ignored sources
+
+An ignored address never raises an alert. Use it for an uptime monitor or your own scanner. Its events are still recorded and still appear in findings, so an address that is ignored by mistake can still be found. Exact addresses only; ranges are not accepted.
+
+### Notification channels
+
+Channels are set up in **Security → Configuration**: a generic JSON webhook, Discord, Slack-compatible webhooks, and ntfy. Each has a minimum severity. Everything due at once goes out as one message.
+
+- **What is sent:** the pattern, severity, source address, proxy host name, event count, and times. Request URLs, query strings, user agents, and referrers are never sent.
+- **Credentials:** the destination URL and bearer token are write-only. The API returns only the scheme and host, and neither value is written to the audit log or application log. They are stored unencrypted in the NSPM database, like DNS provider credentials, so protect the database and its backups. Changing the destination host requires entering the token again.
+- **Destinations:** loopback, link-local, and cloud metadata addresses are refused, and the check is repeated on the resolved address at each delivery. Private LAN addresses are allowed so a local ntfy server works. Redirects are not followed and TLS certificates must be valid. `HTTP_PROXY` and `HTTPS_PROXY` are not used.
+- **Failures:** retried after 1, 5, 15, 60, and 180 minutes, then dropped. The alert stays on the page, and the channel shows its last failure.
+
+Set `SECURITY_ALERTS_ENABLED=false` to stop evaluating and sending alerts. Findings are unaffected.
+
+## Collected fields
+
 Detailed records include the full URI and query string, request method and protocol, interpreted client IP, immediate peer IP and port, status/upstream status, sizes and timing, TLS metadata, user agent, referrer, and Nginx error text. NSPM does **not** collect request bodies, cookies, `Authorization` values, or arbitrary request headers.
 
 Full query strings can contain credentials or tokens. Security API responses use `private, no-store`, and the UI keeps free-text searches out of browser page history, but operators should still avoid placing secrets in URLs.
@@ -79,6 +118,7 @@ Full query strings can contain credentials or tokens. Security API responses use
 Backend authorization is authoritative:
 
 - Administrators can investigate all current hosts, deleted/orphaned event records, and allowlisted global/fallback HTTP logs.
+- Alerts, notification channels, and ignored sources are administrator only.
 - Other users require proxy-host `view`. Visibility `all` grants access to current active proxy hosts; owner-scoped visibility is filtered by current `owner_user_id`.
 - Host/domain/owner snapshots preserve context but never grant access.
 - Raw-log APIs accept host/global identifiers, log kind, and rotation—not filesystem paths.

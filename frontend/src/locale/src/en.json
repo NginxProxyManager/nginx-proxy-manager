@@ -362,6 +362,9 @@
 	"dashboard.metrics.error-retry": {
 		"defaultMessage": "Retry"
 	},
+	"dashboard.metrics.errors-share": {
+		"defaultMessage": "{percent} of requests"
+	},
 	"dashboard.metrics.host": {
 		"defaultMessage": "Host"
 	},
@@ -428,8 +431,17 @@
 	"dashboard.metrics.urgent-findings": {
 		"defaultMessage": "{count, plural, one {# needs attention} other {# need attention}}"
 	},
+	"dashboard.metrics.view-events": {
+		"defaultMessage": "View events from {source}"
+	},
 	"dashboard.posture.access-controlled": {
 		"defaultMessage": "Access list"
+	},
+	"dashboard.posture.all-clear": {
+		"defaultMessage": "No expired or expiring certificates."
+	},
+	"dashboard.posture.attention": {
+		"defaultMessage": "Needs attention"
 	},
 	"dashboard.posture.certificate-configured": {
 		"defaultMessage": "Certificate configured"
@@ -439,6 +451,9 @@
 	},
 	"dashboard.posture.certificates-expiring": {
 		"defaultMessage": "Certificates expiring (30d)"
+	},
+	"dashboard.posture.coverage": {
+		"defaultMessage": "Coverage"
 	},
 	"dashboard.posture.disabled": {
 		"defaultMessage": "Disabled hosts"
@@ -457,6 +472,9 @@
 	},
 	"dashboard.posture.note": {
 		"defaultMessage": "Configuration observations for visible proxy hosts. These are counts, not a security score."
+	},
+	"dashboard.posture.of-total": {
+		"defaultMessage": "{count} of {total}"
 	},
 	"dashboard.posture.title": {
 		"defaultMessage": "Security posture"
@@ -695,6 +713,9 @@
 	"logs.search-placeholder": {
 		"defaultMessage": "Search log…"
 	},
+	"logs.sections": {
+		"defaultMessage": "Log sections"
+	},
 	"logs.source": {
 		"defaultMessage": "Source"
 	},
@@ -778,6 +799,9 @@
 	},
 	"object.event.renewed": {
 		"defaultMessage": "Renewed {object}"
+	},
+	"object.event.security.event-retention.update": {
+		"defaultMessage": "Updated security event retention"
 	},
 	"object.event.updated": {
 		"defaultMessage": "Updated {object}"
@@ -887,11 +911,188 @@
 	"save": {
 		"defaultMessage": "Save"
 	},
+	"security-alert": {
+		"defaultMessage": "Security Alert"
+	},
+	"security-channel": {
+		"defaultMessage": "Notification Channel"
+	},
+	"security-ignored-source": {
+		"defaultMessage": "Ignored Source"
+	},
 	"security.admin-only": {
 		"defaultMessage": "Security configuration is available to administrators only."
 	},
+	"security.alert-acknowledge": {
+		"defaultMessage": "Acknowledge"
+	},
+	"security.alert-auto-resolved": {
+		"defaultMessage": "Resolved automatically, {time}"
+	},
+	"security.alert-changed-by": {
+		"defaultMessage": "{status} by {user}, {time}"
+	},
+	"security.alert-ignore-source": {
+		"defaultMessage": "Ignore source"
+	},
+	"security.alert-occurrences": {
+		"defaultMessage": "Opened {count, plural, one {# time} other {# times}}"
+	},
+	"security.alert-reopen": {
+		"defaultMessage": "Reopen"
+	},
+	"security.alert-resolve": {
+		"defaultMessage": "Resolve"
+	},
+	"security.alert-status": {
+		"defaultMessage": "Alert status"
+	},
+	"security.alert-status.acknowledged": {
+		"defaultMessage": "Acknowledged"
+	},
+	"security.alert-status.open": {
+		"defaultMessage": "Open"
+	},
+	"security.alert-status.resolved": {
+		"defaultMessage": "Resolved"
+	},
+	"security.alert-updated": {
+		"defaultMessage": "Alert updated."
+	},
+	"security.alerts": {
+		"defaultMessage": "Alerts"
+	},
+	"security.alerts-add-channel": {
+		"defaultMessage": "Set up notifications"
+	},
+	"security.alerts-empty.acknowledged": {
+		"defaultMessage": "No acknowledged alerts."
+	},
+	"security.alerts-empty.open": {
+		"defaultMessage": "Nothing needs attention."
+	},
+	"security.alerts-empty.resolved": {
+		"defaultMessage": "No resolved alerts in the retention period."
+	},
+	"security.alerts-no-channels": {
+		"defaultMessage": "Alerts are only shown here. Add a notification channel to be told when one opens."
+	},
+	"security.alerts-note": {
+		"defaultMessage": "Patterns that crossed a threshold in the last 24 hours. An alert resolves itself after 24 quiet hours and reopens if the activity returns."
+	},
 	"security.all": {
 		"defaultMessage": "All"
+	},
+	"security.channel": {
+		"defaultMessage": "Channel"
+	},
+	"security.channel-add": {
+		"defaultMessage": "Add channel"
+	},
+	"security.channel-delete": {
+		"defaultMessage": "Delete channel"
+	},
+	"security.channel-delete-confirm": {
+		"defaultMessage": "Delete {name}? Alerts will no longer be sent there."
+	},
+	"security.channel-deleted": {
+		"defaultMessage": "Channel deleted."
+	},
+	"security.channel-delivered": {
+		"defaultMessage": "Delivered {time}"
+	},
+	"security.channel-disabled": {
+		"defaultMessage": "Disabled"
+	},
+	"security.channel-edit": {
+		"defaultMessage": "Edit channel"
+	},
+	"security.channel-enabled": {
+		"defaultMessage": "Enabled"
+	},
+	"security.channel-error.connection-failed": {
+		"defaultMessage": "the connection failed"
+	},
+	"security.channel-error.destination-not-allowed": {
+		"defaultMessage": "the address is not allowed"
+	},
+	"security.channel-error.dns-failed": {
+		"defaultMessage": "the host name could not be resolved"
+	},
+	"security.channel-error.http": {
+		"defaultMessage": "the destination answered with HTTP {status}"
+	},
+	"security.channel-error.timeout": {
+		"defaultMessage": "the destination did not answer in time"
+	},
+	"security.channel-error.tls-failed": {
+		"defaultMessage": "the certificate could not be verified"
+	},
+	"security.channel-failed": {
+		"defaultMessage": "Failed {time}: {reason}"
+	},
+	"security.channel-min-severity": {
+		"defaultMessage": "Minimum severity"
+	},
+	"security.channel-name": {
+		"defaultMessage": "Name"
+	},
+	"security.channel-never": {
+		"defaultMessage": "Nothing sent yet"
+	},
+	"security.channel-operational": {
+		"defaultMessage": "Include operational alerts"
+	},
+	"security.channel-operational-help": {
+		"defaultMessage": "Server error spikes and collection failures."
+	},
+	"security.channel-saved": {
+		"defaultMessage": "Channel saved."
+	},
+	"security.channel-secret": {
+		"defaultMessage": "Bearer token (optional)"
+	},
+	"security.channel-secret-clear": {
+		"defaultMessage": "Remove the stored token"
+	},
+	"security.channel-secret-keep": {
+		"defaultMessage": "Leave blank to keep the current token"
+	},
+	"security.channel-test": {
+		"defaultMessage": "Send test"
+	},
+	"security.channel-test-failed": {
+		"defaultMessage": "Test message was not delivered: {reason}"
+	},
+	"security.channel-test-success": {
+		"defaultMessage": "Test message delivered."
+	},
+	"security.channel-type": {
+		"defaultMessage": "Type"
+	},
+	"security.channel-type.discord": {
+		"defaultMessage": "Discord"
+	},
+	"security.channel-type.ntfy": {
+		"defaultMessage": "ntfy"
+	},
+	"security.channel-type.slack": {
+		"defaultMessage": "Slack or compatible"
+	},
+	"security.channel-type.webhook": {
+		"defaultMessage": "Webhook (JSON)"
+	},
+	"security.channel-url": {
+		"defaultMessage": "Destination URL"
+	},
+	"security.channel-url-help": {
+		"defaultMessage": "The URL is stored on this server and never shown again. Loopback and link-local addresses are refused."
+	},
+	"security.channel-url-http": {
+		"defaultMessage": "This address uses plain HTTP, so the message and any token are sent unencrypted."
+	},
+	"security.channel-url-keep": {
+		"defaultMessage": "Leave blank to keep the current URL ({destination})"
 	},
 	"security.collector-available": {
 		"defaultMessage": "Available"
@@ -962,6 +1163,18 @@
 	"security.evidence-count": {
 		"defaultMessage": "Evidence"
 	},
+	"security.filter-by": {
+		"defaultMessage": "Filter by {value}"
+	},
+	"security.finding-details": {
+		"defaultMessage": "Details for {subject}"
+	},
+	"security.finding.collector_degraded": {
+		"defaultMessage": "Security collection stopped"
+	},
+	"security.finding.collector_degraded.summary": {
+		"defaultMessage": "Security events are not being collected, so new attacks would not raise an alert. Check collector health on the overview."
+	},
 	"security.finding.credential_brute_force": {
 		"defaultMessage": "Credential brute force"
 	},
@@ -984,7 +1197,7 @@
 		"defaultMessage": "Path scanning"
 	},
 	"security.finding.path_scanning.summary": {
-		"defaultMessage": "{source} requested {uris} distinct missing paths across {hosts, plural, one {# proxy host} other {# proxy hosts}}."
+		"defaultMessage": "{source} requested {uris} distinct missing paths across {hosts, plural, =0 {no configured proxy host} one {# proxy host} other {# proxy hosts}}."
 	},
 	"security.finding.rate_limit_tripping": {
 		"defaultMessage": "Rate limit tripping"
@@ -1013,6 +1226,12 @@
 	"security.findings-note": {
 		"defaultMessage": "Patterns computed over the collected events. Each one is a claim worth a look, not proof of compromise."
 	},
+	"security.findings-operational": {
+		"defaultMessage": "Operational"
+	},
+	"security.findings-operational-note": {
+		"defaultMessage": "Service health rather than attacks. Not counted as findings."
+	},
 	"security.findings-truncated": {
 		"defaultMessage": "Only the most severe findings are shown. Narrow the time range to see the rest."
 	},
@@ -1037,8 +1256,47 @@
 	"security.hosts-upgraded": {
 		"defaultMessage": "Proxy hosts with security logging"
 	},
+	"security.ignore-source-body": {
+		"defaultMessage": "Its active alerts are resolved and it will not raise new ones. Its requests are still recorded and still appear in findings."
+	},
+	"security.ignore-source-confirm": {
+		"defaultMessage": "Ignore source"
+	},
+	"security.ignore-source-note": {
+		"defaultMessage": "Reason (optional)"
+	},
+	"security.ignore-source-title": {
+		"defaultMessage": "Ignore {source}?"
+	},
+	"security.ignored-source-add": {
+		"defaultMessage": "Add source"
+	},
+	"security.ignored-source-added": {
+		"defaultMessage": "Source ignored."
+	},
+	"security.ignored-source-note": {
+		"defaultMessage": "Reason"
+	},
+	"security.ignored-source-remove": {
+		"defaultMessage": "Stop ignoring {source}"
+	},
+	"security.ignored-source-removed": {
+		"defaultMessage": "Source is no longer ignored."
+	},
+	"security.ignored-sources": {
+		"defaultMessage": "Ignored sources"
+	},
+	"security.ignored-sources-empty": {
+		"defaultMessage": "No sources are ignored."
+	},
+	"security.ignored-sources-note": {
+		"defaultMessage": "Addresses that never raise an alert, such as an uptime monitor or your own scanner. Exact addresses only."
+	},
 	"security.ingested-at": {
 		"defaultMessage": "Ingested at"
+	},
+	"security.last-active": {
+		"defaultMessage": "Last active {time}"
 	},
 	"security.last-seen": {
 		"defaultMessage": "Last seen"
@@ -1054,6 +1312,9 @@
 	},
 	"security.log-target": {
 		"defaultMessage": "Log target"
+	},
+	"security.logging-health": {
+		"defaultMessage": "Logging health"
 	},
 	"security.metadata-search": {
 		"defaultMessage": "Search URI, user agent, or referrer"
@@ -1084,6 +1345,15 @@
 	},
 	"security.nginx-upgrade-unknown": {
 		"defaultMessage": "The startup configuration check has not recorded a result yet."
+	},
+	"security.notifications": {
+		"defaultMessage": "Notifications"
+	},
+	"security.notifications-empty": {
+		"defaultMessage": "No channels yet. Alerts are only visible on the Alerts tab."
+	},
+	"security.notifications-note": {
+		"defaultMessage": "Where new, reopened, and escalated alerts are sent. Messages name the pattern, source address, and proxy host. They never include request URLs or user agents."
 	},
 	"security.open-findings": {
 		"defaultMessage": "Open findings"
@@ -1127,6 +1397,9 @@
 	"security.remote-user": {
 		"defaultMessage": "Remote user"
 	},
+	"security.request": {
+		"defaultMessage": "Request"
+	},
 	"security.request-bytes": {
 		"defaultMessage": "Request bytes"
 	},
@@ -1135,6 +1408,18 @@
 	},
 	"security.response-bytes": {
 		"defaultMessage": "Response bytes"
+	},
+	"security.retention": {
+		"defaultMessage": "Event retention"
+	},
+	"security.retention-confirm": {
+		"defaultMessage": "Events older than {days} days are deleted during the next cleanup cycle. This cannot be undone."
+	},
+	"security.retention-confirm-action": {
+		"defaultMessage": "Lower retention"
+	},
+	"security.retention-confirm-title": {
+		"defaultMessage": "Lower event retention?"
 	},
 	"security.retention-days": {
 		"defaultMessage": "Detailed event retention (days)"
@@ -1186,6 +1471,9 @@
 	},
 	"security.search-logs": {
 		"defaultMessage": "Search log text"
+	},
+	"security.sections": {
+		"defaultMessage": "Security sections"
 	},
 	"security.select-host": {
 		"defaultMessage": "Select a proxy host to browse its logs."
@@ -1294,6 +1582,9 @@
 	},
 	"security.view-evidence": {
 		"defaultMessage": "View evidence"
+	},
+	"security.view-source-events": {
+		"defaultMessage": "All events from this source"
 	},
 	"setting": {
 		"defaultMessage": "Setting"

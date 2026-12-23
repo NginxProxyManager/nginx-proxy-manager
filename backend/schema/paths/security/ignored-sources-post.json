@@ -1,0 +1,61 @@
+{
+	"operationId": "securityIgnoredSourceCreate",
+	"summary": "Ignore a source address",
+	"description": "Resolves active alerts about the address. Its events are still recorded and still appear in findings.",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"required": [
+						"client_ip"
+					],
+					"additionalProperties": false,
+					"properties": {
+						"client_ip": {
+							"type": "string",
+							"minLength": 2,
+							"maxLength": 64
+						},
+						"note": {
+							"type": "string",
+							"maxLength": 255
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"201": {
+			"description": "201 response",
+			"headers": {
+				"$ref": "./common.json#/headers"
+			},
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../components/security-ignored-source-object.json"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "Invalid request"
+		},
+		"403": {
+			"description": "Administrator permission required"
+		}
+	}
+}

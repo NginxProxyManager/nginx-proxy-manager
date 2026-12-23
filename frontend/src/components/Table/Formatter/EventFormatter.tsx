@@ -1,14 +1,22 @@
-import { IconArrowsCross, IconBolt, IconBoltOff, IconDisc, IconLock, IconShield, IconUser } from "@tabler/icons-react";
+import { IconArrowsCross, IconBolt, IconBoltOff, IconDisc, IconLock, IconShield, IconShieldSearch, IconUser } from "@tabler/icons-react";
 import cn from "classnames";
 import type { AuditLog } from "src/api/backend";
 import { useLocaleState } from "src/context";
-import { formatDateTime, T } from "src/locale";
+import { formatDateTime, intl, T } from "src/locale";
 
 const getEventValue = (event: AuditLog) => {
 	switch (event.objectType) {
 		case "access-list":
 		case "user":
+		case "security-channel":
+		case "security-ignored-source":
 			return event.meta?.name;
+		case "security-alert":
+			return [`security.finding.${event.meta?.type}`, `security.alert-status.${event.meta?.status}`]
+				.map((id) => intl.formatMessage({ id }))
+				.join(": ");
+		case "setting":
+			return event.meta?.retentionDays ?? "N/A";
 		case "proxy-host":
 		case "redirection-host":
 		case "dead-host":
@@ -57,6 +65,12 @@ const getIcon = (row: AuditLog) => {
 			break;
 		case "certificate":
 			ico = <IconShield size={16} className={c} />;
+			break;
+		case "security-alert":
+		case "security-channel":
+		case "security-ignored-source":
+		case "setting":
+			ico = <IconShieldSearch size={16} className={c} />;
 			break;
 	}
 

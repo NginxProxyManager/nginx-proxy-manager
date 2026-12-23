@@ -19,8 +19,10 @@ import { applyVisibleEvents, guardAggregateVisibility, parseAccessListId, rangeS
  * findings would add a write path, a retention policy, and a reconciliation
  * problem in exchange for nothing measurable.
  *
- * Nothing here blocks, rate-limits, or notifies. A finding is a claim that
- * something is worth a human look, with the evidence filter attached.
+ * Nothing here blocks or rate-limits. A finding is a claim that something is
+ * worth a human look, with the evidence filter attached. The alert engine
+ * (security-alerts.js) runs these same detectors on a timer and keeps the part
+ * worth remembering.
  */
 
 const findingsCache = registerSecurityCache(createMemo({ ttlMs: 30_000, maxEntries: 200 }));
@@ -72,6 +74,12 @@ const escalate = (severity) => SEVERITIES[Math.min(SEVERITIES.length - 1, SEVERI
  */
 const findingId = (type, key, range) => createHash("sha256").update([type, key, range].join("\u0000")).digest("hex").slice(0, 32);
 
+/**
+ * What a finding is about, without the window it was seen in. The alert engine
+ * keys on this: the same address scanning today and tomorrow is one alert.
+ */
+const findingFingerprint = ({ type, subject }) => createHash("sha256").update([type, subject.client_ip ?? "", subject.proxy_host_id ?? ""].join("\u0000")).digest("hex");
+
 const num = (value) => Number(value) || 0;
 const nullableNumber = (value) => (value === null || value === undefined ? null : Number(value));
 
@@ -96,20 +104,49 @@ const findings = async (access, range, accessListId) => {
 	const since = rangeSince(range);
 	const cacheKey = findingsCacheKey(actor, range, listId);
 	const cached = actor.admin ? findingsCache.read(cacheKey) : null;
-	if (cached) return cached;
+	if (cached) return withAlertState(cached);
 	const assertVisible = await guardAggregateVisibility(actor, listId);
+	const report = await detectFindings(actor, { range, since, listId });
+	await assertVisible();
+	return actor.admin ? withAlertState(findingsCache.write(cacheKey, report)) : report;
+};
 
+/**
+ * Attach triage state to an administrator's report. Read outside the memo, so
+ * acknowledging an alert shows on the next request rather than a TTL later.
+ */
+const withAlertState = async (report) => {
+	if (!report.findings.length) return report;
+	const fingerprints = new Map(report.findings.map((finding) => [finding.id, findingFingerprint(finding)]));
+	const rows = await securityDatabase()("security_alert").select("id", "status", "fingerprint").whereIn("fingerprint", [...new Set(fingerprints.values())]);
+	const alerts = new Map(rows.map((row) => [row.fingerprint, { id: Number(row.id), status: row.status }]));
+	return {
+		...report,
+		findings: report.findings.map((finding) => {
+			const alert = alerts.get(fingerprints.get(finding.id));
+			return alert ? { ...finding, alert } : finding;
+		}),
+	};
+};
+
+/**
+ * Run every detector for an already-authorized actor. Callers own the
+ * visibility decision; this only applies it.
+ */
+const detectFindings = async (actor, { range, since, listId = null, ignoredSources = [], perType = MAX_FINDINGS_PER_TYPE, total = MAX_FINDINGS }) => {
 	const db = securityDatabase();
 	const until = Date.now();
 	const window = { from: since, to: until };
 	const base = () => {
 		const query = applyVisibleEvents(db("security_event as e"), actor).whereBetween("e.occurred_at_ms", [since, until]).whereNot("e.event_type", OPERATIONAL_EVENT_TYPE);
+		// A null address belongs to no source, so it must survive NOT IN.
+		if (ignoredSources.length) query.andWhere((q) => q.whereNull("e.client_ip").orWhereNotIn("e.client_ip", ignoredSources));
 		return listId ? query.andWhere("p.access_list_id", listId) : query;
 	};
 	/** Every detector wants the same four aggregates; only the grouping differs. */
 	const withSpan = (query) => query.count("e.id as evidence_count").min("e.occurred_at_ms as first_seen").max("e.occurred_at_ms as last_seen");
 	// One sentinel group makes a per-detector cap observable without an unbounded result set.
-	const bySource = (query) => withSpan(query.whereNotNull("e.client_ip").select("e.client_ip").groupBy("e.client_ip")).orderBy("evidence_count", "desc").limit(MAX_FINDINGS_PER_TYPE + 1);
+	const bySource = (query) => withSpan(query.whereNotNull("e.client_ip").select("e.client_ip").groupBy("e.client_ip")).orderBy("evidence_count", "desc").limit(perType + 1);
 
 	const populations = await Promise.all([
 		bySource(base().where("e.status", 404))
@@ -127,7 +164,7 @@ const findings = async (access, range, accessListId) => {
 		)
 			.havingRaw("count(e.id) >= ?", [THRESHOLDS.bruteForceAttempts])
 			.orderBy("evidence_count", "desc")
-			.limit(MAX_FINDINGS_PER_TYPE + 1),
+			.limit(perType + 1),
 		bySource(base().where("e.event_type", "exploit_rule").whereNotNull("e.rule_id"))
 			.countDistinct("e.rule_id as distinct_rules")
 			.havingRaw("count(distinct e.rule_id) >= ?", [THRESHOLDS.campaignRules]),
@@ -153,9 +190,9 @@ const findings = async (access, range, accessListId) => {
 		),
 	]);
 	// The seventh query returns raw hourly buckets, not a capped finding population.
-	const [scanning, bruteForce, campaign, forcedBrowsing, rateLimited, scanners, errorBuckets] = populations.map((rows, index) => (index === 6 ? rows : rows.slice(0, MAX_FINDINGS_PER_TYPE)));
-	const spikes = errorSpikes(errorBuckets, { range, since, until });
-	const detectorTruncated = populations.slice(0, 6).some((rows) => rows.length > MAX_FINDINGS_PER_TYPE) || spikes.length > MAX_FINDINGS_PER_TYPE;
+	const [scanning, bruteForce, campaign, forcedBrowsing, rateLimited, scanners, errorBuckets] = populations.map((rows, index) => (index === 6 ? rows : rows.slice(0, perType)));
+	const spikes = errorSpikes(errorBuckets, { range, since, until, perType });
+	const detectorTruncated = populations.slice(0, 6).some((rows) => rows.length > perType) || spikes.length > perType;
 
 	const results = [
 		...scanning.map((row) =>
@@ -230,7 +267,7 @@ const findings = async (access, range, accessListId) => {
 				filter: { ...window, client_ip: row.client_ip, event_type: "exploit_rule", rule_category: "scanner" },
 			}),
 		),
-		...spikes.slice(0, MAX_FINDINGS_PER_TYPE),
+		...spikes.slice(0, perType),
 	];
 
 	/**
@@ -256,17 +293,15 @@ const findings = async (access, range, accessListId) => {
 		for (const finding of results) finding.filter = { ...finding.filter, access_list_id: listId };
 	}
 	results.sort((a, b) => rank(b) - rank(a) || b.evidence_count - a.evidence_count || a.id.localeCompare(b.id));
-	const returned = results.slice(0, MAX_FINDINGS);
-	const report = {
+	const returned = results.slice(0, total);
+	return {
 		range,
 		generated_at: until,
 		window,
 		counts: Object.fromEntries(SEVERITIES.map((severity) => [severity, returned.filter((finding) => finding.severity === severity).length])),
-		truncated: detectorTruncated || results.length > MAX_FINDINGS,
+		truncated: detectorTruncated || results.length > total,
 		findings: returned,
 	};
-	await assertVisible();
-	return actor.admin ? findingsCache.write(cacheKey, report) : report;
 };
 
 /**
@@ -279,7 +314,7 @@ const findings = async (access, range, accessListId) => {
  * Flagged operational: a 5xx spike is far more often a broken upstream than an
  * attack, so it must not inflate the security counts.
  */
-const errorSpikes = (buckets, { range, since, until }) => {
+const errorSpikes = (buckets, { range, since, until, perType }) => {
 	const perHost = new Map();
 	for (const row of buckets) {
 		const hostId = Number(row.proxy_host_id);
@@ -310,7 +345,7 @@ const errorSpikes = (buckets, { range, since, until }) => {
 			}),
 		);
 	}
-	return results.sort((a, b) => b.evidence_count - a.evidence_count).slice(0, MAX_FINDINGS_PER_TYPE + 1);
+	return results.sort((a, b) => b.evidence_count - a.evidence_count).slice(0, perType + 1);
 };
 
-export { findings, SEVERITIES, THRESHOLDS };
+export { detectFindings, findingFingerprint, findings, SEVERITIES, THRESHOLDS };

@@ -545,6 +545,9 @@
 	"logs.search-placeholder": {
 		"defaultMessage": "Tìm trong nhật ký…"
 	},
+	"logs.sections": {
+		"defaultMessage": "Các mục nhật ký"
+	},
 	"logs.source": {
 		"defaultMessage": "Nguồn"
 	},
@@ -625,6 +628,9 @@
 	},
 	"object.event.renewed": {
 		"defaultMessage": "Đã gia hạn {object}"
+	},
+	"object.event.security.event-retention.update": {
+		"defaultMessage": "Đã cập nhật thời gian lưu sự kiện bảo mật"
 	},
 	"object.event.updated": {
 		"defaultMessage": "Đã cập nhật {object}"
@@ -733,6 +739,15 @@
 	},
 	"save": {
 		"defaultMessage": "Lưu"
+	},
+	"security-alert": {
+		"defaultMessage": "Cảnh báo bảo mật"
+	},
+	"security-channel": {
+		"defaultMessage": "Kênh thông báo"
+	},
+	"security-ignored-source": {
+		"defaultMessage": "Nguồn bị bỏ qua"
 	},
 	"setting": {
 		"defaultMessage": "Cài đặt"

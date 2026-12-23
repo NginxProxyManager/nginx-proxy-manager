@@ -1,0 +1,112 @@
+.headerRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	align-items: flex-start;
+	justify-content: space-between;
+	width: 100%;
+}
+
+.headerText {
+	flex: 1 1 16rem;
+	min-width: 0;
+}
+
+.retentionRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: flex-end;
+}
+
+.retentionInput {
+	max-width: 9rem;
+}
+
+.sourceList {
+	display: flex;
+	flex-direction: column;
+}
+
+.sourceRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	align-items: flex-start;
+	justify-content: space-between;
+	padding: 0.75rem 1.25rem;
+}
+
+.sourceRow + .sourceRow {
+	border-top: var(--tblr-border-width) solid var(--tblr-border-color);
+}
+
+.sourceBody {
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+
+.sourceNote {
+	margin: 0.2rem 0 0;
+}
+
+.sourceMeta {
+	margin: 0.2rem 0 0;
+	color: var(--tblr-secondary);
+	font-size: 0.75rem;
+}
+
+.inlineForm {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: flex-end;
+	padding: 0.75rem 1.25rem;
+}
+
+.field {
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+
+.destination {
+	overflow-wrap: anywhere;
+}
+
+.channelHead {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	align-items: center;
+}
+
+.channelMeta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.15rem 0.75rem;
+	align-items: center;
+	margin-top: 0.25rem;
+	color: var(--tblr-secondary);
+	font-size: 0.75rem;
+}
+
+.severityMeta {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.channelState {
+	margin-top: 0.35rem;
+	font-size: 0.8125rem;
+}
+
+.channelActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
+
+.compactCardBody {
+	padding: 0.85rem 1.25rem;
+}

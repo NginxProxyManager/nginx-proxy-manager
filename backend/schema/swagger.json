@@ -316,6 +316,30 @@
 		"/security/logs": {
 			"get": { "$ref": "./paths/security/logs-get.json" }
 		},
+		"/security/alerts": {
+			"get": { "$ref": "./paths/security/alerts-get.json" }
+		},
+		"/security/alerts/{id}": {
+			"put": { "$ref": "./paths/security/alerts-id-put.json" }
+		},
+		"/security/channels": {
+			"get": { "$ref": "./paths/security/channels-get.json" },
+			"post": { "$ref": "./paths/security/channels-post.json" }
+		},
+		"/security/channels/{id}": {
+			"put": { "$ref": "./paths/security/channels-id-put.json" },
+			"delete": { "$ref": "./paths/security/channels-id-delete.json" }
+		},
+		"/security/channels/{id}/test": {
+			"post": { "$ref": "./paths/security/channels-id-test-post.json" }
+		},
+		"/security/ignored-sources": {
+			"get": { "$ref": "./paths/security/ignored-sources-get.json" },
+			"post": { "$ref": "./paths/security/ignored-sources-post.json" }
+		},
+		"/security/ignored-sources/{id}": {
+			"delete": { "$ref": "./paths/security/ignored-sources-id-delete.json" }
+		},
 		"/security/settings": {
 			"get": { "$ref": "./paths/security/settings-get.json" },
 			"put": { "$ref": "./paths/security/settings-put.json" }

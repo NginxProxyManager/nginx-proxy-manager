@@ -345,6 +345,76 @@ export interface SecurityFinding {
 	metrics: { distinctUris?: number; distinctHosts?: number; distinctRules?: number; baselinePerHour?: number; peakPerHour?: number };
 	/** Event filter that reproduces the evidence, ready to become a /logs query string. */
 	filter: SecurityEventFilters;
+	/** Triage state of the matching stored alert. Administrators only; absent when no alert exists yet. */
+	alert?: { id: number; status: SecurityAlertStatus };
+}
+
+export type SecurityAlertStatus = "open" | "acknowledged" | "resolved";
+export type SecurityAlertType = SecurityFindingType | "collector_degraded";
+
+/** A finding that is remembered: it has a lifecycle and can notify. Administrators only. */
+export interface SecurityAlert {
+	id: number;
+	type: SecurityAlertType;
+	severity: SecuritySeverity;
+	status: SecurityAlertStatus;
+	operational: boolean;
+	subject: SecurityFinding["subject"];
+	metrics: SecurityFinding["metrics"];
+	/** Evidence filter for /logs. Null for alerts that are not about events. */
+	filter: SecurityEventFilters | null;
+	evidenceCount: number;
+	/** How many times this pattern has opened, including the current one. */
+	occurrences: number;
+	firstSeen: number;
+	lastSeen: number;
+	statusChangedAt: number;
+	/** User name, or null when the system changed the status. */
+	statusChangedBy: string | null;
+}
+
+export interface SecurityAlertPage {
+	items: SecurityAlert[];
+	nextCursor: string | null;
+	/** Totals across every page. `urgent` is open alerts at high or critical, excluding operational ones. */
+	counts: Record<SecurityAlertStatus, number> & { urgent: number };
+}
+
+export type SecurityChannelType = "webhook" | "discord" | "slack" | "ntfy";
+
+export interface SecurityChannel {
+	id: number;
+	name: string;
+	type: SecurityChannelType;
+	/** Masked destination. The full URL is a credential and is never returned. */
+	destination: string;
+	hasSecret: boolean;
+	minSeverity: SecuritySeverity;
+	includeOperational: boolean;
+	enabled: boolean;
+	lastSuccessAt: number | null;
+	lastErrorAt: number | null;
+	/** A short code such as `timeout` or `http-404`; null once a delivery succeeds. */
+	lastError: string | null;
+}
+
+/** `url` and `secret` are write-only: omit them on update to keep the stored value; an empty `secret` clears it. */
+export interface SecurityChannelInput {
+	name: string;
+	type: SecurityChannelType;
+	url?: string;
+	secret?: string;
+	minSeverity: SecuritySeverity;
+	includeOperational: boolean;
+	enabled: boolean;
+}
+
+export interface SecurityIgnoredSource {
+	id: number;
+	clientIp: string;
+	note: string | null;
+	createdAt: number;
+	createdBy: string | null;
 }
 
 export interface SecurityFindingReport {

@@ -14,51 +14,88 @@ import styles from "./Logs.module.css";
 const toNumber = (value: string | null): number | undefined =>
 	value && /^\d+$/.test(value) ? Number(value) : undefined;
 
+type UpdateParams = (changes: Record<string, string | null>) => void;
+
 const columnHelper = createColumnHelper<Features, SecurityEvent>();
 
-const useColumns = () =>
+const FilterValue = ({
+	field,
+	value,
+	update,
+	mono,
+}: {
+	field: "clientIp" | "ruleId" | "status";
+	value: string | number | null | undefined;
+	update: UpdateParams;
+	mono?: boolean;
+}) => {
+	if (value === null || value === undefined || value === "") {
+		return <span className="text-secondary">—</span>;
+	}
+	const text = String(value);
+	return (
+		<button
+			type="button"
+			className={`${styles.filterButton} ${mono ? "font-monospace" : ""}`}
+			aria-label={intl.formatMessage({ id: "security.filter-by" }, { value: text })}
+			title={text}
+			onClick={() => update({ [field]: text, cursor: null })}
+		>
+			{text}
+		</button>
+	);
+};
+
+const useColumns = (update: UpdateParams) =>
 	useMemo(
 		() => [
 			columnHelper.accessor((row: any) => row.occurredAtMs, {
 				header: intl.formatMessage({ id: "security.time" }),
 				cell: (info) => <span className="text-nowrap">{formatDateTime(info.getValue())}</span>,
+				meta: { className: styles.colTime },
 			}),
 			columnHelper.accessor((row: any) => row.severity, {
 				header: intl.formatMessage({ id: "security.severity" }),
 				cell: (info) => <SeverityBadge severity={info.getValue()} />,
-				meta: { className: "w-1" },
-			}),
-			columnHelper.accessor((row: any) => row.eventType, {
-				header: intl.formatMessage({ id: "security.type" }),
-				cell: (info) => info.getValue(),
-			}),
-			columnHelper.accessor((row: any) => row.ruleId, {
-				header: intl.formatMessage({ id: "security.rule" }),
-				cell: (info) => <span className="font-monospace">{stringValue(info.getValue())}</span>,
-			}),
-			columnHelper.accessor((row: any) => row.clientIp, {
-				header: intl.formatMessage({ id: "security.source-ip" }),
-				cell: (info) => <span className="font-monospace text-nowrap">{stringValue(info.getValue())}</span>,
-			}),
-			columnHelper.accessor((row: any) => row.hostDomainSnapshot, {
-				header: intl.formatMessage({ id: "security.host" }),
-				cell: (info) => stringValue(info.getValue()),
-			}),
-			columnHelper.accessor((row: any) => row.method, {
-				header: intl.formatMessage({ id: "security.method" }),
-				cell: (info) => stringValue(info.getValue()),
+				meta: { className: styles.colSeverity },
 			}),
 			columnHelper.accessor((row: any) => row.requestUri, {
-				header: intl.formatMessage({ id: "security.uri" }),
-				cell: (info) => <span className={styles.uriCell}>{stringValue(info.getValue())}</span>,
-			}),
-			columnHelper.accessor((row: any) => row.userAgent, {
-				header: intl.formatMessage({ id: "security.user-agent" }),
-				cell: (info) => <span className={styles.uriCell}>{stringValue(info.getValue())}</span>,
+				header: intl.formatMessage({ id: "security.request" }),
+				cell: (info) => {
+					const row = info.row.original as SecurityEvent;
+					return (
+						<span className={styles.requestCell}>
+							<span className={`font-monospace ${styles.requestMethod}`}>{stringValue(row.method)}</span>
+							<span className={`font-monospace ${styles.uriCell}`} title={row.requestUri ?? undefined}>
+								{stringValue(row.requestUri)}
+							</span>
+						</span>
+					);
+				},
 			}),
 			columnHelper.accessor((row: any) => row.status, {
 				header: intl.formatMessage({ id: "security.status" }),
-				cell: (info) => stringValue(info.getValue()),
+				cell: (info) => <FilterValue field="status" value={info.getValue()} update={update} />,
+				meta: { className: styles.colStatus },
+			}),
+			columnHelper.accessor((row: any) => row.clientIp, {
+				header: intl.formatMessage({ id: "security.source-ip" }),
+				cell: (info) => <FilterValue field="clientIp" value={info.getValue()} update={update} mono />,
+				meta: { className: styles.colSource },
+			}),
+			columnHelper.accessor((row: any) => row.hostDomainSnapshot, {
+				header: intl.formatMessage({ id: "security.host" }),
+				cell: (info) => (
+					<span className={styles.hostCell} title={info.getValue() ? String(info.getValue()) : undefined}>
+						{stringValue(info.getValue())}
+					</span>
+				),
+				meta: { className: styles.colHost },
+			}),
+			columnHelper.accessor((row: any) => row.ruleId, {
+				header: intl.formatMessage({ id: "security.rule" }),
+				cell: (info) => <FilterValue field="ruleId" value={info.getValue()} update={update} mono />,
+				meta: { className: styles.colRule },
 			}),
 			columnHelper.display({
 				id: "details",
@@ -72,15 +109,15 @@ const useColumns = () =>
 						<T id="action.view-details" />
 					</button>
 				),
-				meta: { className: "text-end w-1" },
+				meta: { className: `text-end ${styles.colDetails}` },
 			}),
 		],
-		[],
+		[update],
 	);
 
 interface EventsProps {
 	params: URLSearchParams;
-	update: (changes: Record<string, string | null>) => void;
+	update: UpdateParams;
 }
 
 function Events({ params, update }: EventsProps) {
@@ -111,12 +148,13 @@ function Events({ params, update }: EventsProps) {
 	);
 	const ready = Boolean(params.get("from") && params.get("to"));
 	const { data, isLoading, isError, refetch, isFetching } = useSecurityEvents(filters, ready);
-	const columns = useColumns();
+	const columns = useColumns(update);
 	const table = useTable({
 		features,
 		columns,
 		data: data?.items ?? [],
 		meta: { isFetching },
+		enableSorting: false,
 		enableSortingRemoval: false,
 	});
 
@@ -143,7 +181,7 @@ function Events({ params, update }: EventsProps) {
 			) : isError ? (
 				<QueryError onRetry={() => refetch()} />
 			) : (
-				<div className="card">
+				<div className={`card ${styles.eventsTable}`}>
 					<TableLayout
 						tableInstance={table}
 						emptyState={

@@ -60,8 +60,8 @@ const fileKey = (stat) => `${stat.dev}:${stat.ino}:${Math.floor(stat.birthtimeMs
 let logDirectory = process.env.SECURITY_LOG_DIR || DEFAULT_LOG_DIR;
 let databaseFactory = db;
 
-const retentionDays = async () => {
-	const row = await databaseFactory()("setting").where("id", "security-event-retention-days").first();
+const retentionDays = async (database = databaseFactory()) => {
+	const row = await database("setting").where("id", "security-event-retention-days").first();
 	const value = Number.parseInt(row?.value, 10);
 	return Number.isInteger(value) && value >= MIN_RETENTION_DAYS && value <= MAX_RETENTION_DAYS ? value : DEFAULT_RETENTION_DAYS;
 };

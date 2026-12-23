@@ -1,0 +1,32 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": [
+		"id",
+		"client_ip",
+		"created_at"
+	],
+	"properties": {
+		"id": {
+			"type": "integer"
+		},
+		"client_ip": {
+			"type": "string"
+		},
+		"note": {
+			"type": [
+				"string",
+				"null"
+			]
+		},
+		"created_at": {
+			"type": "integer"
+		},
+		"created_by": {
+			"type": [
+				"string",
+				"null"
+			]
+		}
+	}
+}

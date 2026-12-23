@@ -1,0 +1,107 @@
+{
+	"operationId": "securityChannelUpdate",
+	"summary": "Update a notification channel",
+	"description": "Changing the URL to a different origin while a token is stored requires sending the token again, or clearing it.",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "id",
+			"required": true,
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"example": 1
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"name": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 100,
+							"pattern": "\\S"
+						},
+						"type": {
+							"type": "string",
+							"enum": [
+								"webhook",
+								"discord",
+								"slack",
+								"ntfy"
+							]
+						},
+						"url": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 2048,
+							"description": "Write-only. HTTP or HTTPS, without credentials. Loopback, link-local, and metadata addresses are refused. Omit on update to keep the stored value."
+						},
+						"secret": {
+							"type": "string",
+							"maxLength": 1024,
+							"pattern": "^[\\x21-\\x7e]*$",
+							"description": "Write-only bearer token for webhook and ntfy. Omit on update to keep the stored value; an empty string clears it."
+						},
+						"min_severity": {
+							"type": "string",
+							"enum": [
+								"low",
+								"medium",
+								"high",
+								"critical"
+							]
+						},
+						"include_operational": {
+							"type": "boolean"
+						},
+						"enabled": {
+							"type": "boolean"
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"headers": {
+				"$ref": "./common.json#/headers"
+			},
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../components/security-channel-object.json"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "Invalid request"
+		},
+		"403": {
+			"description": "Administrator permission required"
+		},
+		"404": {
+			"description": "Not found"
+		}
+	}
+}

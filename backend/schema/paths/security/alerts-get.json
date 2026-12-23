@@ -1,0 +1,89 @@
+{
+	"operationId": "securityAlerts",
+	"summary": "List security alerts",
+	"description": "Open and acknowledged alerts are ordered by severity, resolved ones by recency.",
+	"tags": [
+		"security"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "query",
+			"name": "status",
+			"schema": {
+				"type": "string",
+				"enum": [
+					"open",
+					"acknowledged",
+					"resolved"
+				],
+				"default": "open"
+			}
+		},
+		{
+			"in": "query",
+			"name": "cursor",
+			"schema": {
+				"type": "string"
+			}
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"headers": {
+				"$ref": "./common.json#/headers"
+			},
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"properties": {
+							"items": {
+								"type": "array",
+								"items": {
+									"$ref": "../../components/security-alert-object.json"
+								}
+							},
+							"next_cursor": {
+								"type": [
+									"string",
+									"null"
+								]
+							},
+							"counts": {
+								"type": "object",
+								"properties": {
+									"open": {
+										"type": "integer"
+									},
+									"acknowledged": {
+										"type": "integer"
+									},
+									"resolved": {
+										"type": "integer"
+									},
+									"urgent": {
+										"type": "integer"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "Invalid request"
+		},
+		"403": {
+			"description": "Administrator permission required"
+		}
+	}
+}

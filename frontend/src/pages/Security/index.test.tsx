@@ -26,11 +26,34 @@ const finding = {
 	metrics: { distinctUris: 412, distinctHosts: 3 },
 	filter: { clientIp: "203.0.113.9", status: 404, from: 1, to: 2 },
 };
+const findingsReport = (findings: Record<string, unknown>[]) => ({
+	data: {
+		range: "24h",
+		generatedAt: 0,
+		window: { from: 1, to: 2 },
+		counts: { low: 0, medium: 0, high: 1, critical: 0 },
+		truncated: false,
+		findings,
+	},
+	isLoading: false,
+	isError: false,
+	refetch: vi.fn(),
+});
 const hooks = vi.hoisted(() => ({
 	roles: ["admin"],
 	nginxUpgrade: null as null | Record<string, unknown>,
 	securityOverview: vi.fn(),
 	securityFindings: vi.fn(),
+	securityAlerts: vi.fn(() => ({
+		data: {
+			items: [],
+			nextCursor: null,
+			counts: { open: 0, acknowledged: 0, resolved: 0, urgent: 0 },
+		},
+		isLoading: false,
+		isError: false,
+		refetch: vi.fn(),
+	})),
 }));
 vi.mock("src/hooks", () => ({
 	useNoReferrer: () => undefined,
@@ -50,7 +73,7 @@ vi.mock("src/hooks", () => ({
 			timeline: [],
 			topRules: [{ ruleId: "path.dotenv", count: 4 }],
 			topSources: [{ clientIp: "203.0.113.9", count: 9 }],
-			topHosts: [],
+			topHosts: [{ proxyHostId: 7, count: 3 }],
 			topStatuses: [],
 			topMethods: [],
 			collector: { available: true, lagMs: 1200 },
@@ -59,19 +82,20 @@ vi.mock("src/hooks", () => ({
 		isError: false,
 		refetch: vi.fn(),
 	})),
-	useSecurityFindings: hooks.securityFindings.mockImplementation(() => ({
-		data: {
-			range: "24h",
-			generatedAt: 0,
-			window: { from: 1, to: 2 },
-			counts: { low: 0, medium: 0, high: 1, critical: 0 },
-			truncated: false,
-			findings: [finding],
-		},
+	useSecurityFindings: hooks.securityFindings.mockImplementation(() => findingsReport([finding])),
+	useSecurityAlerts: hooks.securityAlerts,
+	useSecurityChannels: () => ({
+		data: [],
 		isLoading: false,
 		isError: false,
 		refetch: vi.fn(),
-	})),
+	}),
+	useSecurityIgnoredSources: () => ({
+		data: [],
+		isLoading: false,
+		isError: false,
+		refetch: vi.fn(),
+	}),
 	useSecurityRules: () => ({
 		data: [
 			{
@@ -217,5 +241,114 @@ describe("Security page", () => {
 		hooks.nginxUpgrade = upgraded;
 		renderPage("/security?tab=settings");
 		expect(screen.getByText(/is active on every enabled proxy host/)).toBeInTheDocument();
+	});
+
+	it("groups findings from one source into a single row", () => {
+		hooks.securityFindings.mockImplementationOnce(() =>
+			findingsReport([
+				finding,
+				{
+					...finding,
+					id: "f2",
+					type: "credential_brute_force",
+					severity: "medium",
+				},
+			]),
+		);
+		renderPage();
+		expect(screen.getByText("Path scanning")).toBeInTheDocument();
+		expect(screen.getByText("Credential brute force")).toBeInTheDocument();
+		expect(screen.getAllByRole("button", { name: "Details for 203.0.113.9" })).toHaveLength(1);
+	});
+
+	it("shows operational findings under their own subheading", () => {
+		hooks.securityFindings.mockImplementationOnce(() =>
+			findingsReport([
+				finding,
+				{
+					...finding,
+					id: "op1",
+					type: "error_spike",
+					severity: "medium",
+					operational: true,
+					subject: { clientIp: null, proxyHostId: 7, hostDomain: "example.test" },
+				},
+			]),
+		);
+		renderPage();
+		expect(screen.getByText("Operational")).toBeInTheDocument();
+		expect(screen.getByText("Service health rather than attacks. Not counted as findings.")).toBeInTheDocument();
+		expect(screen.getByText("Server error spike")).toBeInTheDocument();
+	});
+
+	it("starts the most severe group expanded and toggles disclosure", () => {
+		renderPage();
+		const toggle = screen.getByRole("button", { name: "Details for 203.0.113.9" });
+		expect(toggle).toHaveAttribute("aria-expanded", "true");
+		expect(
+			screen.getByText("203.0.113.9 requested 412 distinct missing paths across 3 proxy hosts."),
+		).toBeInTheDocument();
+		fireEvent.click(toggle);
+		expect(toggle).toHaveAttribute("aria-expanded", "false");
+		expect(
+			screen.queryByText("203.0.113.9 requested 412 distinct missing paths across 3 proxy hosts."),
+		).not.toBeInTheDocument();
+		fireEvent.click(toggle);
+		expect(toggle).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getByRole("link", { name: "View evidence" })).toBeInTheDocument();
+	});
+
+	it("shows an alert status badge for a finding that has an alert", () => {
+		hooks.securityFindings.mockImplementationOnce(() =>
+			findingsReport([{ ...finding, alert: { id: 5, status: "open" } }]),
+		);
+		renderPage();
+		expect(screen.getByText("Open")).toBeInTheDocument();
+	});
+
+	it("hides admin tabs and disables the alerts query for non-admins", () => {
+		renderPage("/security?tab=rules");
+		expect(screen.getByRole("button", { name: "Alerts" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Configuration" })).toBeInTheDocument();
+		expect(hooks.securityAlerts).toHaveBeenCalledWith("open", undefined, true);
+
+		cleanup();
+		hooks.roles = ["user"];
+		renderPage("/security?tab=rules");
+		expect(screen.queryByRole("button", { name: "Alerts" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Configuration" })).not.toBeInTheDocument();
+		expect(hooks.securityAlerts).toHaveBeenLastCalledWith("open", undefined, false);
+	});
+
+	it("shows a non-admin following an alerts link the overview, without requesting alerts", () => {
+		hooks.roles = ["user"];
+		hooks.securityAlerts.mockClear();
+		renderPage("/security?tab=alerts");
+		expect(screen.getByText("Open findings")).toBeInTheDocument();
+		expect(screen.queryByRole("group", { name: "Alert status" })).not.toBeInTheDocument();
+		for (const call of hooks.securityAlerts.mock.calls as unknown[][]) expect(call[2]).toBe(false);
+	});
+
+	it("opens only attack findings by default, not operational ones", () => {
+		hooks.securityFindings.mockImplementationOnce(() =>
+			findingsReport([{ ...finding, operational: true, type: "error_spike", subject: { clientIp: null, proxyHostId: 7, hostDomain: "example.test" } }]),
+		);
+		renderPage();
+		expect(screen.getByRole("button", { name: "Details for example.test" })).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it("links top hosts to their events and keeps the access list filter", async () => {
+		renderPage();
+		expect(screen.getByRole("link", { name: "example.test" })).toHaveAttribute(
+			"href",
+			"/logs?tab=events&range=24h&proxyHostId=7",
+		);
+		fireEvent.change(screen.getByRole("combobox", { name: "Access list" }), { target: { value: "7" } });
+		await waitFor(() => {
+			expect(screen.getByRole("link", { name: "example.test" })).toHaveAttribute(
+				"href",
+				"/logs?tab=events&range=24h&proxyHostId=7&accessListId=7",
+			);
+		});
 	});
 });

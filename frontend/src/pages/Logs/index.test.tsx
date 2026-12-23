@@ -15,7 +15,7 @@ const event = {
 	sourceKind: "security_access",
 	eventType: "http_status",
 	severity: "medium",
-	ruleId: null,
+	ruleId: null as string | null,
 	clientIp: "2001:db8::1",
 	method: "GET",
 	requestUri: "/a?token=secret",
@@ -80,6 +80,7 @@ describe("Logs page", () => {
 	afterEach(() => {
 		cleanup();
 		captured.filters = null;
+		event.ruleId = null;
 	});
 
 	it("materialises a preset range into explicit bounds so the query key stops moving", () => {
@@ -140,5 +141,39 @@ describe("Logs page", () => {
 		expect(screen.getByText("Select a proxy host to browse its logs.")).toBeInTheDocument();
 		fireEvent.change(screen.getByLabelText("Proxy host"), { target: { value: "7" } });
 		expect(screen.getByText("Results are partial because the bounded scan limit was reached.")).toBeInTheDocument();
+	});
+
+	it("renders the compact columns and no sort controls for cursor-paged events", () => {
+		renderPage("/logs?tab=events");
+		for (const label of ["Time", "Severity", "Request", "Status", "Source IP", "Proxy host", "Rule"]) {
+			const header = screen.getByRole("columnheader", { name: label });
+			expect(header.querySelector("svg")).toBeNull();
+		}
+		expect(screen.queryByRole("columnheader", { name: "Event type" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("columnheader", { name: "User agent" })).not.toBeInTheDocument();
+		expect(screen.getByText("GET")).toBeInTheDocument();
+		expect(screen.getByTitle("/a?token=secret")).toBeInTheDocument();
+	});
+
+	it("sets a column filter from the status, source IP and rule buttons", () => {
+		event.ruleId = "path.dotenv";
+		renderPage("/logs?tab=events");
+		fireEvent.click(screen.getByRole("button", { name: "Filter by 403" }));
+		expect(search().get("status")).toBe("403");
+		fireEvent.click(screen.getByRole("button", { name: "Filter by 2001:db8::1" }));
+		expect(search().get("clientIp")).toBe("2001:db8::1");
+		fireEvent.click(screen.getByRole("button", { name: "Filter by path.dotenv" }));
+		expect(search().get("ruleId")).toBe("path.dotenv");
+		expect(search().get("cursor")).toBeNull();
+		expect(captured.filters).toMatchObject({
+			status: 403,
+			clientIp: "2001:db8::1",
+			ruleId: "path.dotenv",
+		});
+	});
+
+	it("renders an em dash for absent filterable values", () => {
+		renderPage("/logs?tab=events");
+		expect(screen.getAllByText("—").length).toBeGreaterThan(0);
 	});
 });

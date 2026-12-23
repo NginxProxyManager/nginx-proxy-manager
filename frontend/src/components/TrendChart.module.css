@@ -4,6 +4,47 @@
 	min-height: 20rem;
 }
 
+.chartArea {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 0.35rem;
+	align-items: start;
+}
+
+.chartYAxis {
+	position: relative;
+	height: 13.5rem;
+	min-width: 2.25rem;
+	color: var(--tblr-secondary);
+	font-size: 0.6875rem;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	text-align: right;
+}
+
+.chartYAxis span {
+	position: absolute;
+	right: 0;
+	white-space: nowrap;
+	transform: translateY(-50%);
+}
+
+.chartYAxis span:nth-child(1) {
+	top: 0;
+}
+
+.chartYAxis span:nth-child(2) {
+	top: 50%;
+}
+
+.chartYAxis span:nth-child(3) {
+	top: 100%;
+}
+
+.chartMain {
+	min-width: 0;
+}
+
 .chartPlot {
 	position: relative;
 	height: 13.5rem;
@@ -14,13 +55,14 @@
 .chartGrid {
 	position: absolute;
 	inset: 0;
-	background-image: repeating-linear-gradient(
-		to bottom,
-		transparent 0,
-		transparent calc(25% - 1px),
-		var(--tblr-border-color-translucent) 25%
-	);
+	border-top: var(--tblr-border-width) solid var(--tblr-border-color);
 	border-bottom: var(--tblr-border-width) solid var(--tblr-border-color);
+	background: linear-gradient(
+		to bottom,
+		transparent calc(50% - 1px),
+		var(--tblr-border-color-translucent) 50%,
+		transparent calc(50% + 1px)
+	);
 	pointer-events: none;
 }
 
@@ -83,17 +125,25 @@
 	font-size: 0.6875rem;
 }
 
-.chartLabels span {
+.chartLabels > span {
 	text-align: center;
 	white-space: nowrap;
 }
 
-.chartLabels span:first-child {
+.chartLabels > span:first-child {
 	text-align: left;
 }
 
-.chartLabels span:last-child {
+.chartLabels > span:last-child {
 	text-align: right;
+}
+
+.labelWide {
+	display: inline;
+}
+
+.labelNarrow {
+	display: none;
 }
 
 .legend {
@@ -145,12 +195,23 @@
 	}
 }
 
+@media (max-width: 47.99rem) {
+	.labelWide {
+		display: none;
+	}
+
+	.labelNarrow {
+		display: inline;
+	}
+}
+
 @media (max-width: 62rem) {
 	.chartBody {
 		min-height: 0;
 	}
 
-	.chartPlot {
+	.chartPlot,
+	.chartYAxis {
 		height: 10rem;
 		min-height: 10rem;
 	}

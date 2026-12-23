@@ -139,6 +139,27 @@
 				}
 			},
 			"additionalProperties": false
+		},
+		"alert": {
+			"type": "object",
+			"description": "Triage state of the matching stored alert. Present only for administrators, and only when an alert exists.",
+			"required": [
+				"id",
+				"status"
+			],
+			"properties": {
+				"id": {
+					"type": "integer"
+				},
+				"status": {
+					"type": "string",
+					"enum": [
+						"open",
+						"acknowledged",
+						"resolved"
+					]
+				}
+			}
 		}
 	}
 }
