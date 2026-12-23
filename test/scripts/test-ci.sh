@@ -4,7 +4,6 @@ set -e
 STACK="${1:-sqlite}"
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# remember this is running in "ci" folder..
 
 # Some defaults for running this script outside of CI
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-npm_local_fulltest}"
@@ -23,8 +22,6 @@ CYAN='\E[1;36m'
 GREEN='\E[1;32m'
 RESET='\E[0m'
 YELLOW='\E[1;33m'
-
-export BLUE CYAN GREEN RESET YELLOW
 
 echo -e "${BLUE}❯ ${CYAN}Starting fullstack cypress testing ...${RESET}"
 echo -e "${BLUE}❯ $(docker compose config)${RESET}"

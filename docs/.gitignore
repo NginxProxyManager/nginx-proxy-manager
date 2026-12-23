@@ -12,3 +12,11 @@ ts
 !.yarn/versions
 *.gz
 *.tgz
+
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+.pnp.*
