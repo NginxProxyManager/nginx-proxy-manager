@@ -11,5 +11,5 @@ Proxy-Hosts sind die häufigste Verwendung für den Nginx Proxy Manager.
 Die Statusspalte zeigt, ob nginx den Host tatsächlich ausliefert:
 
 - **Online**: Die Konfiguration ist aktiv.
-- **Fehler**: nginx konnte die Konfiguration dieses Hosts nicht laden, daher ist er offline. Ein Klick auf den Status zeigt den Grund.
+- **Fehler**: nginx hat die Konfiguration dieses Hosts nicht angenommen. Meist ist er offline; in manchen Fällen läuft in nginx noch seine vorherige Konfiguration. Ein Klick auf den Status zeigt den Grund.
 - **Deaktiviert**: Der Host wurde ausgeschaltet.

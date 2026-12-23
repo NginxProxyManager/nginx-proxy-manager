@@ -11,5 +11,5 @@ Proxy Hosts are the most common use for the Nginx Proxy Manager.
 The status column shows whether nginx actually serves the host:
 
 - **Online**: the configuration is active.
-- **Error**: nginx could not load the configuration of this host, so it is offline. Click the status for the reason.
+- **Error**: nginx did not accept the configuration of this host. It is usually offline; in some cases nginx still runs its previous configuration. Click the status for the reason.
 - **Disabled**: the host was switched off.
