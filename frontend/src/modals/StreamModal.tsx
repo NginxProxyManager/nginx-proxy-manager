@@ -113,7 +113,7 @@ const StreamModal = EasyModal.create(({ id, visible, remove }: Props) => {
 					initialValues={
 						{
 							incomingPort: data?.incomingPort,
-							forwardingHost: data?.forwardingHost,
+							forwardingHost: data?.forwardingHost || "",
 							forwardingPort: data?.forwardingPort,
 							tcpForwarding: data?.tcpForwarding,
 							udpForwarding: data?.udpForwarding,

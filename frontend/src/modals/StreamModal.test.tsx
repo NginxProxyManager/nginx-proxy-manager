@@ -142,4 +142,23 @@ describe("StreamModal Test button", () => {
 		expect(window.confirm).toHaveBeenCalledOnce();
 		expect(screen.getByText("Configuration OK")).toBeInTheDocument();
 	});
+
+	it("shows the required fields of a new stream instead of testing it", async () => {
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<LocaleProvider>
+					<EasyModal.Provider />
+				</LocaleProvider>
+			</QueryClientProvider>,
+		);
+		await act(async () => {
+			showStreamModal("new");
+		});
+
+		fireEvent.click(await screen.findByRole("button", { name: "Test" }));
+
+		// incoming port, forward host and forward port
+		await waitFor(() => expect(screen.getAllByText("This is required")).toHaveLength(3));
+		expect(testBodies).toHaveLength(0);
+	});
 });
