@@ -410,6 +410,9 @@
 	"error.invalid-email": {
 		"defaultMessage": "Vigane e-posti aadress"
 	},
+	"error.invalid-host": {
+		"defaultMessage": "Vigane host: tühikud, jutumärgid, ;, looksulud, $, # ja \\ ei ole lubatud"
+	},
 	"error.max-character-length": {
 		"defaultMessage": "Maksimumpikkus on {max} {max, plural, one {tähemärk} other {tähemärki}}"
 	},

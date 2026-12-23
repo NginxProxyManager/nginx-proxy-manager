@@ -410,6 +410,9 @@
 	"error.invalid-email": {
 		"defaultMessage": "Ungültige E-Mail-Adresse"
 	},
+	"error.invalid-host": {
+		"defaultMessage": "Ungültiger Host: Leerzeichen, Anführungszeichen, ;, geschweifte Klammern, $, # und \\ sind nicht erlaubt"
+	},
 	"error.max-character-length": {
 		"defaultMessage": "Die maximale Länge beträgt {max} Zeichen{max, plural, one {} other {s}}"
 	},

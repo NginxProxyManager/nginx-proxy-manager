@@ -410,6 +410,9 @@
 	"error.invalid-email": {
 		"defaultMessage": "Endereço de e-mail inválido"
 	},
+	"error.invalid-host": {
+		"defaultMessage": "Host inválido: espaços, aspas, ;, chaves, $, # e \\ não são permitidos"
+	},
 	"error.max-character-length": {
 		"defaultMessage": "O tamanho máximo é de {max} {max, plural, one {caractere} other {caracteres}}"
 	},

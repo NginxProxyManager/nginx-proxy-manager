@@ -113,6 +113,18 @@ describe.each([
 	});
 });
 
+it.each([
+	["ProxyHostModal", showProxyHostModal, "forwardHost", "forward_host"],
+	["RedirectionHostModal", showRedirectionHostModal, "forwardDomainName", "forward_domain_name"],
+	["StreamModal", showStreamModal, "forwardingHost", "forwarding_host"],
+])("%s sends the forward host without surrounding spaces", async (_, showModal, field, key) => {
+	await open(showModal);
+	fireEvent.change(document.getElementById(field) as HTMLInputElement, { target: { value: " new.example.com " } });
+	save();
+	await waitFor(() => expect(putBodies).toHaveLength(1));
+	expect(putBodies[0][key]).toBe("new.example.com");
+});
+
 it("shows the certificate that a save with warnings requested", async () => {
 	answerPut = () => {
 		certificates = [certificate];

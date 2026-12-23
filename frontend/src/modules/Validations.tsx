@@ -100,12 +100,19 @@ const validateDomains = (allowWildcards = false, maxDomains?: number) => {
 	};
 };
 
-/**
- * The main forward host of a proxy host. The server trims it before saving
- * (an all-blank value would end up empty) and accepts 1 to 255 characters;
- * no characters are rejected there, so none are here.
- */
-const validateForwardHost = (value: string): string | undefined =>
-	validateString(1, 255)(typeof value === "string" ? value.trim() : value);
+// Same as forward_host in the API schema: `host` or `host/path`, nginx variables only in the path
+const FORWARD_HOST = /^[^\s\p{Cc};{}"'#\\$/]+(?:\/[^\s\p{Cc};{}"'#\\]*)?$/u;
+
+/** The main forward host of a proxy host. Checks the trimmed value, which is what the form sends. */
+const validateForwardHost = (value: string): string | undefined => {
+	const host = typeof value === "string" ? value.trim() : value;
+	const error = validateString(1, 255)(host);
+	if (error) {
+		return error;
+	}
+	if (!FORWARD_HOST.test(host)) {
+		return intl.formatMessage({ id: "error.invalid-host" });
+	}
+};
 
 export { validateEmail, validateNumber, validateString, validateDomains, validateDomain, validateForwardHost };

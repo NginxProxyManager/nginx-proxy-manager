@@ -410,6 +410,9 @@
 	"error.invalid-email": {
 		"defaultMessage": "Invalid email address"
 	},
+	"error.invalid-host": {
+		"defaultMessage": "Invalid host: spaces, quotes, ;, braces, $, # and \\ are not allowed"
+	},
 	"error.max-character-length": {
 		"defaultMessage": "Maximum length is {max} character{max, plural, one {} other {s}}"
 	},

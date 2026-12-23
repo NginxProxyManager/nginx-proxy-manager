@@ -410,6 +410,9 @@
 	"error.invalid-email": {
 		"defaultMessage": "Địa chỉ email không hợp lệ"
 	},
+	"error.invalid-host": {
+		"defaultMessage": "Host không hợp lệ: không được dùng dấu cách, dấu nháy, ;, dấu ngoặc nhọn, $, # hoặc \\"
+	},
 	"error.max-character-length": {
 		"defaultMessage": "Độ dài tối đa là {max} ký tự"
 	},

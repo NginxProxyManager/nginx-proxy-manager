@@ -46,6 +46,8 @@ const StreamModal = EasyModal.create(({ id, visible, remove }: Props) => {
 		const { ...payload } = {
 			id: savedId ?? (id === "new" ? undefined : id),
 			...values,
+			// the API refuses surrounding spaces
+			forwardingHost: values.forwardingHost.trim(),
 			// server-owned status keys are never sent back
 			meta: stripServerMeta(values.meta),
 		};

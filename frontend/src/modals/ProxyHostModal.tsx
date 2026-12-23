@@ -56,6 +56,8 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 		const { ...payload } = {
 			id: savedId ?? (id === "new" ? undefined : id),
 			...values,
+			// the API refuses surrounding spaces
+			forwardHost: values.forwardHost.trim(),
 			// server-owned status keys are never sent back
 			meta: stripServerMeta(values.meta),
 		};
