@@ -1,6 +1,6 @@
 version: 2
 updates:
-  - package-ecosystem: "npm"
+  - package-ecosystem: "bun"
     directory: "/backend"
     schedule:
       interval: "weekly"
@@ -22,7 +22,7 @@ updates:
         update-types:
           - "minor"
 
-  - package-ecosystem: "npm"
+  - package-ecosystem: "bun"
     directory: "/frontend"
     schedule:
       interval: "weekly"

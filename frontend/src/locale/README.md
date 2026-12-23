@@ -28,7 +28,7 @@ for you when you save.
 ## After making changes
 
 If you're NOT running the development stack, you will need to run
-`yarn locale-compile` in the `frontend` folder for
+`bun run locale-compile` in the `frontend` folder for
 the new translations to be compiled into the `lang` folder.
 
 
@@ -47,4 +47,4 @@ not be complete by the time you're reading this:
 
 ## Checking for missing translations in languages
 
-Run `node check-locales.cjs` in this frontend folder.
+Run `bun check-locales.cjs` in this frontend folder.

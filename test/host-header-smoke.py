@@ -163,7 +163,7 @@ def check_image(image):
         backend = subprocess.Popen(["docker", "exec", name, "python3", "-S", "-c", BACKEND],
                                    stdout=subprocess.DEVNULL)
         subprocess.run(["docker", "exec", "-i", "-w", "/app", name,
-                        "node", "--input-type=module"], input=RENDER, text=True, check=True)
+                        "bun", "run", "-"], input=RENDER, text=True, check=True)
         docker("exec", name, "nginx", "-t")
         docker("exec", name, "nginx", "-s", "reload")
         wait_for_generated_host(name)

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import app from "./app.js";
 import internalCertificate from "./internal/certificate.js";

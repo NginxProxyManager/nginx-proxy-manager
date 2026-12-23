@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 // This file does a few things to ensure that the Locales are present and valid:
 // - Ensures that the name of the locale exists in the language list
@@ -64,7 +64,8 @@ try {
 
 // get all translations used in frontend code
 const tmpobj = tmp.fileSync({ postfix: ".json" });
-spawnSync("yarn", ["locale-extract", "--out-file", tmpobj.name]);
+const runner = process.versions.bun ? "bun" : "yarn";
+spawnSync(runner, ["run", "locale-extract", "--out-file", tmpobj.name]);
 
 const allLocalesInProject = require(tmpobj.name);
 
