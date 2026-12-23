@@ -210,6 +210,21 @@ describe("configure with an error that names no line", () => {
 		assert.equal(stored.nginx_locations[1].status, "quarantined");
 	});
 
+	it("leaves the default location out for a custom location nginx reads as the prefix /", async () => {
+		const rendered = async (loc) => {
+			const host = await insertHost([loc]);
+			const text = await internalNginx.generateConfig("proxy_host", host, { modeResolver });
+			return text.includes("# Proxy!");
+		};
+		for (const path of ["/", "^~ /", '"/"', '"^~/"']) {
+			assert.equal(await rendered(location(path)), false, path);
+		}
+		for (const path of ["= /", "~ /", '"=/"', "/a"]) {
+			assert.equal(await rendered(location(path)), true, path);
+		}
+		assert.equal(await rendered({ ...location("^~ /"), enabled: false }), true);
+	});
+
 	it("quarantines every location when only all of them together are the cause", async () => {
 		const host = await insertHost([
 			location("/a", "add_header X-A $missing_a;"),

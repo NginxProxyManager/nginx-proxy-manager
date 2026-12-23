@@ -236,6 +236,9 @@
  {"path":"/bb%5Cx/r?redir=rel"},
  {"path":"/qe%22x/foo","expect":"\"url\":\"/x/foo\""},
  {"path":"/qe%22x/r?redir=abs"},
- {"path":"/pe%5C;x/foo","expect":"\"url\":\"/x/foo\""}
+ {"path":"/pe%5C;x/foo","expect":"\"url\":\"/x/foo\""},
+ {"path":"/qm/foo","expect":"\"url\":\"/x/foo\""},
+ {"path":"/qm/r?redir=abs"},
+ {"path":"/qme?a=1","expect":"\"url\":\"/x?a=1\""}
 ]
 }

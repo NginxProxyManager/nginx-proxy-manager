@@ -87,6 +87,20 @@ describe("parseLocationPath", () => {
 		assert.equal(parseLocationPath("/plain").unquoted, "/plain");
 	});
 
+	it("reads a modifier inside the quotes, as nginx does", () => {
+		const read = (path) => {
+			const { modifier, uri, unquoted, isRegex, isExact, isNamed } = parseLocationPath(path);
+			return [modifier, uri, unquoted, isRegex, isExact, isNamed];
+		};
+		assert.deepEqual(read('"^~/a b"'), ["^~", '"/a b"', "/a b", false, false, false]);
+		assert.deepEqual(read('"=/a"'), ["=", '"/a"', "/a", false, true, false]);
+		assert.deepEqual(read('"~^/a"'), ["~", '"^/a"', "^/a", true, false, false]);
+		assert.deepEqual(read('"~*^/a"'), ["~*", '"^/a"', "^/a", true, false, false]);
+		assert.deepEqual(read('"@n"'), ["", '"@n"', "@n", false, false, true]);
+		// behind a modifier of its own the quoted URI is only a URI
+		assert.deepEqual(read('^~ "=/a"'), ["^~", '"=/a"', "=/a", false, false, false]);
+	});
+
 	it("normalises whitespace", () => {
 		assert.equal(normaliseLocationPath("  ^~   /x "), "^~ /x");
 		assert.equal(normaliseLocationPath("=/x"), "= /x");
@@ -109,6 +123,7 @@ describe("findDuplicatePath", () => {
 		assert.equal(findDuplicatePath([{ path: "/a" }, { path: "^~ /a" }]), "^~ /a");
 		assert.equal(findDuplicatePath([{ path: "= /x" }, { path: "=/x" }]), "= /x");
 		assert.equal(findDuplicatePath([{ path: '"/my path"' }, { path: '"/my path"' }]), '"/my path"');
+		assert.equal(findDuplicatePath([{ path: "= /x" }, { path: '"=/x"' }]), '= "/x"');
 	});
 
 	it("allows duplicate regex and named locations, nginx accepts them", () => {
@@ -204,6 +219,9 @@ describe("preflightLocation", () => {
 			params: null,
 			message: MESSAGES.namedWithForwardPath,
 		});
+		const code = (path) => preflightLocation(prepareLocation({ ...base, path, forward_path: "/y" }))?.code;
+		assert.equal(code('"~^/x"'), "regex_forward_path");
+		assert.equal(code('"@fb"'), "named_forward_path");
 	});
 
 	it("allows regex and named locations whose forward path has a variable, like before", () => {
@@ -384,6 +402,17 @@ describe("renderLocation", () => {
 		assert.match(out, /proxy_redirect\s+http:\/\/app:8080\/x \/a;/);
 		// set must come before the advanced config
 		assert.ok(out.indexOf("set $npm_loc_0_host") < out.indexOf("# npm-location-advanced-begin 0"));
+	});
+
+	it("rewrites a quoted path with its modifier inside the quotes", async () => {
+		for (const path of ['"^~/pre/"', '"=/pre/"']) {
+			const out = await render({ ...base, path, forward_path: "/q/" }, { mode: "dynamic" }, { caching_enabled: true });
+			assert.ok(out.includes(`location ${path} {`), path);
+			assert.match(out, /rewrite\s+"\(\?s\)\^\\\/pre\\\/\(\.\*\)\$" \/q\/\$1 break;/, path);
+			assert.match(out, /proxy_redirect\s+http:\/\/app:8080\/q\/ "\/pre\/";/, path);
+			// nginx allows no nested location in an exact one
+			assert.equal(out.includes("location ~*"), path !== '"=/pre/"', path);
+		}
 	});
 
 	it("does not rewrite without a forward path", async () => {

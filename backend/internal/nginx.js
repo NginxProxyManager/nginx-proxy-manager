@@ -2866,9 +2866,11 @@ const internalNginx = {
 			host.npm_location_dns = locationDnsMarker(modeResolver);
 
 			// Allow someone who is using / custom location path to use it, and skip the default / location.
+			// `^~ /` and `"/"` are the same prefix for nginx, which rejects a second one as a duplicate.
 			// A location the user disabled doesn't count, the default location takes over.
 			host.locations.forEach((location, index) => {
-				if (parseLocationPath(location.path).normalised === "/" && states[index].status !== "disabled") {
+				const { unquoted, isExact, isRegex } = parseLocationPath(location.path);
+				if (unquoted === "/" && !isExact && !isRegex && states[index].status !== "disabled") {
 					host.use_default_location = false;
 				}
 			});

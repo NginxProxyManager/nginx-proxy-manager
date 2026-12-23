@@ -133,16 +133,18 @@ const unquote = (uri) => {
  * @returns {{modifier: String, uri: String, unquoted: String, isRegex: boolean, isNamed: boolean, isExact: boolean, normalised: String}}
  */
 const parseLocationPath = (path) => {
-	const trimmed = `${path || ""}`.trim();
+	// nginx removes the quotes first, so a modifier may be inside them: `"^~/x"` is read like `^~ "/x"`
+	const trimmed = `${path || ""}`.trim().replace(/^(["'])(=|\^~|~\*|~)(.*\1)$/s, "$2$1$3");
 	const match = trimmed.match(/^(=|\^~|~\*|~)\s*(.*)$/s);
 	const modifier = match ? match[1] : "";
 	const uri = (match ? match[2] : trimmed).trim();
+	const unquoted = unquote(uri);
 	return {
 		modifier,
 		uri,
-		unquoted: unquote(uri),
+		unquoted,
 		isRegex: modifier === "~" || modifier === "~*",
-		isNamed: !modifier && uri.startsWith("@"),
+		isNamed: !modifier && unquoted.startsWith("@"),
 		isExact: modifier === "=",
 		normalised: modifier ? `${modifier} ${uri}` : uri,
 	};
