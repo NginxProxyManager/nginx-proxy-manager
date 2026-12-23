@@ -88,15 +88,18 @@ const resolverLookup = async (host, resolvers, opts = {}) => {
 		resolver.setServers(resolvers.servers);
 	}
 
+	const deadline = (promise) => withTimeout(promise, timeoutMs + 500, () => ({ addresses: [], error: "ETIMEOUT" }));
+	// The outer deadline covers the wait for a slot, which slow system lookups can hold for long; the inner one
+	// frees the slot of a query that hangs
 	const query = (fn) =>
-		dnsLimit(() =>
-			withTimeout(
-				fn.call(resolver, host).then(
-					(addresses) => ({ addresses: addresses || [], error: null }),
-					(err) => ({ addresses: [], error: err?.code || "ERROR" }),
+		deadline(
+			dnsLimit(() =>
+				deadline(
+					fn.call(resolver, host).then(
+						(addresses) => ({ addresses: addresses || [], error: null }),
+						(err) => ({ addresses: [], error: err?.code || "ERROR" }),
+					),
 				),
-				timeoutMs + 500,
-				() => ({ addresses: [], error: "ETIMEOUT" }),
 			),
 		);
 
@@ -122,16 +125,11 @@ const resolverLookup = async (host, resolvers, opts = {}) => {
 /**
  * Opens a TCP connection and closes it straight away. Nothing is read or written.
  *
- * @param   {string} address
- * @param   {number} port
- * @param   {number} [timeoutMs]
- * @returns {Promise<{ok: boolean, code: string, ms: number|null, error: string|null}>}
- */
-/**
  * @param   {string}   address
  * @param   {number}   port
  * @param   {number}   [timeoutMs]
  * @param   {Function} [createSocket]  () => net.Socket-like, injectable for the tests
+ * @returns {Promise<{ok: boolean, code: string, ms: number|null, error: string|null}>}
  */
 const tcpConnect = (address, port, timeoutMs = TCP_TIMEOUT_MS, createSocket = () => new net.Socket()) =>
 	tcpLimit(
