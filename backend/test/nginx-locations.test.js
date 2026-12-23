@@ -1122,6 +1122,32 @@ describe("the nested asset location of a location with a forward path", () => {
 	});
 });
 
+describe("cache exceptions of a location with Cache Assets", () => {
+	const nested = async (advanced_config, files = {}) => {
+		const out = await render(
+			{ ...base, path: "/a/", advanced_config },
+			{ mode: "static", includes: fileIncludes(files) },
+			{ caching_enabled: true },
+		);
+		return out.slice(out.indexOf("location ~*"));
+	};
+
+	it("inherits them with an include, the included file may set them", async () => {
+		const asset = await nested("include /s/pred.conf;\nproxy_no_cache $arg_x;", {
+			"/s/pred.conf": "proxy_cache_bypass $http_cookie; proxy_no_cache $http_cookie;",
+		});
+		assert.match(asset, /proxy_cache public-cache;/);
+		assert.doesNotMatch(asset, /proxy_cache_bypass|proxy_no_cache/);
+	});
+
+	it("repeats directly written ones without an include", async () => {
+		const asset = await nested("proxy_no_cache $http_cookie;");
+		assert.match(asset, /proxy_no_cache 0;/);
+		assert.match(asset, /proxy_no_cache \$http_cookie;/);
+		assert.match(asset, /proxy_cache_bypass 0;/);
+	});
+});
+
 describe("chooseLocationMode", () => {
 	const loc = (extra) => prepareLocation({ ...base, path: "/u/", forward_path: "/x/", ...extra });
 	const dynamicOk = { mode: "dynamic", status: "ok" };

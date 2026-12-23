@@ -47,7 +47,8 @@ the included file and the dynamic rendering adds no `proxy_redirect` line of its
 `/curi/` (Cache Assets, forward path, `proxy_set_header X-Sem-In $uri;`) checks that an asset request still sends the
 location's own path in that header, although the nested asset location rewrites the URI. `/lug/`, `/lugi/` (included)
 and `/clug/` (Cache Assets) deny a path in Lua through `ngx.var.uri` and `/cap/` sends a capture of an `if`: the rewrite
-to the forward path must not change what they see.
+to the forward path must not change what they see. `/cpred/` includes a `proxy_cache_bypass` / `proxy_no_cache` on the
+cookie: one user's asset must not be served to another.
 `/varmix/`, `/varmixfp/` and `/vmrx/` have a forward host that combines text and a variable (`ec$semhost`, saved before
 v2.17): written literally like `/var/`, as the rendering before dynamic locations did.
 

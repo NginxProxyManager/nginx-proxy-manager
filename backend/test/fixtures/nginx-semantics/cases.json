@@ -78,5 +78,6 @@
  {"path":"/clug/","fp":"/x/","cache":true,"adv":"access_by_lua_block { if ngx.var.uri:find(\"^/clug/private/\") then return ngx.exit(403) end }"},
  {"path":"/cap/","fp":"/x/","adv":"if ($http_x_in ~ \"^id-(.*)$\") { set $semcap 1; } proxy_set_header X-Sem-In $1;"},
  {"path":"/rdh/","fp":"/x/","adv":"add_header X-Sem-Doc \"https://example.test/#docs\"; proxy_redirect off;"},
- {"path":"/rdn/","fp":"/x/","adv":"location /rdn/in/ { return 200 inner; proxy_redirect off; }"}
+ {"path":"/rdn/","fp":"/x/","adv":"location /rdn/in/ { return 200 inner; proxy_redirect off; }"},
+ {"path":"/cpred/","fp":"/x/","cache":true,"adv":"include /tmp/nginx-sem/snip/pred.conf;"}
 ]

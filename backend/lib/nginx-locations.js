@@ -434,11 +434,12 @@ const ASSET_CACHE_DIRECTIVES = [
 // and it has only its own. With a top-level include (see assetAdvancedConfig()) the parent's lists have the included
 // file's entries too, so the nested asset location must not repeat the entries written directly in the advanced
 // config, it inherits all of them. The asset block sets none of these itself; it sets its own proxy_hide_header
-// (and proxy_cache_valid / proxy_cache_bypass / proxy_no_cache) list, so those written directly in the advanced config
-// are repeated. proxy_pass_header is inherited apart from proxy_hide_header. headers-more appends the parent's
-// commands to the child's, a repeated more_set_headers would run twice (after the included ones). valid_referers
-// (its none / blocked / server_names flags too), mirror, error_log, index and the *_types hashes are inherited
-// as a whole in the same way.
+// (and proxy_cache_valid) list, so those written directly in the advanced config are repeated. Its
+// proxy_cache_bypass / proxy_no_cache are left out with an include: an included "don't cache this" must reach the
+// assets, otherwise one user's response is served to others. proxy_pass_header is inherited apart from
+// proxy_hide_header. headers-more appends the parent's commands to the child's, a repeated more_set_headers would run
+// twice (after the included ones). valid_referers (its none / blocked / server_names flags too), mirror, error_log,
+// index and the *_types hashes are inherited as a whole in the same way.
 const INHERITED_LISTS = [
 	"proxy_set_header",
 	"proxy_pass_header",
@@ -446,6 +447,8 @@ const INHERITED_LISTS = [
 	"proxy_cookie_domain",
 	"proxy_cookie_path",
 	"proxy_cookie_flags",
+	"proxy_cache_bypass",
+	"proxy_no_cache",
 	"add_header",
 	"add_trailer",
 	"more_set_headers",

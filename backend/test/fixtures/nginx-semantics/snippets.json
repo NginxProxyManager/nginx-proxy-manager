@@ -40,6 +40,11 @@
 		"  if ngx.var.uri:find(\"^/lugi/private/\") then return ngx.exit(403) end",
 		"}"
 	],
+	"pred.conf": [
+		"proxy_set_header X-Sem-In $http_cookie;",
+		"proxy_cache_bypass $http_cookie;",
+		"proxy_no_cache $http_cookie;"
+	],
 	"guard.conf": [
 		"if ($http_x_token != secret) { return 403; }"
 	]

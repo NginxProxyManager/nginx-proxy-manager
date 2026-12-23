@@ -1,5 +1,5 @@
 {
-"cachedHost":["cache","cacheroot","qc%20p","avc","cachere","cro","cvt","api","cvar","cvarfp","nolocation","private","crw","crwg","cif","cnest","cacl","cinc","cincg","clua","csm","cstore","cstorei","cluab","cluabi","credi","cref","crdoi","curi","clug"],
+"cachedHost":["cache","cacheroot","qc%20p","avc","cachere","cro","cvt","api","cvar","cvarfp","nolocation","private","crw","crwg","cif","cnest","cacl","cinc","cincg","clua","csm","cstore","cstorei","cluab","cluabi","credi","cref","crdoi","curi","clug","cpred"],
 "skipLegacy":["acl"],
 "requests":[
  {"path":"/a"},
@@ -248,6 +248,8 @@
  {"path":"/clug/x.css","expect":"\"url\":\"/x/x.css\""},
  {"path":"/cap/foo","expect":"\"in\":\"42\"","header":"X-In: id-42"},
  {"path":"/rdh/r?redir=abs","expect":"location: http://echo:9000/x/r/next"},
- {"path":"/rdn/r?redir=abs","expect":"/rdn/r/next"}
+ {"path":"/rdn/r?redir=abs","expect":"/rdn/r/next"},
+ {"path":"/cpred/app.js","expect":"\"in\":\"u=alice\"","header":"Cookie: u=alice"},
+ {"path":"/cpred/app.js","expect":"\"in\":\"u=bob\"","header":"Cookie: u=bob"}
 ]
 }
