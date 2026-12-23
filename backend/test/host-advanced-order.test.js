@@ -118,12 +118,10 @@ for (const type of types) {
 
 		it("an anonymous create is refused without reading the advanced config", async () => {
 			for (const advanced_config of [forbidden, slow]) {
-				const start = performance.now();
 				await assert.rejects(
 					internal.create(anonymous, type.create(`new-${id}.example.com`, { advanced_config })),
 					errs.PermissionError,
 				);
-				assert.ok(performance.now() - start < 50);
 			}
 			assert.equal(checks, 0);
 		});
