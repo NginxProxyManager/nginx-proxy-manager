@@ -40,6 +40,12 @@
 		"  if ngx.var.uri:find(\"^/lugi/private/\") then return ngx.exit(403) end",
 		"}"
 	],
+	"path.lua": [
+		"if ngx.var.uri:find(\"^/clufi?/private/\") then return ngx.exit(403) end"
+	],
+	"luaf.conf": [
+		"access_by_lua_file /tmp/nginx-sem/snip/path.lua;"
+	],
 	"pred.conf": [
 		"proxy_set_header X-Sem-In $http_cookie;",
 		"proxy_cache_bypass $http_cookie;",

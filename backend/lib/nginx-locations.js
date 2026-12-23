@@ -404,6 +404,31 @@ const INHERITED_FILES = `
 `;
 
 /**
+ * @param   {String[]} tokens    of a statement
+ * @param   {String[]} [others]  more variables that are fine
+ * @returns {boolean} true when NPM's rewrite to the forward path changes none of the variables in them
+ */
+const keepsVariables = (tokens, others = []) =>
+	[...tokens.join(" ").matchAll(/\$\{?(\w+)/g)].every(([, name]) => others.includes(name) || REQUEST_VARIABLE.test(name));
+
+/**
+ * @param   {String}   hostConfig  the host's advanced config
+ * @param   {Object}   includes    from createIncludeReader() (lib/nginx-includes.js)
+ * @param   {Function} harmless    (statement) => boolean
+ * @returns {boolean} true when that holds for everything a custom location inherits
+ */
+const inheritsOnly = (hostConfig, includes, harmless) => {
+	const inherited = includes.scan(`${hostConfig || ""}\n${INHERITED_FILES}`);
+	return (
+		!inherited.unreadable &&
+		// a server block runs its rewrite-phase statements before it chooses the location
+		inherited.statements.every(
+			(s) => NOT_INHERITED.test(s.tokens[0]) || REWRITE_PHASE.test(s.tokens[0]) || harmless(s),
+		)
+	);
+};
+
+/**
  * The dynamic rendering adds a `set`, a proxy_redirect and, with a forward path, a `rewrite ... break` to a location
  * and makes nginx use its resolver.
  *
@@ -415,20 +440,13 @@ const INHERITED_FILES = `
 const sameWhenDynamic = (loc, hostConfig, includes) => {
 	const rewrites = rewritesUri(loc);
 	const neutral = ({ tokens, end }) =>
-		end === ";" &&
-		NEUTRAL_DIRECTIVES.has(tokens[0]) &&
-		(!rewrites || [...tokens.join(" ").matchAll(/\$\{?(\w+)/g)].every(([, name]) => REQUEST_VARIABLE.test(name)));
+		end === ";" && NEUTRAL_DIRECTIVES.has(tokens[0]) && (!rewrites || keepsVariables(tokens));
 	const own = includes.scan(loc.advanced_config);
-	const inherited = includes.scan(`${hostConfig || ""}\n${INHERITED_FILES}`);
 	return (
 		(!rewrites || (PLAIN_PATH.test(loc.path) && PLAIN_PATH.test(loc.forward_path))) &&
 		!own.unreadable &&
-		!inherited.unreadable &&
 		own.statements.every(neutral) &&
-		// a server block runs its rewrite-phase statements before it chooses the location
-		inherited.statements.every(
-			(s) => NOT_INHERITED.test(s.tokens[0]) || REWRITE_PHASE.test(s.tokens[0]) || neutral(s),
-		)
+		inheritsOnly(hostConfig, includes, neutral)
 	);
 };
 
@@ -616,8 +634,8 @@ const assetAdvancedConfig = (advancedConfig, includes = createIncludeReader()) =
  * have a URI part in proxy_pass), which changes $uri and $document_uri for everything after it. So that the
  * repeated advanced config sees the URI the location sees, the asset location keeps the value it was asked
  * for in `name` (`set $<name> $uri;` first, see templates/_location_body.conf) and the copy reads that instead:
- * every $uri, ${uri}, $document_uri and ${document_uri} of an nginx statement is replaced, not in comments, and
- * ngx.var.uri / ngx.var.document_uri in the Lua code of a handler.
+ * every $uri, ${uri}, $document_uri and ${document_uri} of an nginx statement is replaced, not in comments. What
+ * can read the path in another way, eg. Lua code, gets no such asset location, see keepsAssetPath().
  *
  * Rewrite-phase statements (set, if, rewrite, return, break and set-misc's set_*) are not replaced: they run in
  * order before the generated rewrite, so they read $uri as it is right then, after the user's own rewrites. A
@@ -625,28 +643,15 @@ const assetAdvancedConfig = (advancedConfig, includes = createIncludeReader()) =
  * The variable is set again right before the generated rewrite (see templates/_location_body.conf), so the later
  * phases read the URI after the user's rewrites too.
  *
- * Lua's ngx.req.set_uri() runs after that: the variable would hide the new URI from a check behind it, so nothing is
- * replaced then.
- *
  * @param   {String} text  the advanced config as the asset location repeats it, see assetAdvancedConfig()
  * @param   {String} name  variable name without `$`, eg. npm_loc_0_uri
  * @returns {{text: String, replaced: Number}}
  */
-const LUA_CODE = /_by_lua(?:_block)?$/;
-
 const keepUriVariables = (text, name) => {
-	if (/\bset_uri\b/.test(text)) {
-		return { text, replaced: 0 };
-	}
 	const { statements } = scanNginxConfig(text);
 	const ranges = [];
 	statements.forEach((statement, i) => {
-		const directive = statement.tokens[0] || "";
-		if (REWRITE_PHASE.test(directive)) {
-			return;
-		}
-		if (LUA_CODE.test(directive)) {
-			ranges.push([statement.start, statement.close ?? statement.stop ?? text.length, true]);
+		if (REWRITE_PHASE.test(statement.tokens[0] || "")) {
 			return;
 		}
 		if (statement.end === "{") {
@@ -660,20 +665,63 @@ const keepUriVariables = (text, name) => {
 	});
 	let out = text;
 	let replaced = 0;
-	for (const [from, to, lua] of ranges.reverse()) {
-		const variable = lua
-			? /\bngx\.var(?:\.(?:uri|document_uri)\b|\[(["'])(?:uri|document_uri)\1\])/g
-			: /\$\{(?:uri|document_uri)\}|\$(?:uri|document_uri)(?![A-Za-z0-9_])/g;
-		const part = out.slice(from, to).replace(variable, (m) => {
-			replaced++;
-			if (lua) {
-				return `ngx.var.${name}`;
-			}
-			return m.startsWith("${") ? `\${${name}}` : `$${name}`;
-		});
+	for (const [from, to] of ranges.reverse()) {
+		const part = out
+			.slice(from, to)
+			.replace(/\$\{(?:uri|document_uri)\}|\$(?:uri|document_uri)(?![A-Za-z0-9_])/g, (m) => {
+				replaced++;
+				return m.startsWith("${") ? `\${${name}}` : `$${name}`;
+			});
 		out = out.slice(0, from) + part + out.slice(to);
 	}
 	return { text: out, replaced };
+};
+
+// Directives that keep a location static, but don't read the path other than through a variable
+const ASSET_DIRECTIVES = new Set([
+	...ASSET_CACHE_DIRECTIVES,
+	...words(`
+		proxy_redirect proxy_next_upstream resolver resolver_timeout
+		sub_filter sub_filter_once sub_filter_types sub_filter_last_modified
+	`),
+]);
+
+/**
+ * That rewrite runs before the access phase, so a guard behind it (a Lua handler of the host's advanced config, an
+ * `auth_basic` with a map of $uri) would check the forwarded path. Rewrite-phase statements are no problem: those of
+ * a server block run before the location is chosen, the copy has the location's before the rewrite.
+ *
+ * @param   {Object} loc       a prepared location with a forward path
+ * @param   {String} copy      its advanced config from assetAdvancedConfig(), after keepUriVariables()
+ * @param   {String} name      the variable of keepUriVariables()
+ * @param   {Object} state     {hostConfig, includes}, see buildLocationContext()
+ * @returns {boolean} true when everything the asset location repeats or inherits is known not to see the rewrite
+ */
+const keepsAssetPath = (loc, copy, name, { hostConfig, includes }) => {
+	const repeated = scanNginxConfig(copy).statements;
+	// set before the rewrite, unless a `break` skips both
+	const fixed = repeated.filter((s) => s.depth === 0 && s.tokens[0] === "set").map((s) => `${s.tokens[1]}`.slice(1));
+	const harmless = ({ tokens, end }) =>
+		end === ";" &&
+		(NEUTRAL_DIRECTIVES.has(tokens[0]) || ASSET_DIRECTIVES.has(tokens[0])) &&
+		keepsVariables(tokens, [name, ...fixed]);
+	const text = `${loc.advanced_config || ""}`;
+	const included = includes.scan(
+		scanNginxConfig(text)
+			.statements.filter((s) => s.depth === 0 && s.end !== "{" && s.tokens[0] === "include")
+			.map((s) => text.slice(s.start, s.stop))
+			.join("\n"),
+	);
+	return (
+		!included.unreadable &&
+		included.statements.every(
+			(s) => s.tokens[0] === "location" || REWRITE_PHASE.test(s.tokens[0]) || harmless(s),
+		) &&
+		repeated.every(
+			(s) => s.tokens[0] === "limit_except" || REWRITE_PHASE.test(s.tokens[0]) || harmless(s),
+		) &&
+		inheritsOnly(hostConfig, includes, harmless)
+	);
 };
 
 /**
@@ -716,8 +764,8 @@ const hasAssetLocation = (loc) => {
  * Template variables (all prefixed npm_) for the dynamic / static rendering of a location.
  *
  * @param   {Object} loc    prepared location (merged with the host's settings)
- * @param   {Object} state  {index, mode, includes}: includes from createIncludeReader() (lib/nginx-includes.js),
- *                          one per render, a new one when it is missing
+ * @param   {Object} state  {index, mode, hostConfig, includes}: the host's advanced config; includes from
+ *                          createIncludeReader() (lib/nginx-includes.js), one per render, a new one when it is missing
  * @returns {Object}
  */
 const buildLocationContext = (loc, state) => {
@@ -741,10 +789,15 @@ const buildLocationContext = (loc, state) => {
 	// the includes and the list settings, inheriting those), see assetAdvancedConfig(). A variable proxy_pass is
 	// repeated as it is (nginx sends its URI as it is, no rewrite).
 	const variableProxyPass = isVariableHost(loc.forward_host) || hasVariablePath(loc);
-	const assetCopy = assetAdvancedConfig(loc.advanced_config, state.includes || createIncludeReader());
+	const includes = state.includes || createIncludeReader();
+	const assetCopy = assetAdvancedConfig(loc.advanced_config, includes);
 	const assetRewrite = variableProxyPass ? "" : rewrite;
 	// the asset location's rewrite changes $uri: its copy of the advanced config reads the value from before it
-	const assetUri = assetRewrite ? keepUriVariables(assetCopy.text, `npm_loc_${state.index}_uri`) : null;
+	const uriName = `npm_loc_${state.index}_uri`;
+	const assetUri = assetRewrite ? keepUriVariables(assetCopy.text, uriName) : null;
+	const assets = hasAssetLocation(loc);
+	const ownAssets =
+		assets && (!assetUri || keepsAssetPath(loc, assetUri.text, uriName, { hostConfig: state.hostConfig, includes }));
 
 	return Object.assign({}, loc, {
 		forward_path: fp,
@@ -757,10 +810,13 @@ const buildLocationContext = (loc, state) => {
 		// A variable proxy_pass disables "proxy_redirect default", so it is spelled out. A location with a
 		// proxy_redirect of the user is not dynamic, see sameWhenDynamic()
 		npm_redirect: dynamic ? redirect : "",
-		npm_assets: hasAssetLocation(loc),
+		npm_assets: ownAssets,
+		// Otherwise the plain conf.d/include/assets.conf, nested as it always was: it goes to the host's main
+		// upstream with the path as it is. Without it the server's would answer, past the location's access list and guards.
+		npm_assets_host: assets && !ownAssets,
 		npm_asset_match: ASSETS,
 		npm_asset_advanced_config: assetUri?.replaced ? assetUri.text : assetCopy.text,
-		npm_asset_uri_var: assetUri?.replaced ? `$npm_loc_${state.index}_uri` : "",
+		npm_asset_uri_var: assetUri?.replaced ? `$${uriName}` : "",
 		npm_asset_own: assetCopy.own,
 		npm_asset_inherit: assetCopy.inherit,
 		npm_asset_rewrite: assetRewrite,

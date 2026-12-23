@@ -581,6 +581,7 @@ describe("renderLocation", () => {
 		const advanced_config = [
 			"set $backend app;",
 			"if ($http_x_token != secret) { return 403; }",
+			"set $b one;",
 			"if ($arg_v) { set $b two; }",
 			"rewrite ^/private/old/(.*)$ /private/new/$1 break;",
 			"proxy_set_header X-A $b;",
@@ -755,7 +756,7 @@ describe("renderLocation", () => {
 		]) {
 			const out = await render(
 				{ ...base, path: "/a/", forward_host, forward_path, advanced_config: "include /snippets/proxy.conf;" },
-				{ mode },
+				{ mode, includes: emptyIncludes() },
 				{ caching_enabled: true },
 			);
 			const at = out.indexOf("location ~*");
@@ -1100,29 +1101,69 @@ describe("the nested asset location of a location with a forward path", () => {
 		assert.ok(refresh < asset.indexOf("rewrite \"(?s)"));
 	});
 
-	it("keeps ngx.var.uri of Lua handlers at the URI the location got", async () => {
-		const adv =
-			'set_by_lua_block $s { return ngx.var.uri }\naccess_by_lua_block { -- $uri\n' +
-			'  local a, b, c = ngx.var.uri, ngx.var["document_uri"], ngx.var.uri_x\n}\n' +
-			"if ($http_x) { access_by_lua 'return ngx.var.uri'; }";
-		const asset = assetBlock(await render({ ...loc, advanced_config: adv }, { mode: "static" }));
-		// runs in order with set, before the generated rewrite
-		assert.ok(asset.includes("set_by_lua_block $s { return ngx.var.uri }"));
-		assert.ok(asset.includes("access_by_lua_block { -- $uri\n"));
-		assert.ok(asset.includes("local a, b, c = ngx.var.npm_loc_0_uri, ngx.var.npm_loc_0_uri, ngx.var.uri_x\n"));
-		assert.ok(asset.includes("access_by_lua 'return ngx.var.npm_loc_0_uri';"));
-		assert.match(asset, /set \$npm_loc_0_uri \$uri;/);
+	const HOST_ASSETS = "include conf.d/include/assets.conf;";
+	const expectOwn = async (own, location, state = {}) => {
+		const out = await render({ ...loc, ...location }, { mode: "static", includes: emptyIncludes(), ...state });
+		const what = JSON.stringify([location, state.hostConfig]);
+		assert.equal(out.includes("location ~*"), own, what);
+		assert.equal(out.includes(HOST_ASSETS), !own, what);
+		if (!own) {
+			// nested, so the location's access list and handlers still apply to its assets
+			assert.ok(out.indexOf(HOST_ASSETS) < out.lastIndexOf("}"), what);
+		}
+	};
+	const LUA = [
+		'access_by_lua_block { if ngx.var.uri:find("^/api/private/") then return ngx.exit(403) end }',
+		"access_by_lua_file /snippets/guard.lua;",
+		"access_by_lua 'local v = ngx.var; if v.uri == \"/api/x.css\" then ngx.exit(403) end';",
+	];
+	const unsafe = [...LUA, "auth_basic $realm_by_uri;", "add_header X-Id $1;", "some_new_directive on;"];
+
+	it("keeps the assets at the host's upstream when an inherited setting could see the forwarded path", async () => {
+		for (const hostConfig of unsafe) {
+			await expectOwn(false, {}, { hostConfig });
+			// no rewrite in the asset location: nothing sees another path
+			await expectOwn(true, { forward_path: "" }, { hostConfig });
+			await expectOwn(true, { forward_path: "/v1/$arg_id" }, { hostConfig });
+		}
+		await expectOwn(false, {}, { hostConfig: "include /snippets/missing.conf;", includes: fileIncludes({}) });
+		// nginx allows no nested location in an exact one
+		const exact = await render({ ...loc, path: "= /api" }, { mode: "static", hostConfig: LUA[0] });
+		assert.doesNotMatch(exact, /assets\.conf|location ~\*/);
 	});
 
-	it("replaces nothing when Lua code sets the URI itself, a check behind it must see that one", async () => {
-		const adv = 'rewrite_by_lua_block { ngx.req.set_uri("/private/x") }\naccess_by_lua_block { return ngx.var.uri }';
-		const out = await render({ ...loc, advanced_config: adv }, { mode: "static" });
-		assert.doesNotMatch(out, /npm_loc_0_uri/);
+	it("does the same for the location's own settings, written directly or in an included file", async () => {
+		for (const text of unsafe) {
+			await expectOwn(false, { advanced_config: text });
+			await expectOwn(false, { advanced_config: `limit_except GET { ${text} }` });
+			const includes = fileIncludes({ "/s/a.conf": text });
+			await expectOwn(false, { advanced_config: "include /s/a.conf;" }, { includes });
+		}
+		const includes = fileIncludes({ "/s/a.conf": "add_header X $uri;", "/s/b.conf": "limit_except GET { deny all; }" });
+		for (const file of ["a", "b", "missing"]) {
+			await expectOwn(false, { advanced_config: `include /s/${file}.conf;` }, { includes });
+		}
+	});
+
+	it("sends the assets to the location's upstream when everything is known not to see it", async () => {
+		const harmless =
+			"proxy_redirect http:// $scheme://; add_header X $host; auth_request /auth; sub_filter a b; proxy_read_timeout 1h;";
+		await expectOwn(true, {}, { hostConfig: `${harmless} set $p $uri; location /l/ { ${LUA[0]} }` });
+		await expectOwn(true, {
+			advanced_config:
+				`${harmless} set $id 1; if ($uri ~ x) { set $id $1; return 403; } proxy_set_header X-Id $id$uri; ` +
+				`set_by_lua_block $s { return ngx.var.uri } limit_except GET { deny all; } location /api/in/ { ${LUA[1]} }`,
+		});
+		await expectOwn(
+			true,
+			{ advanced_config: "include /s/a.conf;" },
+			{ includes: fileIncludes({ "/s/a.conf": `${harmless} if ($uri ~ x) { return 403; } location /l/ { ${LUA[0]} }` }) },
+		);
 	});
 
 	it("leaves other variables and locations without the rewrite alone", async () => {
-		const lua = "access_by_lua_block { return ngx.var.host -- $uri\n }\nadd_header X $uri_x;";
-		const out = await render({ ...loc, advanced_config: lua }, { mode: "static" });
+		const adv = "set $uri_x 1; add_header X $uri_x; # $uri";
+		const out = await render({ ...loc, advanced_config: adv }, { mode: "static" });
 		assert.doesNotMatch(out, /npm_loc_0_uri/);
 		// no forward path: the asset location doesn't rewrite
 		const plain = await render(

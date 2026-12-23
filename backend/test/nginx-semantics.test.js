@@ -115,7 +115,7 @@ const renderLocations = async (engine, template, mode, list, hostConfig = "") =>
 			// a literal name that nginx -t rejects, see quarantineLocation() in internal/nginx.js
 			chosen = { mode: null, status: "unresolved" };
 		}
-		out += await renderLocation(engine, template, loc, { index: i, ...chosen, stub: true });
+		out += await renderLocation(engine, template, loc, { index: i, ...chosen, stub: true, hostConfig });
 	}
 	return out;
 };

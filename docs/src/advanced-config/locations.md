@@ -70,22 +70,29 @@ NPM picks the mode when it writes the host's config. After changing an included 
 
 ### Paths of cached assets
 
-With **Cache Assets**, the nested location for assets always runs that rewrite (in both modes: nginx doesn't allow
-a path in `proxy_pass` there). Its copy of the advanced configuration reads `$uri` and `$document_uri` (in Lua code
-`ngx.var.uri` and `ngx.var.document_uri`) from a variable set before the rewrite, so it sees the same path as the
-location. These still see the **forwarded** path, for example `/x/private/a.css` instead of `/u/private/a.css`:
+With **Cache Assets** and a forward path, the nested location for assets (see [Cache Assets](#cache-assets)) needs that
+rewrite in both modes: nginx doesn't allow a path in `proxy_pass` there. A check that runs after it would see the
+**forwarded** path, for example `/x/private/a.css` instead of `/u/private/a.css`. So NPM only sends the assets to the
+location's own upstream when it knows that nothing can see the difference:
 
-- a `proxy_set_header`, Lua handler or other setting inherited from the host's advanced configuration, a file in
-  `/data/nginx/custom/` or `/etc/nginx/conf.d/`, or a file included at the top level of the location's advanced
-  configuration
-- a `*_by_lua_file`, Lua code that reads the path in another way (`local v = ngx.var`), and all code of a location in
-  which Lua calls `ngx.req.set_uri`
+- The settings of the location, and those it inherits, are the ones listed above for the dynamic mode, or
+  `proxy_redirect`, `proxy_next_upstream`, `resolver`, `sub_filter` or a cache setting listed under
+  [Cache Assets](#cache-assets) (not `proxy_store`). They only use the variables listed above, or one that a `set`
+  line of the location outside of an `if` sets.
+- Written directly in the location, those settings may also use `$uri` and `$document_uri`: the asset location reads
+  them from a copy made before the rewrite.
+- `set`, `if`, `return`, `rewrite` and `limit_except` in the location are fine, they run before the rewrite or with the
+  same path. In an included file, `limit_except` is not.
+- NPM can read every included file.
 
-So a check there that denies a path doesn't cover the assets. Copy the path with `set $my_path $uri;` in the host's
-advanced configuration, which runs before the rewrite, and check `$my_path` (`ngx.var.my_path`). Captures used outside of
-`set`, `if`, `rewrite` and `return` are replaced there too: put them in a variable first (`set $id $1;` inside the `if`).
+Otherwise, for example with a Lua handler in the host's advanced configuration, the assets work as they did before this
+change: they come from the host's main upstream, with their original path and without the forward path. The access list,
+`auth_request`, `auth_basic` and Lua handlers of the location and the host apply to them, but the location's own `set`,
+`if`, `return` and `rewrite` lines, its `limit_except` and its header lines (`proxy_set_header`, `add_header`) don't. To
+get the assets from the location's upstream, remove the setting that prevents it, the forward path (the upstream then gets the full path), or
+switch off Cache Assets for the host.
 
-That rewrite also has limits of its own. They only concern assets of a location with Cache Assets and a forward path:
+The rewrite also has limits of its own, for assets that go to the location's upstream:
 
 - A `break;` in the advanced configuration, and `limit_except` for the methods it restricts, skip the rewrite: the asset
   is requested from the upstream with its original path.
@@ -122,7 +129,8 @@ With "Cache Assets" enabled, assets (`.css`, `.js`, images, fonts) under a custo
 location's own upstream and cached. Before, they were fetched from the host's main upstream, past the location's
 advanced configuration. This holds for prefix locations (`/api/`, `^~ /api/`). In a regular-expression location the
 host-level asset location, which comes first in the server block, still takes the assets to the host's main upstream,
-as before. Exact (`= /x`) and named (`@x`) locations have no asset caching of their own.
+as before. Exact (`= /x`) and named (`@x`) locations have no asset caching of their own. With a forward path, some
+settings keep the assets at the host's main upstream too, see [Paths of cached assets](#paths-of-cached-assets).
 
 NPM puts a nested asset location into the custom location. nginx doesn't run the `set`, `if`, `return` and `rewrite`
 lines of a location in a location nested in it, so the asset location repeats the whole location: its advanced

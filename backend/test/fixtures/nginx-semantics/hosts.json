@@ -9,6 +9,27 @@
   ]
  },
  {
+  "name": "host Lua guard with cached assets",
+  "advanced_config": "access_by_lua_block { if ngx.var.uri:find(\"^/a%w+/private/\") then return ngx.exit(403) end }",
+  "cache": true,
+  "locations": [
+   {"path":"/app/","fp":"/b/","cache":true},
+   {"path":"/acl/","fp":"/b/","cache":true,"acl":true},
+   {"path":"/all/","fp":"","cache":true}
+  ],
+  "requests": [
+   {"path":"/app/private/x","expect":"403"},
+   {"path":"/app/private/x.css","expect":"403"},
+   {"path":"/app/x","expect":"\"url\":\"/b/x\""},
+   {"path":"/app/x.css","expect":"\"upstream\":\"main\""},
+   {"path":"/acl/x.css","expect":"401"},
+   {"path":"/acl/x.css","auth":"alice:secret","expect":"\"upstream\":\"main\""},
+   {"path":"/acl/private/x.css","auth":"alice:secret","expect":"403"},
+   {"path":"/all/private/x.css","expect":"403"},
+   {"path":"/all/x.css","expect":"\"url\":\"/all/x.css\""}
+  ]
+ },
+ {
   "name": "host Lua guard on a copy of the path",
   "advanced_config": "set $my_path $uri; access_by_lua_block { if ngx.var.my_path:find(\"^/app/private/\") then return ngx.exit(403) end }",
   "cache": true,
@@ -16,7 +37,7 @@
   "requests": [
    {"path":"/app/private/x","expect":"403"},
    {"path":"/app/private/x.css","expect":"403"},
-   {"path":"/app/x.css","expect":"\"url\":\"/b/x.css\""}
+   {"path":"/app/x.css","expect":"\"upstream\":\"main\""}
   ]
  },
  {

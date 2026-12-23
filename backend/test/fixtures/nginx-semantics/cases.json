@@ -57,8 +57,8 @@
  {"path":"^~ /cincg/","host":"$sembackend","fp":"","cache":true,"adv":"set $sembackend echo; include /tmp/nginx-sem/snip/guard.conf;"},
  {"path":"/clua/","fp":"","cache":true,"adv":"include /tmp/nginx-sem/snip/hdr.conf; set_by_lua_block $sembad { if ngx.var.http_x_token ~= \"secret\" then return \"1\" end return \"\" } if ($sembad) { return 403; }"},
  {"path":"/csm/","fp":"","cache":true,"adv":"include /tmp/nginx-sem/snip/hdr.conf; set_if_empty $semtok $http_x_token; set_if_empty $semtok none; if ($semtok != secret) { return 403; }"},
- {"path":"/cstore/","fp":"/s/","cache":true,"adv":"proxy_store /tmp/nginx-sem-store$uri;"},
- {"path":"/cstorei/","fp":"/s/","cache":true,"adv":"include /tmp/nginx-sem/snip/hdr.conf; proxy_store on; root /tmp/nginx-sem-store;"},
+ {"path":"/cstore/","fp":"","cache":true,"adv":"proxy_store /tmp/nginx-sem-store$uri;"},
+ {"path":"/cstorei/","fp":"","cache":true,"adv":"include /tmp/nginx-sem/snip/hdr.conf; proxy_store on; root /tmp/nginx-sem-store;"},
  {"path":"/cluab/","fp":"/l/","cache":true,"adv":"access_by_lua_block {\n  -- deny unless the token is right }\n  local t = {1} if #t ~= 1 or ngx.var.http_x_token ~= \"secret\" then return ngx.exit(403) end\n}\nproxy_set_header X-Sem-In lua;"},
  {"path":"/cluabi/","fp":"/l/","cache":true,"adv":"include /tmp/nginx-sem/snip/hdr.conf;\naccess_by_lua_block {\n  -- deny unless the token is right }\n  local t = {1} if #t ~= 1 or ngx.var.http_x_token ~= \"secret\" then return ngx.exit(403) end\n}"},
  {"path":"/credi/","fp":"/r/","cache":true,"adv":"include /tmp/nginx-sem/snip/redir.conf;"},
@@ -96,5 +96,8 @@
  {"path":"/ifp/","fp":"/x/","adv":"if ($http_x_beta) { proxy_pass http://echo:9001; }"},
  {"path":"/csu/","fp":"/x/","cache":true,"adv":"rewrite_by_lua_block { ngx.req.set_uri(\"/hidden\" .. ngx.var.uri) }\naccess_by_lua_block { if ngx.var.uri:find(\"^/hidden/\") then return ngx.exit(403) end }"},
  {"path":"/cpx/","fp":"/x/","cache":true,"adv":"include /tmp/nginx-sem/snip/[[:alpha:]]uard.conf;"},
- {"path":"/ws/","fp":"/x/","adv":"proxy_read_timeout 1h; proxy_buffering off; client_max_body_size 0; proxy_set_header X-Sem-In $http_x_in;"}
+ {"path":"/ws/","fp":"/x/","adv":"proxy_read_timeout 1h; proxy_buffering off; client_max_body_size 0; proxy_set_header X-Sem-In $http_x_in;"},
+ {"path":"/cluf/","fp":"/x/","cache":true,"adv":"access_by_lua_file /tmp/nginx-sem/snip/path.lua;"},
+ {"path":"/clufi/","fp":"/x/","cache":true,"adv":"include /tmp/nginx-sem/snip/luaf.conf;"},
+ {"path":"/clual/","fp":"/x/","cache":true,"adv":"access_by_lua_block { local v = ngx.var if v.uri:find(\"^/clual/private/\") then return ngx.exit(403) end }"}
 ]

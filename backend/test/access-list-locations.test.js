@@ -139,3 +139,20 @@ it("applies a change of the list to the served hosts when another host of the li
 	assert.doesNotMatch(running[3], /10\.9\.9\.9/);
 	assert.deepEqual(audit, ["updated", "deleted"]);
 });
+
+it("keeps the location's rules and the path the host's guard checks for cached assets with a forward path", async () => {
+	snippetBroken = false;
+	await db("access_list").insert({ id: 9, owner_user_id: 1, name: "team", meta: "{}", ...ts });
+	const location = { path: "/a/", forward_scheme: "http", forward_host: "app", forward_port: 80, access_list_id: 9 };
+	await host(5, {
+		caching_enabled: 1,
+		advanced_config: "access_by_lua_file /data/guard.lua;",
+		locations: JSON.stringify([{ ...location, forward_path: "/b/" }]),
+	});
+	await internalAccessList.update(access, { id: 9, clients: [{ address: "10.0.0.8", directive: "allow" }], items: [] });
+	const text = fs.readFileSync(conf(5), "utf8");
+	const block = text.slice(text.indexOf("# npm-location-begin 0"), text.indexOf("# npm-location-end 0"));
+	assert.match(block, /allow 10\.0\.0\.8;/);
+	assert.match(block, /include conf\.d\/include\/assets\.conf;/);
+	assert.doesNotMatch(block, /rewrite /);
+});

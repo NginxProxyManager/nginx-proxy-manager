@@ -2825,7 +2825,11 @@ const internalNginx = {
 				}
 			}
 
-			renderedLocations += await renderLocation(renderEngine, template, locationCopy, { ...state, includes });
+			renderedLocations += await renderLocation(renderEngine, template, locationCopy, {
+				...state,
+				hostConfig: host.advanced_config,
+				includes,
+			});
 		}
 		return renderedLocations;
 	},
