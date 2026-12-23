@@ -3,6 +3,7 @@
 import app from "./app.js";
 import internalCertificate from "./internal/certificate.js";
 import internalIpRanges from "./internal/ip_ranges.js";
+import { startMemoryLimit } from "./lib/memory-limit.js";
 import { global as logger } from "./logger.js";
 import { migrateUp } from "./migrate.js";
 import { getCompiledSchema } from "./schema/index.js";
@@ -49,6 +50,7 @@ async function appStart() {
 }
 
 try {
+	startMemoryLimit();
 	appStart();
 } catch (err) {
 	logger.fatal(err);
