@@ -1482,29 +1482,32 @@ const internalCertificate = {
 	 * @param   {Array}   inUseResult.dead_hosts
 	 * @returns {Promise}
 	 */
-	enableInUseHosts: async (inUseResult) => {
-		const release = inUseSuspensions.get(inUseResult);
-		if (release) {
-			inUseSuspensions.delete(inUseResult);
-			release();
-		}
-		if (inUseResult?.total_count) {
-			let firstError = null;
-			for (const hostType of IN_USE_HOST_TYPES) {
-				const hosts = inUseResult[`${hostType}s`];
-				if (hosts?.length) {
-					try {
-						await internalNginx.bulkGenerateConfigs(hostType, hosts);
-					} catch (err) {
-						firstError = firstError || err;
+	enableInUseHosts: (inUseResult) =>
+		// The suspension ends under the lock: whoever gets the lock in between would find the hosts neither suspended
+		// nor on disk, and mark them offline although nginx may still serve them.
+		internalNginx.withLock(async () => {
+			const release = inUseSuspensions.get(inUseResult);
+			if (release) {
+				inUseSuspensions.delete(inUseResult);
+				release();
+			}
+			if (inUseResult?.total_count) {
+				let firstError = null;
+				for (const hostType of IN_USE_HOST_TYPES) {
+					const hosts = inUseResult[`${hostType}s`];
+					if (hosts?.length) {
+						try {
+							await internalNginx.bulkGenerateConfigs(hostType, hosts);
+						} catch (err) {
+							firstError = firstError || err;
+						}
 					}
 				}
+				if (firstError) {
+					throw firstError;
+				}
 			}
-			if (firstError) {
-				throw firstError;
-			}
-		}
-	},
+		}),
 
 	/**
 	 * enableInUseHosts() and a reload after a failed request. Never throws, so the caller can report the error

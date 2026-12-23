@@ -7,7 +7,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
-import { access, db, load, ts } from "./support/backend.js";
+import { access, db, load, tick, ts } from "./support/backend.js";
 
 const internalNginx = await load("internal/nginx.js");
 const internalCertificate = await load("internal/certificate.js");
@@ -429,6 +429,31 @@ describe("when nginx rejects the shared config", () => {
 		await runRetry();
 		assert.deepEqual(running, [`proxy_host/${id}.conf`]);
 		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
+	});
+
+	it("doesn't show a host offline that nginx serves when a reconcile waits for the end of the request", async () => {
+		const id = await host("window.example.com");
+		// broken before already, nginx runs from memory
+		snippetBroken = true;
+		let testing;
+		const reconciled = new Promise((resolve) => {
+			testing = resolve;
+		}).then(() => internalNginx.reconcile());
+		const fakeTest = internalNginx.test;
+		internalNginx.test = async () => {
+			// the reload of the request holds the lock, the reconcile is next
+			testing();
+			await tick();
+			return fakeTest();
+		};
+		try {
+			await assert.rejects(createCertificate("window.example.com"), /custom\/http\.conf/);
+			await reconciled;
+		} finally {
+			internalNginx.test = fakeTest;
+		}
+		assert.equal(onDisk(id), true);
+		assert.notEqual((await metaOf("proxy_host", id)).nginx_online, false);
 	});
 
 	it("the startup reconcile brings a host online whose config is on disk but was not served", async () => {
