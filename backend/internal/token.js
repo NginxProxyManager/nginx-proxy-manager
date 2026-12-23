@@ -76,7 +76,7 @@ export default {
 			};
 		}
 
-		// Create a moment of the expiry expression
+		// Work out when the expiry expression ends
 		const expiry = parseDatePeriod(data.expiry);
 		if (expiry === null) {
 			throw new errs.AuthError(`Invalid expiry time: ${data.expiry}`);
@@ -111,7 +111,7 @@ export default {
 		thisData.expiry = thisData.expiry || "1d";
 
 		if (access?.token.getUserId(0)) {
-			// Create a moment of the expiry expression
+			// Work out when the expiry expression ends
 			const expiry = parseDatePeriod(thisData.expiry);
 			if (expiry === null) {
 				throw new errs.AuthError(`Invalid expiry time: ${thisData.expiry}`);
