@@ -1,0 +1,72 @@
+{
+	"operationId": "getProxyHostLogSummary",
+	"summary": "Get a Proxy Host's log summary",
+	"tags": ["proxy-hosts"],
+	"security": [
+		{
+			"bearerAuth": [
+				"proxy_hosts.view"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "hostID",
+			"description": "The ID of the Proxy Host",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 1
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"host_id": 1,
+								"period": "last_1000_lines",
+								"status_codes": {
+									"200": 850,
+									"304": 120,
+									"404": 30
+								},
+								"top_paths": [
+									{
+										"path": "/api/endpoint",
+										"count": 42
+									},
+									{
+										"path": "/",
+										"count": 38
+									}
+								],
+								"top_clients": [
+									{
+										"client": "192.168.1.10",
+										"count": 150
+									},
+									{
+										"client": "10.0.0.5",
+										"count": 89
+									}
+								],
+								"access_log_size_bytes": 102400,
+								"error_log_size_bytes": 2048
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../../../components/proxy-host-log-summary-object.json"
+					}
+				}
+			}
+		}
+	}
+}
