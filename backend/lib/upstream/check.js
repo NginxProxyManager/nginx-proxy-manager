@@ -25,7 +25,10 @@ const SLOW_EAI_AGAIN_MS = 1000;
 
 // Global caps so concurrent requests can't open an unbounded number of sockets / DNS queries
 const tcpLimit = createLimiter(32);
-const dnsLimit = createLimiter(16);
+const lookupLimit = createLimiter(16);
+// Apart from the system lookups, which can hold their slots for long: a resolver query that only waited for a
+// slot would look like a name nginx's resolver doesn't find
+const resolverLimit = createLimiter(16);
 
 /**
  * @typedef  {object} DnsView
@@ -48,7 +51,7 @@ const systemLookup = (host, opts = {}) => {
 	const timeoutMs = opts.timeoutMs || SYSTEM_LOOKUP_TIMEOUT_MS;
 	// getaddrinfo runs on libuv's threadpool and can't be cancelled: the lookup keeps its limiter slot until it
 	// settles, so slow lookups can't pile up beyond the cap. Only the caller stops waiting at the timeout.
-	const settled = dnsLimit(() => {
+	const settled = lookupLimit(() => {
 		const started = Date.now();
 		return Promise.resolve()
 			.then(() => lookup(host, { all: true, verbatim: false }))
@@ -88,18 +91,17 @@ const resolverLookup = async (host, resolvers, opts = {}) => {
 		resolver.setServers(resolvers.servers);
 	}
 
-	const deadline = (promise) => withTimeout(promise, timeoutMs + 500, () => ({ addresses: [], error: "ETIMEOUT" }));
-	// The outer deadline covers the wait for a slot, which slow system lookups can hold for long; the inner one
-	// frees the slot of a query that hangs
+	// The deadline starts with the query, not with the wait for a slot: it frees the slot of a query that hangs,
+	// so that wait is bounded too
 	const query = (fn) =>
-		deadline(
-			dnsLimit(() =>
-				deadline(
-					fn.call(resolver, host).then(
-						(addresses) => ({ addresses: addresses || [], error: null }),
-						(err) => ({ addresses: [], error: err?.code || "ERROR" }),
-					),
+		resolverLimit(() =>
+			withTimeout(
+				fn.call(resolver, host).then(
+					(addresses) => ({ addresses: addresses || [], error: null }),
+					(err) => ({ addresses: [], error: err?.code || "ERROR" }),
 				),
+				timeoutMs + 500,
+				() => ({ addresses: [], error: "ETIMEOUT" }),
 			),
 		);
 

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import net from "node:net";
 import { describe, it } from "node:test";
+import { checkTarget } from "../lib/upstream/check.js";
 import { buildHealthTargets, HealthMonitor, visibilityFilter } from "../lib/upstream/health.js";
 
 const rows = {
@@ -323,6 +325,46 @@ describe("health: monitor", () => {
 		const own = monitor.snapshot({ proxy_host: (owner) => owner === 1, stream: null });
 		assert.deepEqual(Object.keys(own.hosts.proxy_host), ["12"]);
 		assert.deepEqual(own.hosts.stream, {});
+	});
+
+	it("keeps a reachable host healthy while the names of other hosts hang in DNS", async () => {
+		const server = net.createServer((socket) => socket.end());
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const { port } = server.address();
+		const hanging = [];
+		const answer = (host, value) =>
+			host === "app" ? Promise.resolve(value) : new Promise((resolve) => hanging.push(() => resolve([])));
+		const names = [...Array.from({ length: 16 }, (_, i) => `slow${i}`), "app"];
+		const monitor = new HealthMonitor({
+			getInterval: () => 60,
+			concurrency: names.length,
+			loadRows: async () => ({
+				proxyHosts: names.map((name, i) => ({
+					id: i + 1,
+					owner_user_id: 1,
+					enabled: true,
+					forward_host: name,
+					forward_port: port,
+				})),
+			}),
+			check: (target) =>
+				checkTarget(target, {
+					resolvers: { servers: ["127.0.0.11"], ipv6: false },
+					lookup: (host) => answer(host, [{ address: "127.0.0.1", family: 4 }]),
+					resolver: { resolve4: (host) => answer(host, ["127.0.0.1"]) },
+				}),
+		});
+		try {
+			await monitor.runOnce();
+		} finally {
+			for (const release of hanging) {
+				release();
+			}
+			await new Promise((resolve) => server.close(resolve));
+		}
+		const hosts = monitor.snapshot({ proxy_host: () => true }).hosts.proxy_host;
+		assert.equal(hosts["1"].targets[0].code, "dns_timeout");
+		assert.equal(hosts["17"].targets[0].code, "ok");
 	});
 
 	it("filters by the visibility of the list endpoints, with explicitly shared proxy hosts", async () => {

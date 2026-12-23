@@ -425,7 +425,7 @@ describe("upstream check: primitives", () => {
 		assert.ok(most <= 16);
 	});
 
-	it("resolverLookup times out while it waits for a DNS slot", async () => {
+	it("resolverLookup does not wait for slow system lookups", async () => {
 		const pending = [];
 		const lookup = () => new Promise((resolve) => pending.push(() => resolve([{ address: "10.0.0.1" }])));
 		const held = Promise.all(Array.from({ length: 16 }, () => systemLookup("slow", { lookup, timeoutMs: 20 })));
@@ -439,7 +439,7 @@ describe("upstream check: primitives", () => {
 			await new Promise((resolve) => setImmediate(resolve));
 		}
 		await held;
-		assert.deepEqual(out, { ok: false, addresses: [], timeout: true, error: "ETIMEOUT" });
+		assert.deepEqual(out, { ok: true, addresses: ["10.0.0.1"], timeout: false, error: null });
 	});
 
 	it("resolverLookup returns null without resolvers", async () => {
