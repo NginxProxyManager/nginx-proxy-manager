@@ -89,4 +89,63 @@ describe('Users endpoints', () => {
 		});
 	});
 
+	it('Should only register passkeys that sign-in can find', () => {
+		cy.task('backendApiPost', {
+			token: token,
+			path:  '/api/users/me/passkeys/register/options',
+		}).then((data) => {
+			cy.validateSwaggerSchema('post', 200, '/users/{userID}/passkeys/register/options', data);
+			expect(data.options.authenticatorSelection.residentKey).to.equal('required');
+		});
+	});
+
+	it('Should refuse a first user passkey once setup is complete', () => {
+		cy.request({
+			method:           'POST',
+			url:              '/api/users/setup/passkey/options',
+			body:             {name: 'Intruder', email: 'intruder@example.com'},
+			failOnStatusCode: false,
+		}).then((res) => {
+			expect(res.status).to.equal(403);
+		});
+	});
+
+});
+
+describe('First user passkey', () => {
+	const firstUser = {name: 'First User', nickname: 'First', email: 'first@example.com'};
+
+	beforeEach(() => {
+		cy.resetUsers();
+	});
+
+	it('Should not create the user when the passkey is invalid', () => {
+		cy.request('POST', '/api/users/setup/passkey/options', {
+			name:  firstUser.name,
+			email: firstUser.email,
+		}).then((res) => {
+			cy.validateSwaggerSchema('post', 200, '/users/setup/passkey/options', res.body);
+			expect(res.body.options.authenticatorSelection.residentKey).to.equal('required');
+
+			cy.request({
+				method:           'POST',
+				url:              '/api/users',
+				body:             {
+					...firstUser,
+					passkey: {
+						challenge_token: res.body.challenge_token,
+						credential:      JSON.stringify({id: 'bogus', rawId: 'bogus', type: 'public-key', response: {}}),
+					},
+				},
+				failOnStatusCode: false,
+			}).then((created) => {
+				expect(created.status).to.equal(400);
+			});
+
+			cy.request('/api/').then((health) => {
+				expect(health.body.setup).to.equal(false);
+			});
+		});
+	});
+
 });

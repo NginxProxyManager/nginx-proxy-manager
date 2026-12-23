@@ -1,5 +1,6 @@
 import express from "express";
 import internalToken from "../internal/token.js";
+import internalWebauthn from "../internal/webauthn.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import createRateLimiter from "../lib/express/rate-limit.js";
 import apiValidator from "../lib/validator/api.js";
@@ -49,6 +50,23 @@ const twoFactorRateLimiter = createRateLimiter({
 	message: "Too many login attempts. Please try again in 1 minute.",
 	skipSuccessfulRequests: true,
 	keyGenerator: (req, clientIp) => `${clientIp}|${challengeUserId(req.body?.challenge_token)}`,
+});
+
+// Every request counts here, as this always succeeds. A sign-in needs one, so the cap leaves room
+// for many users behind a shared proxy.
+const passkeyOptionsRateLimiter = createRateLimiter({
+	windowMs: 60 * 1000,
+	max: 60,
+	message: "Too many login attempts. Please try again in 1 minute.",
+	skipSuccessfulRequests: false,
+});
+
+// Per IP only: a passkey sign-in names no account until it is verified. Only failures count.
+const passkeyVerifyRateLimiter = createRateLimiter({
+	windowMs: 60 * 1000,
+	max: 30,
+	message: "Too many login attempts. Please try again in 1 minute.",
+	skipSuccessfulRequests: true,
 });
 
 const router = express.Router({
@@ -114,6 +132,50 @@ router
 		try {
 			const { challenge_token, code } = await apiValidator(getValidationSchema("/tokens/2fa", "post"), req.body);
 			const result = await internalToken.verify2FA(challenge_token, code);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	});
+
+router
+	.route("/passkey/options")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+
+	/**
+	 * POST /tokens/passkey/options
+	 *
+	 * Generate passkey authentication options
+	 */
+	.post(passkeyOptionsRateLimiter, async (req, res, next) => {
+		try {
+			const result = await internalWebauthn.generateAuthOptions(req);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	});
+
+router
+	.route("/passkey/verify")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+
+	/**
+	 * POST /tokens/passkey/verify
+	 *
+	 * Verify passkey authentication and get full token
+	 */
+	.post(passkeyVerifyRateLimiter, async (req, res, next) => {
+		try {
+			const data = await apiValidator(getValidationSchema("/tokens/passkey/verify", "post"), req.body);
+			const credential = JSON.parse(data.credential);
+			const result = await internalToken.getTokenFromPasskey(data.challenge_token, credential, undefined, req);
 			res.status(200).send(result);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);

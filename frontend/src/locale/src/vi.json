@@ -500,6 +500,12 @@
 	"login.2fa-verify": {
 		"defaultMessage": "Xác minh"
 	},
+	"login.or": {
+		"defaultMessage": "hoặc"
+	},
+	"login.passkey-sign-in": {
+		"defaultMessage": "Đăng nhập bằng khóa truy cập"
+	},
 	"login.title": {
 		"defaultMessage": "Đăng nhập vào tài khoản của bạn"
 	},
@@ -632,6 +638,39 @@
 	"options": {
 		"defaultMessage": "Tùy chọn"
 	},
+	"passkey.backed-up": {
+		"defaultMessage": "Đã sao lưu"
+	},
+	"passkey.delete": {
+		"defaultMessage": "Xóa"
+	},
+	"passkey.delete-confirm": {
+		"defaultMessage": "Bạn có chắc muốn xóa khóa truy cập này không? Bạn sẽ không thể dùng khóa này để đăng nhập nữa."
+	},
+	"passkey.device-type.multi": {
+		"defaultMessage": "Nhiều thiết bị"
+	},
+	"passkey.device-type.single": {
+		"defaultMessage": "Một thiết bị"
+	},
+	"passkey.friendly-name": {
+		"defaultMessage": "Tên khóa truy cập"
+	},
+	"passkey.no-passkeys": {
+		"defaultMessage": "Chưa đăng ký khóa truy cập nào"
+	},
+	"passkey.no-passkeys-description": {
+		"defaultMessage": "Đăng ký khóa truy cập để đăng nhập không cần mật khẩu."
+	},
+	"passkey.register": {
+		"defaultMessage": "Đăng ký khóa truy cập mới"
+	},
+	"passkey.rename": {
+		"defaultMessage": "Đổi tên"
+	},
+	"passkey.title": {
+		"defaultMessage": "Khóa truy cập"
+	},
 	"password": {
 		"defaultMessage": "Mật khẩu"
 	},
@@ -758,6 +797,21 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Chuyển hướng"
 	},
+	"setup.choose-auth-method": {
+		"defaultMessage": "Chọn cách bảo vệ tài khoản của bạn."
+	},
+	"setup.create-with-passkey": {
+		"defaultMessage": "Thiết lập bằng khóa truy cập"
+	},
+	"setup.create-with-password": {
+		"defaultMessage": "Thiết lập bằng mật khẩu"
+	},
+	"setup.next": {
+		"defaultMessage": "Tiếp theo"
+	},
+	"setup.passkey-not-created": {
+		"defaultMessage": "Khóa truy cập chưa được tạo. Hãy thử lại hoặc thiết lập bằng mật khẩu."
+	},
 	"setup.preamble": {
 		"defaultMessage": "Bắt đầu bằng cách tạo tài khoản quản trị viên."
 	},
@@ -829,6 +883,12 @@
 	},
 	"user.nickname": {
 		"defaultMessage": "Tên hiển thị"
+	},
+	"user.passkeys": {
+		"defaultMessage": "Khóa truy cập"
+	},
+	"user.remove-password": {
+		"defaultMessage": "Gỡ mật khẩu"
 	},
 	"user.set-password": {
 		"defaultMessage": "Đặt mật khẩu"
