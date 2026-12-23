@@ -119,6 +119,28 @@ describe("disabling a host", () => {
 		assert.equal(onDisk(CONF), "server {\n  listen 2222;\n}\n");
 	});
 
+	it("keeps a host enabled that nginx still runs although its config is gone", async () => {
+		await addStream();
+		const emerg = 'unknown directive "x" in /data/nginx/custom/stream.conf:2';
+		outcome = { rejected: true, emerg, reason: `nginx could not apply the config: ${emerg}` };
+		const host = await streamModel.query().where("id", 1).first();
+		const unsafe = Object.assign(new Error("unsafe value"), { unsafeNginxValue: true });
+		const meta = await internalNginx.takeUnsafeHostOffline(streamModel, "stream", host, CONF, unsafe, {
+			reload: true,
+		});
+		assert.equal(meta.nginx_details.previous_config_running, true);
+		assert.equal(onDisk(CONF), null);
+
+		await assert.rejects(disable(), errs.NginxConfigError);
+		assert.equal(!!(await streamModel.query().where("id", 1).first()).enabled, true);
+
+		outcome = { confirmed: true };
+		await disable();
+		assert.equal(!!(await streamModel.query().where("id", 1).first()).enabled, false);
+		// reloadNginx() does this after a confirmed reload
+		await internalNginx.clearPreviousConfigRunning();
+	});
+
 	it("removes the config when nginx applies the reload", async () => {
 		await addStream();
 		outcome = { confirmed: true };

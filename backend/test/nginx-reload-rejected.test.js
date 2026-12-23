@@ -521,6 +521,30 @@ describe("a reload that nginx rejects after configs were written without reloadi
 		}
 	});
 
+	it("startup reconcile marks a host offline that it can't bring back because of another file", async () => {
+		const missing = await stream(2222, false);
+		const served = await stream(2223, true);
+		fs.writeFileSync(`${conf(served)}.err`, "# old\n");
+		const fakeTest = internalNginx.test;
+		internalNginx.test = async () => {
+			throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
+		};
+		try {
+			const summary = await internalNginx.reconcile();
+			assert.equal(summary.failed, 2);
+		} finally {
+			internalNginx.test = fakeTest;
+		}
+		const meta = (await row(missing)).meta;
+		assert.equal(onDisk(missing), null);
+		assert.equal(meta.nginx_online, false);
+		assert.match(meta.nginx_err, /custom\/http\.conf/);
+		assert.equal(meta.nginx_details.scope, "global");
+		// its config is still there, nginx runs it
+		assert.match(onDisk(served), /listen 2223/);
+		assert.deepEqual((await row(served)).meta, ONLINE);
+	});
+
 	it("startup reconcile keeps one reload when nginx applies it", async () => {
 		const id = await stream(2222, false);
 		const summary = await internalNginx.reconcile();

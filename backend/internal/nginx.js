@@ -1979,7 +1979,7 @@ const internalNginx = {
 	 * healed): then nginx still serves the host. Its config goes back and the error is thrown (a rejected reload
 	 * as rejectedReloadError()), so the caller can undo its delete or disable instead of reporting a removal
 	 * nginx didn't apply. A host without a config (offline, only its .err file) isn't served: its removal stands
-	 * whatever the reload does.
+	 * whatever the reload does, unless nginx still runs the config it had, see previousConfigRunning.
 	 *
 	 * @param   {String}  host_type
 	 * @param   {Object}  host
@@ -1987,21 +1987,23 @@ const internalNginx = {
 	 */
 	removeConfigAndReload: (host_type, host) =>
 		withLock(async () => {
-			const filename = internalNginx.getConfigName(internalNginx.getFileFriendlyHostType(host_type), host.id);
+			const hostType = internalNginx.getFileFriendlyHostType(host_type);
+			const filename = internalNginx.getConfigName(hostType, host.id);
 			const previous = internalNginx.readConfigFile(filename);
+			const served = previous !== null || previousConfigRunning.has(suspendKey(hostType, host.id));
 			await internalNginx.deleteConfig(host_type, host);
 			let outcome;
 			try {
 				outcome = await internalNginx.reloadNginx();
 			} catch (err) {
-				if (previous === null) {
+				if (!served) {
 					logger.warn(`Removed ${hostLabel(host_type, host)}, but nginx could not reload: ${err.message}`);
 					return { failed: true };
 				}
 				internalNginx.restoreConfig(filename, previous);
 				throw err;
 			}
-			if (outcome?.rejected && previous !== null) {
+			if (outcome?.rejected && served) {
 				internalNginx.restoreConfig(filename, previous);
 				throw internalNginx.rejectedReloadError(host_type, host, outcome);
 			}
@@ -2655,6 +2657,15 @@ const internalNginx = {
 					} catch (err) {
 						summary.failed++;
 						logger.error(`Startup reconcile: ${hostLabel(hostType, row)}: ${err.message}`);
+						if (!fs.existsSync(filename)) {
+							// Not served, whatever the reason is
+							try {
+								const meta = internalNginx.buildOfflineMeta(row.meta, err);
+								await model.query().where("id", row.id).patch({ meta });
+							} catch (metaErr) {
+								logger.error(`Could not mark ${hostLabel(hostType, row)} offline: ${metaErr.message}`);
+							}
+						}
 					}
 				}
 			}
