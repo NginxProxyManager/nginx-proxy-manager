@@ -55,6 +55,9 @@ function TabErrorSwitcher({ onTab }: { onTab: (tab: TabId) => void }) {
 				onTab("details");
 			} else if (keys.includes("locations")) {
 				onTab("locations");
+			} else if (keys.includes("meta")) {
+				// the DNS challenge fields
+				onTab("ssl");
 			}
 		}
 		wasSubmitting.current = isSubmitting;
@@ -243,7 +246,8 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 					onSubmit={onSubmit}
 				>
 					{({ onHide }) => (
-						<Form>
+						// Native validation blocks the save silently when the field is on a hidden tab
+						<Form noValidate>
 							<TabErrorSwitcher onTab={showTab} />
 							<Modal.Header closeButton>
 								<Modal.Title>

@@ -84,6 +84,9 @@ beforeEach(() => {
 			}
 			if (url.startsWith("/api/users/me")) return json(currentUser);
 			if (url.startsWith("/api/nginx/proxy-hosts/1")) return json(currentHost);
+			if (url.startsWith("/api/nginx/certificates/dns-providers")) {
+				return json([{ id: "acme", name: "Acme DNS", credentials: "token = x" }]);
+			}
 			if (url.startsWith("/api/nginx/access-lists") || url.startsWith("/api/nginx/certificates")) return json([]);
 			return json({});
 		}),
@@ -285,5 +288,54 @@ describe("ProxyHostModal locations while saving", () => {
 		await screen.findByTestId("save-warning");
 		await waitFor(() => expect(port()).not.toBeDisabled());
 		expect(port()).toHaveValue(81);
+	});
+});
+
+describe("ProxyHostModal save with an invalid field", () => {
+	const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+	it("switches to the Details tab when a field is invalid there", async () => {
+		const tabs = await open();
+		fireEvent.change(document.getElementById("forwardHost") as HTMLInputElement, { target: { value: "" } });
+		fireEvent.click(tabs[1]);
+		save();
+
+		await waitFor(() => expect(selected()).toBe(tabs[0]));
+		expect(screen.getByText("This is required")).toBeInTheDocument();
+		expect(putBodies).toHaveLength(0);
+	});
+
+	it.each([
+		["", "This is required"],
+		["-1", "Minimum is 1"],
+		["70000", "Maximum is 65535"],
+		["80.5", "Must be a whole number"],
+	])("refuses the forward port %j with a message", async (value, message) => {
+		await open();
+		fireEvent.change(document.getElementById("forwardPort") as HTMLInputElement, { target: { value } });
+		save();
+
+		expect(await screen.findByText(message)).toBeInTheDocument();
+		expect(putBodies).toHaveLength(0);
+	});
+
+	it("switches to the SSL tab when the DNS propagation time is invalid", async () => {
+		currentHost = { ...host, certificate_id: "new", meta: { dns_challenge: true } } as any;
+		const tabs = await open();
+		fireEvent.keyDown(document.querySelector("#dnsProvider input") as HTMLInputElement, { key: "ArrowDown" });
+		fireEvent.click(await screen.findByText("Acme DNS"));
+		const seconds = document.getElementById("propagationSeconds") as HTMLInputElement;
+		fireEvent.change(seconds, { target: { value: "7201" } });
+		save();
+
+		await waitFor(() => expect(selected()).toBe(tabs[2]));
+		expect(screen.getByText("Maximum is 7200")).toBeInTheDocument();
+		expect(putBodies).toHaveLength(0);
+
+		// 0 is allowed
+		fireEvent.change(seconds, { target: { value: "0" } });
+		save();
+		await waitFor(() => expect(putBodies).toHaveLength(1));
+		expect(putBodies[0].meta.propagation_seconds).toBe(0);
 	});
 });
