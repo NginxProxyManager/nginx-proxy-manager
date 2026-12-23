@@ -11,7 +11,7 @@ log_info 'Starting backend ...'
 
 if [ "${DEVELOPMENT:-}" = 'true' ]; then
 	s6-setuidgid "$PUID:$PGID" bash -c "export HOME=$NPMHOME;bun install"
-	exec s6-setuidgid "$PUID:$PGID" bash -c "export HOME=$NPMHOME;export CERTBOT_VERSION=$CERTBOT_VERSION;bun --smol --watch index.js"
+	exec s6-setuidgid "$PUID:$PGID" bash -c "export HOME=$NPMHOME;export CERTBOT_VERSION=$CERTBOT_VERSION;bun node_modules/nodemon/bin/nodemon.js --exec 'exec bun --smol' index.js"
 else
 	while :
 	do
