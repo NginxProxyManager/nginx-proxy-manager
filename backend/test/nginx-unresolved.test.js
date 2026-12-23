@@ -466,6 +466,17 @@ describe("a rejected save while names don't resolve", () => {
 	});
 });
 
+describe("a host whose certificate is missing", () => {
+	it("goes offline without failing the save of another host", async () => {
+		const saved = await host("");
+		const broken = await host("ssl_certificate /etc/letsencrypt/live/npm-1/fullchain.pem;");
+		await save(saved);
+		await assertServed([saved]);
+		assert.equal(text(broken), null);
+		assert.match((await row(broken)).meta.nginx_err, /npm-1\/fullchain\.pem/);
+	});
+});
+
 describe("hosts that are offline for a name that doesn't resolve", () => {
 	it("are tried again with one test and no reload while it doesn't", async () => {
 		const named = await hosts(13, uses("authentik"));

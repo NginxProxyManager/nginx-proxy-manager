@@ -213,14 +213,17 @@ const blameUnattributed = async (
 
 /**
  * nginx only reports the first error it finds: when the test still fails without some files, but for something
- * else, the error came from those files and another one was hidden behind it.
+ * else, the error came from those files and another one was hidden behind it. The files only count when both are
+ * known: nginx names none for a missing certificate or log directory, and one side may have been attributed to a host.
  *
  * @param   {{ok: boolean, parsed?: Object}} result  nginx -t without the files
  * @param   {Object} parsed                          the failure with them
  * @returns {boolean}
  */
 const errorGone = (result, parsed) =>
-	result.ok === true || result.parsed?.file !== parsed?.file || result.parsed?.message !== parsed?.message;
+	result.ok === true ||
+	(!!result.parsed?.file && !!parsed?.file && result.parsed.file !== parsed.file) ||
+	result.parsed?.message !== parsed?.message;
 
 /**
  * A nested configure (regenerating another host while a host is being saved, see healOtherHost() in
