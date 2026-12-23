@@ -481,11 +481,12 @@ const internalNginx = {
 	/**
 	 * @param   {Error}  err
 	 * @returns {boolean} true when configure() did not apply the change: nginx rejected the host itself (or the
-	 *                    global config), or the config could not be rendered. The previous config is still active.
+	 *                    global config), the config could not be rendered, or repairing another host failed
+	 *                    unexpectedly. The previous config is still active.
 	 */
 	isHostLevelError: (err) =>
 		(err instanceof errs.NginxConfigError && ["host", "global"].includes(err.details?.scope)) ||
-		(err instanceof errs.ConfigurationError && err.configureFailed === true),
+		err?.configureFailed === true,
 
 	/**
 	 * Writes the config for a host, makes sure nginx accepts it and reloads nginx.
@@ -689,6 +690,9 @@ const internalNginx = {
 						}
 						await internalNginx.restoreHost(model, host, filename, previous, previousErr, heals > 0);
 						await applyOtherRepairs();
+						if (filename === repair.saved) {
+							err.configureFailed = true;
+						}
 						throw err;
 					}
 					if (filename !== repair.saved) {
@@ -1999,7 +2003,7 @@ const internalNginx = {
 	 *
 	 * Removing a config can't make nginx reject a reload, but another file can (or the test fails and can't be
 	 * healed): then nginx still serves the host. Its config goes back and the error is thrown (a rejected reload
-	 * as rejectedReloadError()), so the caller can undo its delete or disable instead of reporting a removal
+	 * as rejectedReloadError()), so the caller can keep the host or undo its disable instead of reporting a removal
 	 * nginx didn't apply. A host without a config (offline, only its .err file) isn't served: its removal stands
 	 * whatever the reload does, unless nginx still runs the config it had, see previousConfigRunning.
 	 *

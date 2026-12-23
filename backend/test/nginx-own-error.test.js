@@ -6,9 +6,10 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
-import { db, load, ts } from "./support/backend.js";
+import { access, db, load, ts } from "./support/backend.js";
 
 const internalNginx = await load("internal/nginx.js");
+const internalProxyHost = await load("internal/proxy-host.js");
 const proxyHostModel = await load("models/proxy_host.js");
 
 const root = fs.mkdtempSync(join(tmpdir(), "npm-own-error-"));
@@ -246,4 +247,20 @@ describe("an unexpected error while repairing another host", () => {
 			fs.rmSync(conf(other), { force: true });
 		});
 	}
+
+	it("puts the saved host's row back as well", async () => {
+		const other = await host("tampered on;", "server {\n  tampered on;\n}\n");
+		const id = await host("", "server {\n  # before\n}\n");
+		real.healOtherHost = internalNginx.healOtherHost;
+		internalNginx.healOtherHost = async () => {
+			throw new Error("SQLITE_BUSY: database is locked");
+		};
+		await assert.rejects(
+			internalProxyHost.update(access, { id, forward_host: "changed" }),
+			/SQLITE_BUSY/,
+		);
+		assert.equal((await row(id)).forward_host, "app");
+		assert.equal(onDisk(id), "server {\n  # before\n}\n");
+		fs.rmSync(conf(other), { force: true });
+	});
 });
