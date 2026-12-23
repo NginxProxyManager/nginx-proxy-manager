@@ -357,11 +357,19 @@ const internalHost = {
 	 * nginx only rejected the update once the certificate was there and the row was rolled back. Never throws,
 	 * the update's own error is what the caller reports.
 	 *
+	 * When nginx failed for another reason (scope "global", eg. a broken custom/http.conf) the certificate is kept:
+	 * the same update works once that is fixed, and requesting it again counts towards Let's Encrypt's limits.
+	 *
 	 * @param   {Number}    certificateId
 	 * @param   {Function}  remove  async (): deletes (and revokes) the certificate
+	 * @param   {Error}     [err]   the error of the create or update
 	 * @returns {Promise<boolean>} true when the certificate was removed
 	 */
-	discardUnusedCertificate: async (certificateId, remove) => {
+	discardUnusedCertificate: async (certificateId, remove, err) => {
+		if (err?.details?.scope === "global") {
+			logger.warn(`Kept certificate #${certificateId}: it is not why nginx rejected the configuration`);
+			return false;
+		}
 		try {
 			for (const model of [proxyHostModel, redirectionHostModel, deadHostModel, streamModel]) {
 				const user = await model
@@ -378,8 +386,8 @@ const internalHost = {
 			await remove();
 			logger.warn(`Removed certificate #${certificateId}: the update it was requested for was rejected`);
 			return true;
-		} catch (err) {
-			logger.warn(`Could not remove the unused certificate #${certificateId}: ${err.message}`);
+		} catch (removeErr) {
+			logger.warn(`Could not remove the unused certificate #${certificateId}: ${removeErr.message}`);
 			return false;
 		}
 	},

@@ -117,8 +117,10 @@ const internalDeadHost = {
 			}
 			// the certificate requested for it is left unused when the host is gone or was rejected with it
 			if (issuedCertificateId) {
-				await internalHost.discardUnusedCertificate(issuedCertificateId, () =>
-					internalCertificate.delete(access, { id: issuedCertificateId }),
+				await internalHost.discardUnusedCertificate(
+					issuedCertificateId,
+					() => internalCertificate.delete(access, { id: issuedCertificateId }),
+					err,
 				);
 			}
 			throw err;
@@ -234,8 +236,10 @@ const internalDeadHost = {
 			});
 		} catch (err) {
 			if (newCertificateId) {
-				await internalHost.discardUnusedCertificate(newCertificateId, () =>
-					internalCertificate.delete(access, { id: newCertificateId }),
+				await internalHost.discardUnusedCertificate(
+					newCertificateId,
+					() => internalCertificate.delete(access, { id: newCertificateId }),
+					err,
 				);
 			}
 			throw err;

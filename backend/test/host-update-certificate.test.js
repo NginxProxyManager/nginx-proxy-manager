@@ -14,6 +14,8 @@ let dryRuns = 0;
 let configures = 0;
 // Certificate ids nginx rejects: an update that is only rejected once the new certificate is in it
 let rejectCertificates = new Set();
+// The scope of that rejection: "global" when nginx rejects a file that isn't the host's
+let rejectScope = "host";
 // Runs once a certificate is issued, eg. to let another host take it up meanwhile
 let afterIssue = null;
 
@@ -34,7 +36,7 @@ before(() => {
 		if (isBad(host) || rejectCertificates.has(host.certificate_id)) {
 			throw new errs.NginxConfigError('unknown directive "bogus_directive"', {
 				kind: "nginx_config",
-				scope: "host",
+				scope: rejectScope,
 			});
 		}
 		return { nginx_online: true };
@@ -172,6 +174,7 @@ for (const type of types) {
 			dryRuns = 0;
 			configures = 0;
 			rejectCertificates = new Set();
+			rejectScope = "host";
 			afterIssue = null;
 		});
 		afterEach(async () => {
@@ -202,6 +205,18 @@ for (const type of types) {
 			assert.deepEqual(deleted, [next]);
 			assert.equal((await host(id)).certificate_id, 0);
 			assert.deepEqual(await liveCertificates(), []);
+		});
+
+		it("keeps the new certificate when nginx fails for a reason that isn't the update", async () => {
+			const id = await insertHost();
+			const next = ((await db("certificate").max("id as id").first()).id || 0) + 1;
+			rejectCertificates.add(next);
+			rejectScope = "global";
+
+			await assert.rejects(internal.update(access, { id, certificate_id: "new" }), errs.NginxConfigError);
+			assert.deepEqual(deleted, []);
+			assert.equal((await host(id)).certificate_id, 0);
+			assert.deepEqual(await liveCertificates(), [next]);
 		});
 
 		it("replaces a broken certificate: the check runs without the certificate being replaced", async () => {
@@ -286,6 +301,7 @@ for (const type of types) {
 			dryRuns = 0;
 			configures = 0;
 			rejectCertificates = new Set();
+			rejectScope = "host";
 			afterIssue = null;
 			await db(type.table).update({ is_deleted: 1 });
 		});
@@ -305,6 +321,17 @@ for (const type of types) {
 			assert.deepEqual(await liveHosts(), []);
 			assert.deepEqual(deleted, [next]);
 			assert.deepEqual(await liveCertificates(), []);
+		});
+
+		it("keeps the new certificate when nginx fails for a reason that isn't the host", async () => {
+			const next = await nextCertificate();
+			rejectCertificates.add(next);
+			rejectScope = "global";
+
+			await assert.rejects(create(), errs.NginxConfigError);
+			assert.deepEqual(await liveHosts(), []);
+			assert.deepEqual(deleted, []);
+			assert.deepEqual(await liveCertificates(), [next]);
 		});
 
 		it("keeps the new certificate when another host uses it meanwhile", async () => {
