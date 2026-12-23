@@ -93,9 +93,10 @@ Save the affected host again once the cause is fixed.
 ### File directives in advanced configuration
 
 Advanced configuration is trusted nginx configuration. Whoever may edit a host's advanced configuration can do
-anything nginx and its modules can (Lua, `proxy_store`, ...), so only give that
-permission to people you trust with the whole proxy. NPM checks a few file directives to catch accidental and
-obvious damage to other hosts. **This check is not a security boundary.**
+anything nginx and its modules can, so only give that permission to people you trust with the whole proxy. NPM checks
+a few file directives to catch accidental and obvious damage to other hosts. **This check is not a security
+boundary.** Other ways to write files are not covered: Lua, `root` or `alias` with `dav_methods`, and `proxy_store`,
+`fastcgi_store`, `uwsgi_store` and `scgi_store`.
 
 These are rejected with `400` (a validation error naming the directive):
 

@@ -2,7 +2,9 @@
  * Narrow server-side check of user supplied advanced configuration (host and custom location level).
  *
  * Advanced configuration is trusted nginx configuration: whoever may edit it can do anything nginx and its
- * modules can do (lua, proxy_store, ...). This check is NOT a security boundary. It guards against accidental and obvious damage to other hosts' configs:
+ * modules can do. This check is NOT a security boundary: lua, root / alias with dav_methods and the *_store
+ * directives (proxy_store, ...) can write any file and are not covered. It guards against accidental and obvious
+ * damage to other hosts' configs:
  * - `access_log /data/nginx/proxy_host/2.conf;` makes nginx append log lines to another host's config
  *   (breaking it at the next test), and to /data/nginx/custom/*.conf or /etc/nginx/ (every host)
  * - `include /data/nginx/proxy_host/2.conf;` pulls another host's config into this one
