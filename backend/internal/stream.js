@@ -260,36 +260,24 @@ const internalStream = {
 		return access
 			.can("streams:delete", data.id)
 			.then(() => {
+				// 404 and permission check before the lock is taken
 				return internalStream.get(access, { id: data.id });
 			})
+			.then(() => {
+				return internalHost.deleteAndRemoveConfig({
+					model: streamModel,
+					hostType: "stream",
+					fetch: () => internalStream.get(access, { id: data.id }),
+				});
+			})
 			.then((row) => {
-				if (!row?.id) {
-					throw new errs.ItemNotFoundError(data.id);
-				}
-
-				return streamModel
-					.query()
-					.where("id", row.id)
-					.patch({
-						is_deleted: 1,
-					})
-					.then(() =>
-						// Delete Nginx Config. When nginx can't apply the removal it still serves the host
-						// (removeConfigAndReload() put its config back): the delete is undone
-						internalNginx.removeConfigAndReload("stream", row).catch(async (err) => {
-							await streamModel.query().where("id", row.id).patch({ is_deleted: 0 });
-							throw err;
-						}),
-					)
-					.then(() => {
-						// Add to audit log
-						return internalAuditLog.add(access, {
-							action: "deleted",
-							object_type: "stream",
-							object_id: row.id,
-							meta: _.omit(row, omissions()),
-						});
-					});
+				// Add to audit log
+				return internalAuditLog.add(access, {
+					action: "deleted",
+					object_type: "stream",
+					object_id: row.id,
+					meta: _.omit(row, omissions()),
+				});
 			})
 			.then(() => {
 				return true;

@@ -131,6 +131,7 @@ const insertHost = async (type, enabled) => {
 	return id;
 };
 const dbEnabled = async (type, id) => !!(await db(type.table).where("id", id).first()).enabled;
+const dbDeleted = async (type, id) => !!(await db(type.table).where("id", id).first()).is_deleted;
 const settle = (p) =>
 	p.then(
 		() => "ok",
@@ -138,7 +139,7 @@ const settle = (p) =>
 	);
 
 for (const type of types) {
-	describe(`${type.name} enable / disable under the nginx lock`, () => {
+	describe(`${type.name} enable / disable / delete under the nginx lock`, () => {
 		let internal;
 		let restoreModel;
 		before(async () => {
@@ -233,5 +234,56 @@ for (const type of types) {
 			await assert.rejects(internal.enable(access, { id: other }), /reload failed/);
 			assert.equal(await dbEnabled(type, other), true);
 		});
+
+		it("a delete that nginx rejects doesn't undo a concurrent one", async () => {
+			const id = await insertHost(type, 1);
+			served.set(`${type.hostType}#${id}`, "good");
+			const remove = internalNginx.removeConfigAndReload;
+			const deletedDuringRemoval = [];
+			internalNginx.removeConfigAndReload = (hostType, host) =>
+				internalNginx.withLock(async () => {
+					// its domains must not look free yet: the removal can still be rejected
+					deletedDuringRemoval.push(await dbDeleted(type, id));
+					if (deletedDuringRemoval.length === 1) {
+						await tick(20);
+						throw rejected();
+					}
+					return remove(hostType, host);
+				});
+			const results = await Promise.all([
+				settle(internal.delete(access, { id })),
+				settle(internal.delete(access, { id })),
+			]);
+			assert.notEqual(results[0], "ok");
+			assert.equal(results[1], "ok");
+			assert.deepEqual(deletedDuringRemoval, [false, false]);
+			assert.equal(await dbDeleted(type, id), true);
+			assert.equal(served.get(`${type.hostType}#${id}`), null);
+		});
+
+		it("lets only one of two concurrent deletes through", async () => {
+			const id = await insertHost(type, 1);
+			const results = await Promise.allSettled([
+				internal.delete(access, { id }),
+				internal.delete(access, { id }),
+			]);
+			assert.equal(results[0].value, true);
+			assert.ok(results[1].reason instanceof errs.ItemNotFoundError);
+			assert.equal(await dbDeleted(type, id), true);
+		});
+
+		for (const delay of [0, 2, 5, 15]) {
+			it(`a rejected update doesn't undo a delete (delete ${delay}ms later)`, async () => {
+				const id = await insertHost(type, 1);
+				served.set(`${type.hostType}#${id}`, "good");
+				const update = settle(internal.update(access, { id, [type.field]: "bad" }));
+				await tick(delay);
+				const results = await Promise.all([update, settle(internal.delete(access, { id }))]);
+				assert.notEqual(results[0], "ok");
+				assert.equal(results[1], "ok");
+				assert.equal(await dbDeleted(type, id), true);
+				assert.equal(served.get(`${type.hostType}#${id}`), null);
+			});
+		}
 	});
 }

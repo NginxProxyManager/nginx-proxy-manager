@@ -477,6 +477,25 @@ const internalHost = {
 		}),
 
 	/**
+	 * Removes a host's nginx config, then marks the host deleted, both under the nginx lock. In this order,
+	 * because nginx can reject the removal and then still serves the host: its row was never deleted, so there
+	 * is nothing to undo and its domains were not free for another host in the meantime.
+	 *
+	 * @param   {Object}    opts
+	 * @param   {Object}    opts.model
+	 * @param   {String}    opts.hostType  proxy_host, redirection_host, dead_host or stream
+	 * @param   {Function}  opts.fetch     async () => row, throws when the host is already deleted
+	 * @returns {Promise<Object>} the row as it was before the delete
+	 */
+	deleteAndRemoveConfig: ({ model, hostType, fetch }) =>
+		internalNginx.withLock(async () => {
+			const row = await fetch();
+			await internalNginx.removeConfigAndReload(hostType, row);
+			await model.query().where("id", row.id).patch({ is_deleted: 1 });
+			return row;
+		}),
+
+	/**
 	 * This returns all the host types with any domain listed in the provided domainNames array.
 	 * This is used by the certificates to temporarily disable any host that is using the domain
 	 *

@@ -289,23 +289,13 @@ const internalDeadHost = {
 	 */
 	delete: async (access, data) => {
 		await access.can("dead_hosts:delete", data.id);
-		const row = await internalDeadHost.get(access, { id: data.id });
-		if (!row?.id) {
-			throw new errs.ItemNotFoundError(data.id);
-		}
-
-		await deadHostModel.query().where("id", row.id).patch({
-			is_deleted: 1,
+		// 404 and permission check before the lock is taken
+		await internalDeadHost.get(access, { id: data.id });
+		const row = await internalHost.deleteAndRemoveConfig({
+			model: deadHostModel,
+			hostType: "dead_host",
+			fetch: () => internalDeadHost.get(access, { id: data.id }),
 		});
-
-		// Delete Nginx Config. When nginx can't apply the removal it still serves the host
-		// (removeConfigAndReload() put its config back): the delete is undone
-		try {
-			await internalNginx.removeConfigAndReload("dead_host", row);
-		} catch (err) {
-			await deadHostModel.query().where("id", row.id).patch({ is_deleted: 0 });
-			throw err;
-		}
 
 		// Add to audit log
 		await internalAuditLog.add(access, {
