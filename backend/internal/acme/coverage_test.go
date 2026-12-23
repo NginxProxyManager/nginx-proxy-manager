@@ -41,11 +41,16 @@ empty =
 			t.Fatal(algo)
 		}
 	}
-	if len(PropagationOptions("pdns", 10, true)) != 1 || len(PropagationOptions("pdns", 0, true)) != 1 {
+	// Every case carries the option that turns off lego v5's recursive resolver check;
+	// a set propagation_seconds adds the wait on top of it.
+	if len(PropagationOptions("pdns", 10, true)) != 2 || len(PropagationOptions("pdns", 0, true)) != 2 {
 		t.Fatal("propagation seconds should become a wait")
 	}
-	if PropagationOptions("pdns", 10, false) != nil || PropagationOptions("pdns", -1, true) != nil || PropagationOptions(nameRoute53, 10, true) != nil {
+	if len(PropagationOptions("pdns", 10, false)) != 1 || len(PropagationOptions("pdns", -1, true)) != 1 || len(PropagationOptions(nameRoute53, 10, true)) != 1 {
 		t.Fatal("propagation wait applied when it should not be")
+	}
+	if len(PropagationOptions(nameCloudflare, 0, false)) != 1 {
+		t.Fatal("recursive nameserver check should be disabled when no propagation is set")
 	}
 	if !Mapped(nameRoute53) || Mapped("nope") {
 		t.Fatal("mapped")

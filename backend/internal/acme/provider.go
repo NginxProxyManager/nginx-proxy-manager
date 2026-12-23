@@ -162,15 +162,25 @@ func Translate(provider, credentials string) (string, map[string]string, error) 
 	return spec.lego, env, nil
 }
 
-// PropagationOptions turns the propagation_seconds a user set into lego challenge
-// options. certbot slept for that many seconds and then asked the CA to validate,
-// without checking the record itself, so the wait is kept and lego's own check is
-// skipped. route53 waits for the change through the AWS API and never took the option.
+// PropagationOptions builds the lego dns-01 challenge options.
+//
+// lego v5 checks for the TXT record on the container's own resolvers as well as on
+// the zone's authoritative nameservers. Those resolvers (Docker's 127.0.0.11, a local
+// split-horizon server) can cache the empty answer from the first poll for longer
+// than the propagation timeout, so renewals fail with records that are live. The
+// authoritative check is what matters to the CA, and is all lego v4 did, so the
+// recursive check is turned off.
+//
+// When the user set propagation_seconds: certbot slept for that many seconds and then
+// asked the CA to validate, without checking the record itself, so the wait is kept
+// and lego's own check is skipped. route53 waits for the change through the AWS API
+// and never took the option.
 func PropagationOptions(legoName string, seconds int, set bool) []dns01.ChallengeOption {
+	noRecursive := dns01.DisableRecursiveNSsPropagationRequirement()
 	if !set || seconds < 0 || legoName == nameRoute53 {
-		return nil
+		return []dns01.ChallengeOption{noRecursive}
 	}
-	return []dns01.ChallengeOption{dns01.PropagationWait(time.Duration(seconds)*time.Second, true)}
+	return []dns01.ChallengeOption{noRecursive, dns01.PropagationWait(time.Duration(seconds)*time.Second, true)}
 }
 
 // DNSProviders is exported.
