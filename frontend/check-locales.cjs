@@ -10,6 +10,7 @@ const allLocales = [
   ["en", "en-US"],
   ["de", "de-DE"],
   ["pt", "pt-PT"],
+  ["pt-br", "pt-BR"],
   ["es", "es-ES"],
   ["et", "et-EE"],
   ["fr", "fr-FR"],
@@ -23,12 +24,16 @@ const allLocales = [
   ["cs", "cs-CZ"],
   ["vi", "vi-VN"],
   ["zh", "zh-CN"],
+  ["zh-tw", "zh-TW"],
   ["ko", "ko-KR"],
   ["bg", "bg-BG"],
   ["id", "id-ID"],
   ["tr", "tr-TR"],
   ["hu", "hu-HU"],
   ["no", "no-NO"],
+  ["uk", "uk-UA"],
+  ["az", "az-AZ"],
+  ["fa", "fa-IR"],
 ];
 
 const ignoreUnused = [/^.*$/];
