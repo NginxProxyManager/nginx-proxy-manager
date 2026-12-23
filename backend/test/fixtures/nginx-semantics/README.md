@@ -5,20 +5,28 @@ rendering of custom locations (upstream host in a variable, resolved by nginx pe
 static rendering (literal upstream) and like the rendering used before dynamic locations existed. The configs are
 produced by the real backend renderer (`backend/lib/nginx-locations.js`, `backend/templates/_location.conf`).
 
-- `cases.json`: the custom locations (path, forward path `fp`, optional `host`, advanced config `adv`, `cache`, `acl`)
+- `cases.json`: the custom locations (path, forward path `fp`, optional `host` and `port`, advanced config `adv`,
+  `cache`, `acl`)
 - `requests.json`: the requests. Each has a `path` and optionally `auth` (`user:password`), `hostPort` (added to the
   Host header, eg. `:8443`), `upperHost` (sends the host name in upper case), `expect` (text that must be in the
-  response, eg. `"url":"/api/42"`, the URI the upstream got, or `403`) and `header` (sent as it is, `X-Token: secret`).
+  response, eg. `"url":"/api/42"`, the URI the upstream got, or `403`), `header` (sent as it is, `X-Token: secret`) and
+  `method`.
   `cachedHost` lists the first path segments served by the hosts with caching, `skipLegacy` the others that are not
   compared with the legacy rendering
+- `hosts.json`: hosts with an `advanced_config` of their own, each with its `locations` (as in `cases.json`) and
+  `requests`. `noStatic`: the static server is left out (it gets the dynamic rendering too), because nginx doesn't ask
+  its resolver for an upstream that is written literally anywhere in the config
 - `snippets.json`: files the advanced configs include, written to `/tmp/nginx-sem/snip/` (one string per line)
 - `backend/test/support/nginx-semantics-echo.js`: the upstream, answers with the URI and the Host header it received
-  and can redirect. On port 9001 it is the host's main upstream and adds `"upstream":"main"`
+  and can redirect. On port 9001 it is the host's main upstream and adds `"upstream":"main"`, 9002 and 9003 are for the
+  resolver cases
 
 The test renders one nginx config with three servers for the cases without caching (legacy :8001, static :8002,
 dynamic :8003) and two hosts for the cases with caching (static :8012, dynamic :8013). These are rendered with the
 full host template `backend/templates/proxy_host.conf`, so they contain the host-level asset location
 (`conf.d/include/assets.conf`, proxied to the main upstream) before the custom locations, as in a real config. It
+also renders the locations as if no upstream name had resolved (:8004, :8014): they must answer like the static
+rendering or `502`, never skip a guard. The hosts of `hosts.json` are rendered in the same three ways from :8100 on. It
 sends every request to the servers and compares status, `Location`, `X-Sem-*` headers and body. It also checks that
 the upstream got the Host the client sent, port included, in lower case as nginx's `$host`
 (`proxy_set_header Host $forward_host`, see `map "$host|$http_host" $forward_host` in
@@ -42,8 +50,11 @@ block's `proxy_cache`. `/cluab/` and `/cluabi/` have an `access_by_lua_block` gu
 table: read as Lua, not quarantined. `/credi/` includes a `proxy_redirect` and `/cref/` a `valid_referers` that is also written
 directly in the advanced config: the asset location inherits both, the included entries too. `/rdoi/`, `/rdgi/` (nested include
 through a glob), `/rdvi/` and `/crdoi/` include a `proxy_redirect off;` or a rule that matches nothing: the backend reads
-the included file and the dynamic rendering adds no `proxy_redirect` line of its own (`off` next to it fails
-`nginx -t`, another rule would replace nginx's default one).
+the included file and stays static, a `proxy_redirect` line of NPM would replace or duplicate it.
+`/le/`, `/len/` (`limit_except`), `/brk/`, `/brks/` (`break`), `/epn/` (`error_page` to a named location), `/ifp/`
+(`proxy_pass` in an `if`), `/pct/`, `/pcte/`, `/fpq/` and `/dol/$meta` (paths a `rewrite` or `proxy_redirect` writes
+differently) must stay static too, `/ws/` has settings that allow the dynamic rendering. `/cdol/$meta/` and
+`/cpx/` (an include with a character class) check the same for the nested asset location.
 `/curi/` (Cache Assets, forward path, `proxy_set_header X-Sem-In $uri;`) checks that an asset request still sends the
 location's own path in that header, although the nested asset location rewrites the URI. `/lug/`, `/lugi/` (included)
 and `/clug/` (Cache Assets) deny a path in Lua through `ngx.var.uri` and `/cap/` sends a capture of an `if`: the rewrite

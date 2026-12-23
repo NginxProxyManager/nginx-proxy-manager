@@ -166,3 +166,72 @@ it("records the dynamic DNS setting in the config of a proxy host with locations
 		internalNginx.getConfigName = getConfigName;
 	}
 });
+
+const notFound = (name) => ({ message: `host not found in upstream "${name}"` });
+
+it("quarantines a location whose own config names another host that doesn't resolve", async () => {
+	const modeResolver = Object.assign(async () => ({ mode: "dynamic", status: "ok" }), {
+		dynamicEnabled: true,
+		hasResolver: true,
+	});
+	const beta = "proxy_pass http://beta:9000;";
+	for (const loc of [
+		{ ...location, advanced_config: `if ($http_x_beta) { ${beta} }` },
+		{ ...location, advanced_config: `location /loc/in/ { ${beta} }` },
+		{ ...location, forward_host: "$backend", advanced_config: `set $backend app; location /loc/in/ { ${beta} }` },
+	]) {
+		const host = { advanced_config: "", locations: [loc] };
+		const states = await internalNginx.computeLocationStates(host, modeResolver);
+		assert.equal(internalNginx.quarantineLocation(states[0], host, notFound("beta"), modeResolver, states), true);
+		assert.deepEqual([states[0].status, states[0].code], ["quarantined", "rejected"], loc.advanced_config);
+		assert.match(states[0].message, /"beta"/);
+	}
+});
+
+it("asks nginx only once about a name that several static locations use", async () => {
+	const modeResolver = Object.assign(async () => ({ mode: "dynamic", status: "unresolved" }), {
+		dynamicEnabled: true,
+		hasResolver: true,
+	});
+	const guarded = { ...location, advanced_config: "proxy_redirect off;" };
+	const host = {
+		advanced_config: "",
+		locations: [
+			guarded,
+			{ ...guarded, path: "/2", forward_host: "Later.internal" },
+			{ ...guarded, path: "/3", forward_host: "slow.internal" },
+			// nginx resolves it per request, it never fails nginx -t
+			{ ...guarded, path: "/4", forward_path: "/$arg_id" },
+		],
+	};
+	const states = await internalNginx.computeLocationStates(host, modeResolver);
+	assert.equal(internalNginx.quarantineLocation(states[0], host, notFound("later.internal:80"), modeResolver, states), true);
+	assert.deepEqual(
+		states.map((state) => [state.status, state.mode]),
+		[
+			["unresolved", null],
+			["unresolved", null],
+			["ok", "static"],
+			["unresolved", "static"],
+		],
+	);
+	assert.equal(states[1].params.host, "Later.internal");
+});
+
+it("never makes a guarded location dynamic when its host vanished between the DNS check and nginx -t", async () => {
+	const modeResolver = Object.assign(async () => ({ mode: "dynamic", status: "ok" }), {
+		dynamicEnabled: true,
+		hasResolver: true,
+	});
+	const parsed = { message: 'host not found in upstream "later.internal"' };
+	const guard = "access_by_lua_block { return ngx.exit(403) }";
+	for (const host of [
+		{ advanced_config: "", locations: [{ ...location, advanced_config: guard }] },
+		{ advanced_config: guard, locations: [location] },
+	]) {
+		const [state] = await internalNginx.computeLocationStates(host, modeResolver);
+		assert.deepEqual([state.status, state.mode], ["ok", "static"]);
+		assert.equal(internalNginx.quarantineLocation(state, host, parsed, modeResolver, [state]), true);
+		assert.deepEqual([state.status, state.mode, state.code], ["unresolved", null, "unresolved"]);
+	}
+});

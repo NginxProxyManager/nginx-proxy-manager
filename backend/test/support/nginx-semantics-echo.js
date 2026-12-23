@@ -31,12 +31,14 @@ const listen = (server, port) =>
 	});
 
 /**
- * Starts the echo upstream on ports 9000 and 9001 (all addresses) and returns a function that stops it.
+ * Starts the echo upstream on ports 9000 to 9003 (all addresses) and returns a function that stops it.
  */
 export const startEcho = async () => {
 	const servers = await Promise.all([
 		listen(http.createServer(handler(false)), 9000),
 		listen(http.createServer(handler(true)), 9001),
+		listen(http.createServer(handler(false)), 9002),
+		listen(http.createServer(handler(false)), 9003),
 	]);
 	return () => Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
 };

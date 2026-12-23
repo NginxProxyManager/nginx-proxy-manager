@@ -111,6 +111,7 @@
 							},
 							"mode": {
 								"type": ["string", "null"],
+								"description": "How the upstream is rendered, null when the location is not rendered or answers with a placeholder (503 when quarantined, 502 when unresolved)",
 								"enum": ["dynamic", "static", null]
 							},
 							"code": {

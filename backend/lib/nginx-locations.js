@@ -11,6 +11,7 @@
  * A location is rendered in one of these ways (see docs/src/advanced-config/locations.md):
  * - dynamic:     the upstream host is put in a variable, nginx resolves it per request
  * - static:      the upstream host is literal (the historic behaviour)
+ * - unresolved:  dynamic, or `location <path> { return 502; }` when it must be static and nginx can't resolve the name
  * - quarantined: `location <path> { return 503; }` or nothing at all
  * - disabled:    nothing, the user switched the location off
  *
@@ -21,7 +22,7 @@ import fs from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createIncludeReader, dependsOnRewrite } from "./nginx-includes.js";
+import { createIncludeReader, REWRITE_PHASE } from "./nginx-includes.js";
 import { scanNginxConfig, unescapeToken } from "./nginx-tokenize.js";
 import { isTokenSafe, isValid, unsafeValueError, unsafeValueField } from "./nginx-values.js";
 
@@ -350,22 +351,85 @@ const preflightLocation = (loc) => {
 };
 
 /**
- * @param   {String} advancedConfig
- * @param   {String} directive
- * @returns {boolean} true when it is set at the top level, one in a nested block doesn't apply to the location
- */
-const hasDirective = (advancedConfig, directive) =>
-	scanNginxConfig(advancedConfig).statements.some(
-		(s) => s.depth === 0 && s.end !== "{" && s.tokens[0] === directive,
-	);
-
-/**
  * @param   {Object} loc  a prepared location
  * @returns {boolean} true when the dynamic rendering of this location rewrites the URI
  */
 const rewritesUri = (loc) => {
 	const parsed = parseLocationPath(loc.path);
 	return !!loc.forward_path && !parsed.isRegex && !parsed.isNamed && !hasVariablePath(loc);
+};
+
+const words = (text) => text.trim().split(/\s+/);
+
+// Directives that work the same in the dynamic and the static rendering. Only add one that doesn't depend on $uri, the
+// resolver, proxy_redirect or a rewrite-phase statement that runs before NPM's own: any other keeps a location static.
+const NEUTRAL_DIRECTIVES = new Set(
+	words(`
+		add_header add_trailer more_set_headers more_clear_headers more_set_input_headers more_clear_input_headers
+		proxy_set_header proxy_hide_header proxy_pass_header proxy_ignore_headers proxy_pass_request_headers
+		proxy_pass_request_body proxy_cookie_domain proxy_cookie_flags proxy_cookie_path proxy_http_version
+		proxy_connect_timeout proxy_read_timeout proxy_send_timeout send_timeout client_body_timeout
+		client_header_timeout keepalive_timeout keepalive_requests proxy_socket_keepalive proxy_ignore_client_abort
+		proxy_buffering proxy_request_buffering proxy_buffer_size proxy_buffers proxy_busy_buffers_size
+		proxy_max_temp_file_size proxy_temp_file_write_size client_max_body_size client_body_buffer_size
+		client_header_buffer_size large_client_header_buffers chunked_transfer_encoding limit_rate limit_rate_after
+		sendfile tcp_nodelay tcp_nopush proxy_cache proxy_cache_bypass proxy_no_cache
+		proxy_ssl_server_name proxy_ssl_name proxy_ssl_verify proxy_ssl_verify_depth proxy_ssl_trusted_certificate
+		proxy_ssl_protocols proxy_ssl_ciphers proxy_ssl_session_reuse proxy_ssl_certificate proxy_ssl_certificate_key
+		allow deny satisfy auth_basic auth_basic_user_file auth_request
+		gzip gzip_types gzip_vary gzip_proxied gzip_min_length gzip_comp_level gzip_buffers gzip_http_version
+		set_real_ip_from real_ip_header real_ip_recursive
+		server_tokens underscores_in_headers ignore_invalid_headers error_log
+	`),
+);
+
+// Variables that NPM's rewrite to the forward path doesn't change. Any other may: $uri, a capture, a map of $uri.
+const REQUEST_VARIABLE =
+	/^(?:host|scheme|https|args|query_string|is_args|request_uri|request_method|request_id|server_(?:name|addr|port|protocol)|(?:realip_)?remote_(?:addr|port|user)|proxy_add_x_forwarded_for|forward_host|forward_scheme|x_forwarded_(?:proto|scheme)|(?:http|arg|cookie|ssl|upstream)_\w+)$/;
+
+// Printable characters that `rewrite` and `proxy_redirect` read as proxy_pass does: not `%`, `$`, `?` or `#`
+const PLAIN_PATH = /^[ -"&->@-~]*$/;
+
+// Statements of a server or http block that a custom location doesn't inherit
+const NOT_INHERITED =
+	/^(?:location|listen|server_name|ssl_\w+|http[23]|server|map|geo|geoip2|upstream|split_clients|types|log_format|\w+_hash_\w+|limit_(?:req|conn)_zone|proxy_cache_path|lua_shared_dict|lua_package_c?path|init(?:_worker)?_by_lua\w*)$/;
+
+// The files whose settings every proxy host inherits and that may be the user's own, see
+// docker/rootfs/etc/nginx/nginx.conf
+const INHERITED_FILES = `
+	include /data/nginx/custom/http_top[.]conf;
+	include /etc/nginx/conf.d/*.conf;
+	include /data/nginx/custom/http[.]conf;
+	include /data/nginx/custom/server_proxy[.]conf;
+`;
+
+/**
+ * The dynamic rendering adds a `set`, a proxy_redirect and, with a forward path, a `rewrite ... break` to a location
+ * and makes nginx use its resolver.
+ *
+ * @param   {Object} loc         a prepared location
+ * @param   {String} hostConfig  the host's advanced config
+ * @param   {Object} includes    from createIncludeReader() (lib/nginx-includes.js)
+ * @returns {boolean} true when everything in the location, or inherited by it, is known to work the same with that
+ */
+const sameWhenDynamic = (loc, hostConfig, includes) => {
+	const rewrites = rewritesUri(loc);
+	const neutral = ({ tokens, end }) =>
+		end === ";" &&
+		NEUTRAL_DIRECTIVES.has(tokens[0]) &&
+		(!rewrites || [...tokens.join(" ").matchAll(/\$\{?(\w+)/g)].every(([, name]) => REQUEST_VARIABLE.test(name)));
+	const own = includes.scan(loc.advanced_config);
+	const inherited = includes.scan(`${hostConfig || ""}\n${INHERITED_FILES}`);
+	return (
+		(!rewrites || (PLAIN_PATH.test(loc.path) && PLAIN_PATH.test(loc.forward_path))) &&
+		!own.unreadable &&
+		!inherited.unreadable &&
+		own.statements.every(neutral) &&
+		// a server block runs its rewrite-phase statements before it chooses the location
+		inherited.statements.every(
+			(s) => NOT_INHERITED.test(s.tokens[0]) || REWRITE_PHASE.test(s.tokens[0]) || neutral(s),
+		)
+	);
 };
 
 /**
@@ -376,39 +440,26 @@ const rewritesUri = (loc) => {
  *   resolves the host per request, because the proxy_pass has a variable (an unknown host doesn't fail
  *   `nginx -t`). The rewrite of the dynamic rendering would append the rest of the path and the query string.
  *   A host that doesn't resolve keeps the status "unresolved" (502 until it resolves).
- * - with a forward path the dynamic rendering replaces the location prefix through `rewrite ... break`,
- *   which changes $uri, $document_uri and the regex captures ($1) for everything that runs later (proxy_set_header,
- *   add_header, try_files, Lua, ...). A location whose advanced config (or a file it includes) may read one of them
- *   (dependsOnRewrite() in lib/nginx-includes.js) stays static while its host resolves, so it sees the same value as
- *   before. When the host does not resolve it has to be dynamic (a literal unknown host fails `nginx -t` for every
- *   host), see docs/src/advanced-config/locations.md.
- * - the dynamic rendering writes a proxy_redirect line unless the location sets one itself, also in a file it
- *   includes (`proxy_redirect off;` next to it fails `nginx -t`, "is duplicate"), see buildLocationContext(). A
- *   location with an include that can't be read (missing file, no permission, a glob in a directory that can't be
- *   listed, a cycle) stays static while its host resolves, as it was rendered before dynamic locations existed.
+ * - the DNS check's "dynamic" only applies to a location that behaves the same as in the static rendering, see
+ *   sameWhenDynamic(). Any other one is static, also when the check found nothing: it gives up long before nginx does.
+ *   When `nginx -t` doesn't find the name either, quarantineLocation() (internal/nginx.js) sets the mode null, a 502
+ *   placeholder (see renderLocation()), because dynamic could skip a guard that reads the path.
  *
- * @param   {Object} loc         a prepared location
- * @param   {Object} resolved    {mode, status} from the mode resolver
- * @param   {Object} [includes]  from createIncludeReader() (lib/nginx-includes.js), one per render
+ * @param   {Object} loc                a prepared location
+ * @param   {Object} resolved           {mode, status} from the mode resolver
+ * @param   {Object} [opts]
+ * @param   {String} [opts.hostConfig]  the host's advanced config
+ * @param   {Object} [opts.includes]    from createIncludeReader() (lib/nginx-includes.js), one per render
  * @returns {{mode: String, status: String}}
  */
-const chooseLocationMode = (loc, resolved, includes = createIncludeReader()) => {
+const chooseLocationMode = (loc, resolved, { hostConfig = "", includes = createIncludeReader() } = {}) => {
 	if (isVariableHost(loc.forward_host)) {
 		return { mode: "static", status: "ok" };
 	}
 	if (hasVariablePath(loc)) {
 		return { mode: "static", status: resolved.status === "unresolved" ? "unresolved" : "ok" };
 	}
-	if (
-		resolved.mode === "dynamic" &&
-		resolved.status === "ok" &&
-		rewritesUri(loc) &&
-		(scanNginxConfig(loc.advanced_config).statements.some(dependsOnRewrite) ||
-			includes.scan(loc.advanced_config).dependsOnRewrite)
-	) {
-		return { mode: "static", status: "ok" };
-	}
-	if (resolved.mode === "dynamic" && resolved.status === "ok" && includes.scan(loc.advanced_config).unreadable) {
+	if (resolved.mode === "dynamic" && !sameWhenDynamic(loc, hostConfig, includes)) {
 		return { mode: "static", status: "ok" };
 	}
 	return { mode: resolved.mode, status: resolved.status };
@@ -578,8 +629,6 @@ const assetAdvancedConfig = (advancedConfig, includes = createIncludeReader()) =
  * @param   {String} name  variable name without `$`, eg. npm_loc_0_uri
  * @returns {{text: String, replaced: Number}}
  */
-// statements of the rewrite phase that keepUriVariables() leaves as they are
-const REWRITE_PHASE = /^(?:set|if|rewrite|return|break|set_[a-z0-9_]+)$/;
 const LUA_CODE = /_by_lua(?:_block)?$/;
 
 const keepUriVariables = (text, name) => {
@@ -621,6 +670,23 @@ const keepUriVariables = (text, name) => {
 	return { text: out, replaced };
 };
 
+// the group is non-capturing so the parent's captures ($1 in the forward path) are kept
+const ASSETS = "~* ^.*\\.(?:css|js|jpe?g|gif|png|webp|woff|woff2|eot|ttf|svg|ico|css\\.map|js\\.map)$";
+
+/**
+ * nginx does not allow nested locations in exact match and named locations. Every other location with "Cache Assets"
+ * gets a nested asset location, also a placeholder: without it the host-level asset regex (conf.d/include/assets.conf,
+ * included in the server block before the custom locations) wins over the prefix location and sends its assets to the
+ * host's main upstream.
+ *
+ * @param   {Object} loc  a prepared location merged with the host's settings
+ * @returns {boolean}
+ */
+const hasAssetLocation = (loc) => {
+	const parsed = parseLocationPath(loc.path);
+	return !parsed.isExact && !parsed.isNamed && (loc.caching_enabled === 1 || loc.caching_enabled === true);
+};
+
 /**
  * Template variables (all prefixed npm_) for the dynamic / static rendering of a location.
  *
@@ -644,19 +710,11 @@ const buildLocationContext = (loc, state) => {
 		? `"(?s)^${escapeRegex(parsed.unquoted).replace(/\\\\/g, "\\x5c").replace(/"/g, '\\"')}(.*)$" ${fp}$1`
 		: "";
 	const redirect = canRewrite ? `${upstreamBase}${fp} ${parsed.uri}` : `${upstreamBase}/ /`;
-	// nginx does not allow nested locations in exact match and named locations. Every other location with
-	// "Cache Assets" gets the nested asset location, also one with a variable forward host ($backend) or forward
-	// path (/api/$arg_id): without it the host-level asset regex (conf.d/include/assets.conf, included in the
-	// server block before the custom locations) wins over the prefix location and sends its assets to the host's
-	// main upstream. A nested location doesn't run the parent's rewrite-phase directives (set, if, return, ...), so
-	// it repeats the location's body with the whole advanced config (with a top-level include without the includes
-	// and the list settings, inheriting those), see assetAdvancedConfig(). A variable proxy_pass is repeated as it is
-	// (nginx sends its URI as it is, no rewrite), like the parent it has no implicit "proxy_redirect default".
-	// A proxy_redirect at the top level of an included file is the user's too (Authelia's proxy.conf has one)
-	const included = (state.includes || createIncludeReader()).scan(loc.advanced_config);
-	const userRedirect = hasDirective(loc.advanced_config, "proxy_redirect") || included.directives.has("proxy_redirect");
+	// A nested asset location (see hasAssetLocation()) doesn't run the parent's rewrite-phase directives (set, if,
+	// return, ...), so it repeats the location's body with the whole advanced config (with a top-level include without
+	// the includes and the list settings, inheriting those), see assetAdvancedConfig(). A variable proxy_pass is
+	// repeated as it is (nginx sends its URI as it is, no rewrite).
 	const variableProxyPass = isVariableHost(loc.forward_host) || hasVariablePath(loc);
-	const assetsAllowed = !parsed.isExact && !parsed.isNamed;
 	const assetCopy = assetAdvancedConfig(loc.advanced_config, state.includes || createIncludeReader());
 	const assetRewrite = variableProxyPass ? "" : rewrite;
 	// the asset location's rewrite changes $uri: its copy of the advanced config reads the value from before it
@@ -670,22 +728,17 @@ const buildLocationContext = (loc, state) => {
 		npm_host_var: hostVar,
 		npm_upstream: dynamic ? hostVar : loc.forward_host,
 		npm_rewrite: rewrite,
-		// A variable proxy_pass disables "proxy_redirect default", so it is spelled out unless
-		// the user manages proxy_redirect in the advanced config or a file it includes
-		npm_redirect: dynamic && !userRedirect ? redirect : "",
-		npm_assets: assetsAllowed && (loc.caching_enabled === 1 || loc.caching_enabled === true),
+		// A variable proxy_pass disables "proxy_redirect default", so it is spelled out. A location with a
+		// proxy_redirect of the user is not dynamic, see sameWhenDynamic()
+		npm_redirect: dynamic ? redirect : "",
+		npm_assets: hasAssetLocation(loc),
+		npm_asset_match: ASSETS,
 		npm_asset_advanced_config: assetUri?.replaced ? assetUri.text : assetCopy.text,
 		npm_asset_uri_var: assetUri?.replaced ? `$npm_loc_${state.index}_uri` : "",
 		npm_asset_own: assetCopy.own,
 		npm_asset_inherit: assetCopy.inherit,
 		npm_asset_rewrite: assetRewrite,
 		npm_asset_uri: variableProxyPass ? fp : "",
-		// When the user manages proxy_redirect in the advanced config, the nested location sets none of its own:
-		// its copy of the advanced config has the user's rule. With a top-level include it sets none either, an
-		// included file may have one (Authelia's proxy.conf: "proxy_redirect http:// $scheme://;"): it inherits the
-		// location's rules, which are the same as its own would be (the location's implicit "proxy_redirect default"
-		// or its npm_redirect line, none for a variable proxy_pass), plus the included ones.
-		npm_asset_redirect: userRedirect || assetCopy.inherit ? "" : variableProxyPass ? "off" : redirect,
 	});
 };
 
@@ -706,11 +759,15 @@ const renderLocation = async (engine, template, loc, state) => {
 		return `  # npm-location ${state.index} disabled by user\n`;
 	}
 
-	if (state.status === "quarantined") {
-		if (state.stub && loc.path) {
-			return `  ${begin}\n  location ${loc.path} {\n    # npm: quarantined, see the host's status in the UI\n    return 503;\n  }\n  ${end}\n`;
-		}
+	if (state.status === "quarantined" && !(state.stub && loc.path)) {
 		return `  # npm-location ${state.index} quarantined, not rendered\n`;
+	}
+
+	// nothing of the user's input but the path
+	if (state.status === "quarantined" || (state.status === "unresolved" && !state.mode)) {
+		const answer = `return ${state.status === "quarantined" ? 503 : 502};`;
+		const assets = hasAssetLocation(loc) ? `    location ${ASSETS} { ${answer} }\n` : "";
+		return `  ${begin}\n  location ${loc.path} {\n    # npm: ${state.status}, see the host's status in the UI\n    ${answer}\n${assets}  }\n  ${end}\n`;
 	}
 
 	const rendered = await engine.parseAndRender(template, buildLocationContext(loc, state));
@@ -860,7 +917,6 @@ export {
 	describeConfigLine,
 	escapeRegex,
 	findDuplicatePath,
-	hasDirective,
 	hasVariablePath,
 	isolateFaultyLocations,
 	isVariableHost,

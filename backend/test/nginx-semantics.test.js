@@ -9,6 +9,7 @@ import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	chooseLocationMode,
+	isVariableHost,
 	preflightLocation,
 	prepareLocation,
 	readLocationTemplate,
@@ -46,6 +47,7 @@ const readJson = (name) => JSON.parse(fs.readFileSync(path.join(FIXTURES, name),
 const cases = readJson("cases.json");
 const { cachedHost: CACHED_HOST, skipLegacy: SKIP_LEGACY, requests } = readJson("requests.json");
 const snippets = readJson("snippets.json");
+const hosts = readJson("hosts.json");
 
 // ---- config, as the backend renders it ----------------------------------------------------------------------------
 //   :8001  legacy  hand written literal proxy_pass, the rendering before dynamic locations
@@ -54,6 +56,8 @@ const snippets = readJson("snippets.json");
 //   :8003  dynamic real renderer, upstream in a variable     (cases without caching)
 //   :8012  static  cases with caching, in the full host template (templates/proxy_host.conf)
 //   :8013  dynamic the same, dynamic rendering
+//   :8004 / :8014  as :8003 / :8013, but as if no upstream name had resolved when the config was written
+//   :81xx  the hosts of hosts.json (an advanced config of their own): static, dynamic and unresolved for each
 // The cached cases need the whole host: proxy_host.conf includes the host-level asset location (assets.conf) before
 // the custom locations. It proxies to the host's main upstream, echo:9001, and as a regex location it wins over
 // every prefix custom location without a nested asset location of its own.
@@ -84,18 +88,21 @@ const location = (c) => ({
 	path: c.path,
 	forward_scheme: "http",
 	forward_host: c.host || "echo",
-	forward_port: 9000,
+	forward_port: c.port || 9000,
 	forward_path: c.fp || "",
 	advanced_config: c.adv || "",
 });
 
-const renderLocations = async (engine, template, mode, cached) => {
+// what the DNS check answers for the upstream names of each rendering
+const RESOLVED = {
+	static: { mode: "static", status: "ok" },
+	dynamic: { mode: "dynamic", status: "ok" },
+	unresolved: { mode: "dynamic", status: "unresolved" },
+};
+
+const renderLocations = async (engine, template, mode, list, hostConfig = "") => {
 	let out = "";
-	for (let i = 0; i < cases.length; i++) {
-		const c = cases[i];
-		if (!!c.cache !== cached) {
-			continue;
-		}
+	for (const [i, c] of list) {
 		const loc = Object.assign({}, hostFields(c), prepareLocation(location(c)));
 		// what the backend checks before nginx is asked: a location it quarantines answers 503 here
 		const problem = preflightLocation(loc);
@@ -103,12 +110,18 @@ const renderLocations = async (engine, template, mode, cached) => {
 			out += await renderLocation(engine, template, loc, { index: i, ...problem, mode: null, stub: true });
 			continue;
 		}
-		// the mode the backend picks when the DNS check asks for `mode` (variable hosts, $uri readers)
-		const chosen = chooseLocationMode(loc, { mode, status: "ok" }).mode;
-		out += await renderLocation(engine, template, loc, { index: i, status: "ok", mode: chosen, stub: true });
+		let chosen = chooseLocationMode(loc, RESOLVED[mode], { hostConfig });
+		if (mode === "unresolved" && chosen.status === "ok" && !isVariableHost(loc.forward_host)) {
+			// a literal name that nginx -t rejects, see quarantineLocation() in internal/nginx.js
+			chosen = { mode: null, status: "unresolved" };
+		}
+		out += await renderLocation(engine, template, loc, { index: i, ...chosen, stub: true });
 	}
 	return out;
 };
+
+const uncachedCases = [...cases.entries()].filter(([, c]) => !c.cache);
+const cachedCases = [...cases.entries()].filter(([, c]) => c.cache);
 
 const legacyLocations = () => {
 	let out = "";
@@ -135,7 +148,7 @@ const legacyLocations = () => {
 };
 
 // The host as internal/nginx.js generateConfig() hands it to proxy_host.conf
-const cachedHost = async (engine, template, mode, port) => {
+const fullHost = async (engine, template, mode, port, { locations, advanced_config = "", cache = false }) => {
 	const hostTemplate = fs.readFileSync(path.join(BACKEND, "templates/proxy_host.conf"), "utf8");
 	const text = await engine.parseAndRender(hostTemplate, {
 		id: port,
@@ -144,22 +157,34 @@ const cachedHost = async (engine, template, mode, port) => {
 		forward_scheme: "http",
 		forward_host: "echo",
 		forward_port: 9001,
-		...hostFields({ cache: true }),
-		advanced_config: "",
+		...hostFields({ cache }),
+		advanced_config,
 		use_default_location: true,
 		ipv6: false,
 		npm_location_dns: `# npm-location-dns: ${mode}`,
-		locations: await renderLocations(engine, template, mode, true),
+		locations: await renderLocations(engine, template, mode, locations, advanced_config),
 	});
-	if (!/^\s*listen 80;$/m.test(text) || !/include conf\.d\/include\/assets\.conf;/.test(text)) {
-		throw new Error("proxy_host.conf: no `listen 80;` or no host-level assets.conf");
+	if (!/^\s*listen 80;$/m.test(text) || /include conf\.d\/include\/assets\.conf;/.test(text) !== cache) {
+		throw new Error("proxy_host.conf: no `listen 80;` or not the expected host-level assets.conf");
 	}
 	return text.replace(/^(\s*)listen 80;$/m, `$1listen ${port};`);
 };
 
+// the three renderings of a host of hosts.json listen on this port and the next two
+const hostPort = (h) => 8100 + 10 * h;
+
 const renderConfig = async () => {
 	const engine = utils.getRenderEngine();
 	const template = readLocationTemplate();
+	const cached = { locations: cachedCases, cache: true };
+	let ownHosts = "";
+	for (const [h, { advanced_config, cache, locations, noStatic }] of hosts.entries()) {
+		for (const [n, mode] of Object.keys(RESOLVED).entries()) {
+			const host = { advanced_config, cache, locations: [...locations.entries()] };
+			const rendered = noStatic && mode === "static" ? "dynamic" : mode;
+			ownHosts += await fullHost(engine, template, rendered, hostPort(h) + n, host);
+		}
+	}
 	const common = `  location = /auth { internal; proxy_pass http://echo:9000/auth; proxy_pass_request_body off; proxy_set_header Content-Length ""; }
 `;
 	return `user root;
@@ -181,12 +206,17 @@ http {
 ${common}${legacyLocations()}  }
   server {
     listen 8002;
-${common}${await renderLocations(engine, template, "static", false)}  }
+${common}${await renderLocations(engine, template, "static", uncachedCases)}  }
   server {
     listen 8003;
-${common}${await renderLocations(engine, template, "dynamic", false)}  }
-${await cachedHost(engine, template, "static", 8012)}
-${await cachedHost(engine, template, "dynamic", 8013)}
+${common}${await renderLocations(engine, template, "dynamic", uncachedCases)}  }
+  server {
+    listen 8004;
+${common}${await renderLocations(engine, template, "unresolved", uncachedCases)}  }
+${await fullHost(engine, template, "static", 8012, cached)}
+${await fullHost(engine, template, "dynamic", 8013, cached)}
+${await fullHost(engine, template, "unresolved", 8014, cached)}
+${ownHosts}
 }
 `;
 };
@@ -210,7 +240,8 @@ const fetchFrom = (port, req) =>
 			const at = req.header.indexOf(":");
 			headers[req.header.slice(0, at)] = req.header.slice(at + 1).trim();
 		}
-		const request = http.request({ host: "127.0.0.1", port, path: req.path, headers, agent: false }, (res) => {
+		const { method = "GET", path } = req;
+		const request = http.request({ host: "127.0.0.1", port, method, path, headers, agent: false }, (res) => {
 			let body = "";
 			res.setEncoding("utf8");
 			res.on("data", (chunk) => {
@@ -229,7 +260,7 @@ const fetchFrom = (port, req) =>
 						shown += `${res.rawHeaders[i]}: ${res.rawHeaders[i + 1]} `;
 					}
 				}
-				resolve(`${out} ${shown} ${body}`.replace(/srv80[0-9]{2}/g, "srv"));
+				resolve(`${out} ${shown} ${body}`.replace(/srv8[0-9]{3}/g, "srv"));
 			});
 			res.on("error", reject);
 		});
@@ -239,21 +270,23 @@ const fetchFrom = (port, req) =>
 
 const startsWithAny = (prefixes, p) => prefixes.some((prefix) => p.startsWith(`/${prefix}/`));
 
-// the request as one line: path|user:password|:port|expected|header ("^" before the port: upper case host name)
+// the request as one line: [method ]path|user:password|:port|expected|header ("^" before the port: upper case host name)
 const describeRequest = (r) =>
-	[r.path, r.auth || "", `${r.upperHost ? "^" : ""}${r.hostPort || ""}`, r.expect || "", r.header || ""]
+	[`${r.method || ""} ${r.path}`.trim(), r.auth || "", `${r.upperHost ? "^" : ""}${r.hostPort || ""}`, r.expect || "", r.header || ""]
 		.join("|")
 		.replace(/\|+$/, "");
 
 /**
  * Compares one request and returns the number of comparisons made and the difference, if any. Cases with "Cache
  * Assets" are served by the full host (:8012 / :8013), the others by :8002 / :8003. Neither those nor the access
- * list case are compared with the legacy rendering.
+ * list case are compared with the legacy rendering. The rendering for an unresolved upstream answers the same or 502.
  */
-const compare = async (req) => {
-	const cached = startsWithAny(CACHED_HOST, req.path);
-	const staticOut = await fetchFrom(cached ? 8012 : 8002, req);
-	const dynamicOut = await fetchFrom(cached ? 8013 : 8003, req);
+const compare = async (req, ownPort = null) => {
+	const cached = !!ownPort || startsWithAny(CACHED_HOST, req.path);
+	const port = ownPort || (cached ? 8012 : 8002);
+	const staticOut = await fetchFrom(port, req);
+	const dynamicOut = await fetchFrom(port + 1, req);
+	const unresolvedOut = await fetchFrom(port + 2, req);
 	const both = `   static:  ${staticOut}\n   dynamic: ${dynamicOut}`;
 	const expect = req.expect || "";
 	// a custom location's request (asset or not) must not end up at the host's main upstream, unless expected
@@ -268,6 +301,9 @@ const compare = async (req) => {
 	}
 	if (staticOut !== dynamicOut) {
 		return { comparisons: 1, diff: `static/dynamic\n${both}` };
+	}
+	if (unresolvedOut !== staticOut && !unresolvedOut.startsWith("502 ")) {
+		return { comparisons: 1, diff: `static/unresolved\n${both}\n   unresolved: ${unresolvedOut}` };
 	}
 	if (cached || startsWithAny(SKIP_LEGACY, req.path)) {
 		return { comparisons: 1, diff: null };
@@ -354,7 +390,7 @@ describe("Custom location semantics with nginx", { skip: ENABLED ? false : "set 
 		nginx.stderr.on("data", (chunk) => {
 			nginxLog += chunk;
 		});
-		for (const port of [8001, 8002, 8003, 8012, 8013]) {
+		for (const port of [8001, 8004, 8014, ...hosts.map((_, h) => hostPort(h) + 2)]) {
 			await waitForPort(port, () => nginxLog);
 		}
 	});
@@ -364,10 +400,14 @@ describe("Custom location semantics with nginx", { skip: ENABLED ? false : "set 
 		await stopEcho?.();
 	});
 
-	for (const req of requests) {
-		const line = describeRequest(req);
+	const all = requests.map((req) => ({ req, line: describeRequest(req) }));
+	for (const [h, host] of hosts.entries()) {
+		const port = hostPort(h);
+		all.push(...host.requests.map((req) => ({ req, line: `${host.name}: ${describeRequest(req)}`, port })));
+	}
+	for (const { req, line, port } of all) {
 		it(line, async () => {
-			const result = await compare(req);
+			const result = await compare(req, port);
 			comparisons += result.comparisons;
 			if (result.diff) {
 				diffs.push(`DIFF  ${line}: ${result.diff}`);

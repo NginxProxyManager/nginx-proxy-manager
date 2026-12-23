@@ -29,11 +29,6 @@ const NGINX_CONF_PREFIX = "/etc/nginx/";
 const MAX_DEPTH = 16;
 const MAX_FILE_SIZE = 4 * 1024 * 1024;
 const GLOB_CHARS = /[*?[]/;
-const INCLUDE_WORD = /include/;
-
-const URI_VARIABLES = /\$(uri|document_uri)(?![A-Za-z0-9_])|\$\{(uri|document_uri)\}/;
-const REGEX_CAPTURE = /\$[1-9]/;
-const LUA_HANDLER = /_by_lua(?:_block|_file)?$/;
 
 /**
  * @param   {String} segment  one path segment of a glob, eg. `*.conf`
@@ -155,30 +150,13 @@ const readRegularFile = (file, maxSize = MAX_FILE_SIZE) => {
  * @param   {Function} [io.readFile]  (path) => String, throws when it can't be read
  * @param   {Function} [io.readdir]   (dir) => String[] of names, throws when it can't be listed
  * @param   {String}   [io.prefix]    the nginx config prefix relative includes are resolved against
- * @returns {{scan: (advancedConfig: String) => {directives: Set<String>, unreadable: boolean, files: String[],
- *          dependsOnRewrite: boolean}}} directives: the names of the top-level statements of every included file
- *          (nested includes too); files: the files read; dependsOnRewrite: dependsOnRewrite() is true for a
- *          statement of an included file (at any depth)
+ * @returns {{scan: (advancedConfig: String) => {statements: Object[], unreadable: boolean, files: String[]}}}
+ *          statements: the top-level statements of the text and of every file it includes (nested includes too), but
+ *          not the includes; files: the files read
  */
 // statements of the rewrite phase (ngx_http_rewrite_module, set-misc's set_*, set_by_lua*): a nested location doesn't
 // run its parent's, see rewritePhase()
 const REWRITE_PHASE = /^(?:set|if|rewrite|return|break|set_[a-z0-9_]+)$/;
-
-/**
- * The dynamic rendering of a location with a forward path rewrites the URI after its rewrite-phase statements. That
- * changes $uri and $document_uri, and the regex captures of an earlier `if` or `rewrite`, for everything that runs
- * later. Lua code isn't parsed: any handler may read ngx.var.uri, eg. to deny a path.
- *
- * @param   {Object} statement  a statement of scanNginxConfig()
- * @returns {boolean} true when the statement may behave differently behind that rewrite
- */
-const dependsOnRewrite = ({ tokens }) => {
-	if (tokens.some((token) => URI_VARIABLES.test(token))) {
-		return true;
-	}
-	const name = tokens[0] || "";
-	return !REWRITE_PHASE.test(name) && (LUA_HANDLER.test(name) || tokens.some((token) => REGEX_CAPTURE.test(token)));
-};
 
 /**
  * @param   {String} token  a token's value
@@ -238,23 +216,19 @@ const createIncludeReader = (io = {}) => {
 		if (scanCache.has(text)) {
 			return scanCache.get(text);
 		}
-		const result = { directives: new Set(), unreadable: false, files: [], dependsOnRewrite: false };
-		const walk = (configText, chain, own) => {
-			if (!INCLUDE_WORD.test(configText) && own) {
-				return;
+		const result = { statements: [], unreadable: false, files: [] };
+		const walk = (configText, chain) => {
+			const { statements, balanced, unterminated } = scanNginxConfig(configText);
+			if (!balanced || unterminated) {
+				// eg. a `}` that closes the block the include is in
+				result.unreadable = true;
 			}
-			for (const statement of scanNginxConfig(configText).statements) {
-				if (!own && !result.dependsOnRewrite && dependsOnRewrite(statement)) {
-					result.dependsOnRewrite = true;
-				}
+			for (const statement of statements) {
 				if (statement.depth !== 0) {
 					continue;
 				}
-				const name = statement.tokens[0];
-				if (!own) {
-					result.directives.add(name);
-				}
-				if (name !== "include" || statement.end === "{") {
+				if (statement.tokens[0] !== "include" || statement.end === "{") {
+					result.statements.push(statement);
 					continue;
 				}
 				if (statement.tokens.length !== 2) {
@@ -283,11 +257,11 @@ const createIncludeReader = (io = {}) => {
 					if (!result.files.includes(file)) {
 						result.files.push(file);
 					}
-					walk(got.text, [...chain, file], false);
+					walk(got.text, [...chain, file]);
 				}
 			}
 		};
-		walk(text, [], true);
+		walk(text, []);
 		scanCache.set(text, result);
 		return result;
 	};
@@ -340,4 +314,13 @@ const createIncludeReader = (io = {}) => {
 	return { scan, rewritePhase };
 };
 
-export { compactStatement, createIncludeReader, dependsOnRewrite, expandGlob, MAX_DEPTH, MAX_FILE_SIZE, NGINX_CONF_PREFIX, readRegularFile };
+export {
+	compactStatement,
+	createIncludeReader,
+	expandGlob,
+	MAX_DEPTH,
+	MAX_FILE_SIZE,
+	NGINX_CONF_PREFIX,
+	REWRITE_PHASE,
+	readRegularFile,
+};

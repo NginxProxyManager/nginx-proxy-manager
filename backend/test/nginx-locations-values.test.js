@@ -84,7 +84,9 @@ const plain = {
 	locationPath: (v) => {
 		const parsed = parseLocationPath(v);
 		if (parsed.isNamed) return "@plain";
-		return parsed.modifier ? `${parsed.modifier} /plain` : "/plain";
+		// such a path keeps a location with a forward path static
+		const uri = /[^ -~]|\$/.test(v) ? "/plain$x" : "/plain";
+		return parsed.modifier ? `${parsed.modifier} ${uri}` : uri;
 	},
 	forwardHost: (v) => {
 		const i = v.indexOf("/");

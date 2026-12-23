@@ -35,6 +35,7 @@ import {
 	CONFIG_VERSION_MARKER,
 	chooseLocationMode,
 	describeConfigLine,
+	hasVariablePath,
 	isolateFaultyLocations,
 	isVariableHost,
 	locationDnsMarker,
@@ -660,11 +661,11 @@ const internalNginx = {
 
 		let states = null;
 		if (hostType === "proxy_host" && Array.isArray(host.locations) && host.locations.length) {
-			states = await internalNginx.computeLocationStates(host.locations, modeResolver);
+			states = await internalNginx.computeLocationStates(host, modeResolver);
 		}
 
-		// Each location can be quarantined twice (stub, then omitted)
-		const maxQuarantines = (host.locations?.length || 0) * 2 + EXTRA_CONFIGURE_ITERATIONS;
+		// Each location can be replaced three times (unresolved, stub, then omitted)
+		const maxQuarantines = (host.locations?.length || 0) * 3 + EXTRA_CONFIGURE_ITERATIONS;
 		let quarantines = 0;
 		let heals = 0;
 		// other hosts were repaired or set aside
@@ -748,7 +749,7 @@ const internalNginx = {
 		};
 		const quarantineFaulty = (indexes, parsed) => {
 			for (const index of indexes) {
-				internalNginx.quarantineLocation(states[index], host, parsed, modeResolver);
+				internalNginx.quarantineLocation(states[index], host, parsed, modeResolver, states);
 			}
 			quarantines += indexes.length;
 		};
@@ -803,7 +804,7 @@ const internalNginx = {
 					states &&
 					where.location_index !== null &&
 					states[where.location_index] &&
-					internalNginx.quarantineLocation(states[where.location_index], host, parsed, modeResolver)
+					internalNginx.quarantineLocation(states[where.location_index], host, parsed, modeResolver, states)
 				) {
 					quarantines++;
 					continue;
@@ -1782,15 +1783,15 @@ const internalNginx = {
 	},
 
 	/**
-	 * @param   {Array}    locations
+	 * @param   {Object}   host
 	 * @param   {Function} modeResolver
 	 * @returns {Promise<Array>}
 	 */
-	computeLocationStates: (locations, modeResolver) => {
+	computeLocationStates: (host, modeResolver) => {
 		// the files included by the advanced configs are read once per call
 		const includes = createIncludeReader();
 		return Promise.all(
-			locations.map(async (raw, index) => {
+			host.locations.map(async (raw, index) => {
 				const loc = prepareLocation(raw);
 				const state = {
 					index,
@@ -1810,7 +1811,7 @@ const internalNginx = {
 				const resolved = isVariableHost(loc.forward_host)
 					? { mode: "static", status: "ok" }
 					: await modeResolver(loc.forward_host);
-				const result = chooseLocationMode(loc, resolved, includes);
+				const result = chooseLocationMode(loc, resolved, { hostConfig: host.advanced_config, includes });
 				state.mode = result.mode;
 				state.status = result.status;
 				if (result.status === "unresolved") {
@@ -1828,24 +1829,24 @@ const internalNginx = {
 	 * @param   {Object}   host
 	 * @param   {Object}   parsed        parsed nginx -t output
 	 * @param   {Function} modeResolver
+	 * @param   {Object[]} states        of all the host's locations
 	 * @returns {boolean}  false when nothing more can be done for this location
 	 */
-	quarantineLocation: (state, host, parsed, modeResolver) => {
+	quarantineLocation: (state, host, parsed, modeResolver, states) => {
 		const humanised = humaniseNginxMessage(parsed.message);
 
-		// A static location whose host vanished between the DNS check and nginx -t:
-		// switch to dynamic resolution instead of dropping it
-		if (
-			state.status === "ok" &&
-			state.mode === "static" &&
-			/host not found in upstream/.test(parsed.message) &&
-			modeResolver.hasResolver &&
-			modeResolver.dynamicEnabled
-		) {
-			const loc = prepareLocation(host.locations[state.index]);
-			state.mode = "dynamic";
-			state.status = "unresolved";
-			Object.assign(state, locationMessage("unresolved", { host: loc.forward_host }));
+		// A static location whose forward host nginx can't resolve: a placeholder until it can, see checkUnresolved().
+		// Any other name comes from the location's own config, looking up the forward host wouldn't help.
+		const missing = parsed.message.match(/host not found in upstream "([^":/]+)/)?.[1].toLowerCase();
+		const forward = (s) => prepareLocation(host.locations[s.index]);
+		const isMissing = (s) => s.mode === "static" && forward(s).forward_host.toLowerCase() === missing;
+		if (missing && isMissing(state) && modeResolver.hasResolver && modeResolver.dynamicEnabled) {
+			// The others with that name fail too, and nginx may wait long for the DNS server each time. A forward path
+			// with a variable never fails, nginx resolves the host per request then.
+			for (const s of states.filter((s) => s === state || (isMissing(s) && !hasVariablePath(forward(s))))) {
+				const unresolved = locationMessage("unresolved", { host: forward(s).forward_host });
+				Object.assign(s, { status: "unresolved", mode: null }, unresolved);
+			}
 			return true;
 		}
 
@@ -2862,7 +2863,7 @@ const internalNginx = {
 
 		if (Array.isArray(host.locations) && host.locations.length) {
 			const modeResolver = opts.modeResolver || createModeResolver();
-			const states = opts.locationStates || (await internalNginx.computeLocationStates(host.locations, modeResolver));
+			const states = opts.locationStates || (await internalNginx.computeLocationStates(host, modeResolver));
 			host.npm_location_dns = locationDnsMarker(modeResolver);
 
 			// Allow someone who is using / custom location path to use it, and skip the default / location.

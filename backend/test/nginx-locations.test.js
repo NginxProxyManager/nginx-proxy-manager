@@ -428,29 +428,9 @@ describe("renderLocation", () => {
 		assert.match(out, /proxy_redirect\s+http:\/\/app:8080\/q\/ \/pre\/;/);
 	});
 
-	it("leaves proxy_redirect to the user when the advanced config has one", async () => {
-		const out = await render(
-			{ ...base, path: "/a", advanced_config: "proxy_redirect off;" },
-			{ mode: "dynamic" },
-		);
-		assert.equal(out.match(/proxy_redirect/g).length, 1);
-	});
-
-	it("only counts a proxy_redirect of the location itself", async () => {
-		const own = /proxy_redirect +http:\/\/app:8080\/ \/;/;
-		const dynamic = (advanced_config) => render({ ...base, path: "/a", advanced_config }, { mode: "dynamic" });
-		// a # inside a quoted value starts no comment, a second proxy_redirect fails nginx -t
-		const quoted = await dynamic('add_header X-Docs "https://example.test/#docs"; proxy_redirect off;');
-		assert.doesNotMatch(quoted, own);
-		for (const adv of ["location /a/n/ { proxy_redirect off; }", "# proxy_redirect off;", 'add_header X "proxy_redirect off;";']) {
-			assert.match(await dynamic(adv), own, adv);
-		}
-	});
-
 	it("leaves proxy_redirect to the user's rule in the nested asset location too", async () => {
 		const cases = [
 			{ mode: "static", forward_path: "/x" },
-			{ mode: "dynamic", forward_path: "/x" },
 			{ mode: "static", forward_path: "/api/$arg_id" },
 		];
 		for (const rule of ["proxy_redirect off;", "proxy_redirect http://app:8080/ /;"]) {
@@ -482,6 +462,17 @@ describe("renderLocation", () => {
 		assert.match(out, /# npm-location-begin 0/);
 	});
 
+	it("renders a placeholder for an unresolved location that can't be dynamic, also for its assets", async () => {
+		const loc = { ...base, path: "/a/", advanced_config: "access_by_lua_file /x.lua;" };
+		const out = await render(loc, { status: "unresolved", mode: null }, { caching_enabled: true });
+		assert.match(out, /location \/a\/ \{\n\s+# npm: unresolved.*\n\s+return 502;\n\s+location ~\* .*css.* \{ return 502; \}\n\s+\}/);
+		assert.doesNotMatch(out, /app|lua/);
+		assert.match(await render(loc, { status: "quarantined" }, { caching_enabled: true }), /css.* \{ return 503; \}/);
+		// nginx allows no nested location in an exact one
+		const exact = await render({ ...loc, path: "= /a" }, { status: "unresolved", mode: null }, { caching_enabled: true });
+		assert.doesNotMatch(exact, /css/);
+	});
+
 	it("omits a quarantined location when the stub failed too", async () => {
 		const out = await render({ ...base, path: "/a" }, { status: "quarantined", stub: false });
 		assert.doesNotMatch(out, /location \/a/);
@@ -507,7 +498,8 @@ describe("renderLocation", () => {
 			assert.match(out.slice(0, out.indexOf("location ~*")), /proxy_set_header Host \$forward_host;/);
 			assert.match(nested, /proxy_set_header Host \$forward_host;/);
 			assert.match(nested, /rewrite "\(\?s\)\^\\\/a\(\.\*\)\$" \/x\$1 break;/);
-			assert.match(nested, /proxy_redirect http:\/\/app:8080\/x \/a;/);
+			// inherited from the location
+			assert.doesNotMatch(nested, /proxy_redirect/);
 			if (mode === "dynamic") {
 				assert.match(nested, /set \$npm_loc_0_host "app";/);
 				assert.match(nested, /proxy_pass http:\/\/\$npm_loc_0_host:8080;/);
@@ -537,7 +529,7 @@ describe("renderLocation", () => {
 		const nested = out.slice(out.indexOf("location ~*"));
 		assert.match(nested, /proxy_cache public-cache;/);
 		assert.match(nested, /set \$backend app;[\s\S]*proxy_pass http:\/\/\$backend:8080\/fp;/);
-		assert.match(nested, /proxy_redirect off;/);
+		assert.doesNotMatch(nested, /proxy_redirect/);
 	});
 
 	it("renders a forward path with an nginx variable without rewrite, like before", async () => {
@@ -569,8 +561,6 @@ describe("renderLocation", () => {
 			assert.notEqual(out.indexOf("location ~*"), -1, forward_path);
 			const uri = forward_path.startsWith("/") ? forward_path : `/${forward_path}`;
 			assert.ok(nested.includes(`proxy_pass http://app:8080${uri};`), forward_path);
-			// "proxy_redirect default" doesn't apply to a proxy_pass with variables, the parent has none either
-			assert.match(nested, /proxy_redirect off;/);
 			assert.doesNotMatch(out, /^\s*rewrite /m);
 		}
 	});
@@ -753,9 +743,9 @@ describe("renderLocation", () => {
 		assert.equal(assetAdvancedConfig(lists.join("\n")).text, lists.join("\n"));
 	});
 
-	it("sets no proxy_redirect of its own in the nested asset location with an include, it inherits the location's", async () => {
-		// Authelia's proxy.conf has "proxy_redirect http:// $scheme://;", an own rule of the nested location would
-		// replace it for the assets
+	it("sets no proxy_redirect of its own in the nested asset location, it inherits the location's", async () => {
+		// an own rule would replace one of the host's advanced config or of an include (Authelia's proxy.conf has
+		// "proxy_redirect http:// $scheme://;") for the assets
 		for (const [forward_host, forward_path, mode, parentRule] of [
 			["app", "/x", "static", null],
 			["app", "/x", "dynamic", /proxy_redirect\s+http:\/\/app:8080\/x \/a\/;/],
@@ -916,7 +906,6 @@ describe("renderLocation", () => {
 		const out = await render({ ...base, path: "/a", forward_path: "/x" }, { mode: "dynamic" }, { caching_enabled: true });
 		const nested = out.slice(out.indexOf("location ~*"));
 		assert.match(nested, /proxy_pass http:\/\/\$npm_loc_0_host:8080;/);
-		assert.match(nested, /proxy_redirect http:\/\/app:8080\/x \/a;/);
 	});
 
 	it("renders a regex location with captures in the forward path literally, in either mode", async () => {
@@ -1157,47 +1146,77 @@ describe("chooseLocationMode", () => {
 		assert.deepEqual(chooseLocationMode(loc({}), { mode: "static", status: "ok" }), { mode: "static", status: "ok" });
 	});
 
-	it("stays static when the advanced config reads $uri, which the dynamic rewrite changes", () => {
-		for (const adv of ["proxy_set_header X-Seen-Uri $uri;", "add_header X $document_uri;", "try_files $" + "{uri} =404;"]) {
-			assert.deepEqual(chooseLocationMode(loc({ advanced_config: adv }), dynamicOk), { mode: "static", status: "ok" }, adv);
-		}
-		// $uri_x is another variable, no forward path means no rewrite
-		assert.deepEqual(chooseLocationMode(loc({ advanced_config: "add_header X $uri_x;" }), dynamicOk), dynamicOk);
-		assert.deepEqual(
-			chooseLocationMode(loc({ forward_path: "", advanced_config: "add_header X $uri;" }), dynamicOk),
-			dynamicOk,
-		);
-	});
+	const staticOk = { mode: "static", status: "ok" };
+	const unresolved = { mode: "dynamic", status: "unresolved" };
+	const expect = (l, same, hostConfig) => {
+		const what = JSON.stringify([l.path, l.forward_path, l.advanced_config, hostConfig]);
+		assert.deepEqual(chooseLocationMode(l, dynamicOk, { hostConfig }), same ? dynamicOk : staticOk, what);
+		// a failed lookup may only be a slow one: nginx -t decides, see quarantineLocation()
+		assert.deepEqual(chooseLocationMode(l, unresolved, { hostConfig }), same ? unresolved : staticOk, what);
+	};
 
-	it("stays static for Lua handlers, they may read ngx.var.uri", () => {
+	it("is dynamic with settings that work the same", () => {
 		for (const adv of [
-			"access_by_lua_block { if ngx.var.uri == '/u/private' then ngx.exit(403) end }",
-			"access_by_lua_file /snippets/guard.lua;",
-			"if ($http_x) { content_by_lua 'ngx.say(ngx.var.uri)'; }",
+			"proxy_read_timeout 1h; proxy_buffering off; client_max_body_size 0;",
+			"proxy_set_header X-Real-Host $host; add_header X $http_x_y always; # $uri",
+			// biome-ignore lint/suspicious/noTemplateCurlyInString: nginx ${var} syntax, not a JS template
+			'proxy_set_header X "${scheme}://$http_host$request_uri";',
 		]) {
-			assert.equal(chooseLocationMode(loc({ advanced_config: adv }), dynamicOk).mode, "static", adv);
-			assert.deepEqual(chooseLocationMode(loc({ forward_path: "", advanced_config: adv }), dynamicOk), dynamicOk, adv);
-		}
-		// runs in order with set, before the generated rewrite
-		const set = "set_by_lua_block $x { return ngx.var.uri }";
-		assert.deepEqual(chooseLocationMode(loc({ advanced_config: set }), dynamicOk), dynamicOk);
-	});
-
-	it("stays static when a later directive reads a regex capture, which the dynamic rewrite replaces", () => {
-		const guard = 'if ($http_x_in ~ "^id-(.*)$") { set $t $1; }';
-		for (const adv of [`${guard} proxy_set_header X-Tag $1;`, `${guard} add_header X-Tag "a-$2";`]) {
-			assert.equal(chooseLocationMode(loc({ advanced_config: adv }), dynamicOk).mode, "static", adv);
-		}
-		for (const adv of [`${guard} proxy_set_header X-Tag $t;`, "rewrite ^/u/old/(.*)$ /u/new/$1;"]) {
-			assert.deepEqual(chooseLocationMode(loc({ advanced_config: adv }), dynamicOk), dynamicOk, adv);
+			expect(loc({ advanced_config: adv }), true);
+			expect(loc({}), true, adv);
 		}
 	});
 
-	it("stays dynamic when the host does not resolve, a literal unknown host fails nginx -t", () => {
-		const unresolved = { mode: "dynamic", status: "unresolved" };
-		for (const adv of ["add_header X $uri;", "add_header X $1;", "access_by_lua_file /snippets/guard.lua;"]) {
-			assert.deepEqual(chooseLocationMode(loc({ advanced_config: adv }), unresolved), unresolved, adv);
+	it("is not dynamic with any other directive, known or not", () => {
+		for (const adv of [
+			"limit_except GET { deny all; }",
+			"resolver 1.1.1.1;",
+			"proxy_redirect off;",
+			"break;",
+			"if ($request_method = POST) { break; }",
+			"if ($http_x) { proxy_pass http://other; }",
+			"error_page 404 = @old;",
+			"access_by_lua_file /snippets/guard.lua;",
+			"try_files /x =404;",
+			"some_new_directive on;",
+			"location /u/in/ { return 200; }",
+			"proxy_buffering off",
+		]) {
+			expect(loc({ advanced_config: adv }), false);
+			expect(loc({ forward_path: "", advanced_config: adv }), false);
 		}
+	});
+
+	it("is not dynamic with a variable the rewrite to the forward path may change", () => {
+		// biome-ignore lint/suspicious/noTemplateCurlyInString: nginx ${var} syntax, not a JS template
+		for (const name of ["$uri", "${document_uri}", "$1", "$request_filename", "$mapped_from_uri"]) {
+			const advanced_config = `add_header X "a-${name}";`;
+			expect(loc({ advanced_config }), false);
+			expect(loc({}), false, advanced_config);
+			// no forward path, no rewrite
+			expect(loc({ forward_path: "", advanced_config }), true);
+		}
+	});
+
+	it("looks at what a location inherits from the host's advanced config", () => {
+		for (const adv of [
+			"access_by_lua_block { return ngx.var.uri }",
+			"proxy_redirect http:// https://;",
+			"resolver 1.1.1.1;",
+			"add_header X 1; } server { listen 81;",
+		]) {
+			expect(loc({}), false, adv);
+		}
+		expect(loc({}), true, "location / { access_by_lua_file /x.lua; } if ($uri ~ x) { return 403; } ssl_stapling on;");
+	});
+
+	it("is not dynamic when a path is written differently in a rewrite", () => {
+		for (const forward_path of ["/a%20b/", "/x?y=", "/\u00e9/"]) {
+			expect(loc({ forward_path }), false);
+		}
+		expect(loc({ path: "/odata/$metadata" }), false);
+		expect(loc({ path: "/odata/$metadata", forward_path: "" }), true);
+		expect(loc({ path: "~ \\.php$", forward_path: "" }), true);
 	});
 
 	it("renders a forward path with an nginx variable literally, nginx sends that URI as it is", () => {

@@ -6,15 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { createIncludeReader, expandGlob, MAX_DEPTH, readRegularFile } from "../lib/nginx-includes.js";
-import {
-	buildLocationContext,
-	chooseLocationMode,
-	prepareLocation,
-	readLocationTemplate,
-	renderLocation,
-} from "../lib/nginx-locations.js";
-import utils from "../lib/utils.js";
+import { chooseLocationMode, prepareLocation } from "../lib/nginx-locations.js";
 
+const names = (got) => got.statements.map((s) => s.tokens[0]);
 const err = (code) => Object.assign(new Error(code), { code });
 
 // A file system of { "/abs/path": "text" | Error }; directories are derived from the paths
@@ -55,7 +49,7 @@ describe("createIncludeReader", () => {
 		const io = fakeFs({ "/snippets/off.conf": "proxy_redirect off;\nif ($x) { add_header X 1; }\n" });
 		const got = createIncludeReader(io).scan("include /snippets/off.conf;");
 		assert.equal(got.unreadable, false);
-		assert.deepEqual([...got.directives].sort(), ["if", "proxy_redirect"]);
+		assert.deepEqual(names(got), ["proxy_redirect", "if"]);
 		assert.deepEqual(got.files, ["/snippets/off.conf"]);
 	});
 
@@ -65,8 +59,8 @@ describe("createIncludeReader", () => {
 			"/s/b.conf": "if ($x) { proxy_redirect off; }\nlocation /i/ { proxy_redirect off; }",
 		});
 		const reader = createIncludeReader(io);
-		assert.equal(reader.scan("include /s/a.conf;").directives.has("proxy_redirect"), true);
-		assert.equal(reader.scan("include /s/b.conf;").directives.has("proxy_redirect"), false);
+		assert.deepEqual(names(reader.scan("include /s/a.conf;")), ["proxy_redirect"]);
+		assert.deepEqual(names(reader.scan("include /s/b.conf;")), ["if", "location"]);
 	});
 
 	it("only follows includes at the top level of the advanced config, and ignores comments and Lua code", () => {
@@ -79,7 +73,7 @@ describe("createIncludeReader", () => {
 			"add_header X include;",
 		]) {
 			const got = reader.scan(adv);
-			assert.equal(got.directives.size, 0, adv);
+			assert.equal(names(got).includes("proxy_redirect"), false, adv);
 			assert.equal(got.unreadable, false, adv);
 		}
 		assert.deepEqual(io.reads, []);
@@ -93,7 +87,7 @@ describe("createIncludeReader", () => {
 		});
 		const got = createIncludeReader(io).scan("include conf.d/include/a.conf;");
 		assert.equal(got.unreadable, false);
-		assert.equal(got.directives.has("proxy_redirect"), true);
+		assert.deepEqual(names(got), ["proxy_redirect"]);
 		assert.deepEqual(got.files, ["/etc/nginx/conf.d/include/a.conf", "/etc/nginx/b.conf", "/s/c.conf"]);
 		assert.equal(createIncludeReader({ ...io, prefix: "/opt/ng" }).scan("include b.conf;").unreadable, true);
 	});
@@ -110,8 +104,7 @@ describe("createIncludeReader", () => {
 		const reader = createIncludeReader(io);
 		const got = reader.scan("include /s/*.conf;");
 		assert.deepEqual(got.files, ["/s/a.conf", "/s/b.conf"]);
-		assert.equal(got.directives.has("proxy_redirect"), true);
-		assert.equal(got.directives.has("deny"), false);
+		assert.deepEqual(names(got), ["add_header", "proxy_redirect"]);
 		assert.deepEqual(reader.scan("include /data/nginx/custom/server_proxy[.]conf;").files, [
 			"/data/nginx/custom/server_proxy.conf",
 		]);
@@ -134,6 +127,9 @@ describe("createIncludeReader", () => {
 		assert.deepEqual(match("a[b"), ["a[b"]);
 		const reader = createIncludeReader(fakeFs({ "/s/a.conf": "expires 1h;" }));
 		assert.equal(reader.scan("include /s/[z-a].conf;").unreadable, true);
+		// glob(3) knows character classes, this reader doesn't
+		assert.equal(reader.scan("include /s/[[:alpha:]].conf;").unreadable, true);
+		assert.equal(reader.scan("include /s/[!0[.a.]].conf;").unreadable, true);
 	});
 
 	it("matches a pattern with many stars against a long name in linear time", () => {
@@ -152,7 +148,7 @@ describe("createIncludeReader", () => {
 		// what can be read is still read
 		const mixed = reader.scan("include /s/missing.conf; include /s/ok.conf;");
 		assert.equal(mixed.unreadable, true);
-		assert.equal(mixed.directives.has("proxy_redirect"), true);
+		assert.deepEqual(names(mixed), ["proxy_redirect"]);
 	});
 
 	it("stops at a cycle and at MAX_DEPTH", () => {
@@ -169,6 +165,11 @@ describe("createIncludeReader", () => {
 		assert.equal(createIncludeReader(twice).scan("include /s/h.conf; include /s/h.conf;").unreadable, false);
 	});
 
+	it("can't tell for a file with unbalanced braces, it leaves the block the include is in", () => {
+		const io = fakeFs({ "/s/a.conf": "} location /b/ { deny all;" });
+		assert.equal(createIncludeReader(io).scan("include /s/a.conf;").unreadable, true);
+	});
+
 	it("reads every file once per reader", () => {
 		const io = fakeFs({ "/s/a.conf": "proxy_redirect off;" });
 		const reader = createIncludeReader(io);
@@ -183,142 +184,67 @@ describe("createIncludeReader", () => {
 	});
 });
 
-describe("locations with an included proxy_redirect", () => {
-	const engine = utils.getRenderEngine();
-	const template = readLocationTemplate();
-	const host = {
-		access_list_id: 0,
-		certificate_id: 0,
-		ssl_forced: false,
-		caching_enabled: false,
-		block_exploits: false,
-		allow_websocket_upgrade: false,
-		http2_support: false,
-		hsts_enabled: false,
-		hsts_subdomains: false,
-		access_list: null,
-		certificate: null,
-	};
+describe("locations with an include", () => {
 	const io = fakeFs({
 		"/snippets/off.conf": "proxy_redirect off;",
-		"/snippets/val.conf": "proxy_redirect http://app:8080/ /moved/;",
+		"/snippets/uri.conf": "proxy_set_header X-Original-URI $uri;",
+		"/snippets/capture.conf": "proxy_set_header X-Tag $1;",
+		"/snippets/lua.conf": "access_by_lua_block { if ngx.var.uri == '/api/x' then ngx.exit(403) end }",
+		"/snippets/request.conf": "proxy_set_header X-R $request_uri; # $uri in a comment",
 		"/snippets/hdr.conf": "proxy_set_header X-A a;",
 		"/snippets/nested.conf": "include /snippets/off.conf;",
 	});
-	const loc = (adv, extra = {}) =>
-		Object.assign(
-			{},
-			host,
-			prepareLocation({
-				path: "/app/",
-				forward_scheme: "http",
-				forward_host: "app",
-				forward_port: 8080,
-				forward_path: "/x/",
-				advanced_config: adv,
-				...extra,
-			}),
-		);
-	const dynamicOk = { mode: "dynamic", status: "ok" };
-
-	it("writes no redirect line of its own for an included proxy_redirect", async () => {
-		for (const adv of [
-			"include /snippets/off.conf;",
-			"include /snippets/val.conf;",
-			"include /snippets/nested.conf;",
-			"include /snippets/[ov]*.conf;",
-		]) {
-			const includes = createIncludeReader(io);
-			const l = loc(adv, { caching_enabled: true });
-			assert.deepEqual(chooseLocationMode(l, dynamicOk, includes), dynamicOk, adv);
-			const ctx = buildLocationContext(l, { index: 0, mode: "dynamic", includes });
-			assert.equal(ctx.npm_redirect, "", adv);
-			assert.equal(ctx.npm_asset_redirect, "", adv);
-			const out = await renderLocation(engine, template, l, { index: 0, status: "ok", mode: "dynamic", includes });
-			assert.doesNotMatch(out, /proxy_redirect +http:\/\/\$npm_loc|proxy_redirect +http:\/\/app:8080\/x\/ \/app\//, adv);
-		}
-	});
-
-	it("keeps its redirect line when the included files set none", () => {
-		const includes = createIncludeReader(io);
-		const ctx = buildLocationContext(loc("include /snippets/hdr.conf;"), { index: 0, mode: "dynamic", includes });
-		assert.equal(ctx.npm_redirect, "http://app:8080/x/ /app/");
-	});
-
-	it("stays static while the host resolves when an include can't be read", () => {
-		for (const adv of ["include /snippets/missing.conf;", "include /snippets/hdr.conf; include /gone.conf;"]) {
-			assert.deepEqual(chooseLocationMode(loc(adv), dynamicOk, createIncludeReader(io)), { mode: "static", status: "ok" }, adv);
-			// an unknown literal host fails nginx -t for every host, it stays dynamic
-			const unresolved = { mode: "dynamic", status: "unresolved" };
-			assert.deepEqual(chooseLocationMode(loc(adv), unresolved, createIncludeReader(io)), unresolved, adv);
-			assert.deepEqual(chooseLocationMode(loc(adv), { mode: "static", status: "ok" }, createIncludeReader(io)), {
-				mode: "static",
-				status: "ok",
-			});
-		}
-		assert.deepEqual(chooseLocationMode(loc("include /snippets/hdr.conf;"), dynamicOk, createIncludeReader(io)), dynamicOk);
-	});
-});
-
-describe("locations with an included file that reads $uri", () => {
-	const io = fakeFs({
-		"/snippets/headers.conf": "proxy_set_header X-Original-URI $uri;",
-		"/snippets/outer.conf": "include /snippets/inner.conf;",
-		"/snippets/inner.conf": "if ($http_x) {\n  add_header X-Doc ${document_uri};\n}",
-		"/snippets/plain.conf": "proxy_set_header X-A a; # $uri in a comment",
-		"/snippets/request.conf": "proxy_set_header X-R $request_uri; proxy_set_header X-U $uri_x;",
-		"/snippets/lua.conf": "access_by_lua_block { if ngx.var.uri == '/api/x' then ngx.exit(403) end }",
-		"/snippets/capture.conf": "proxy_set_header X-Tag $1;",
-	});
 	const loc = (adv) =>
 		prepareLocation({
-			path: "/api/",
+			path: "/app/",
 			forward_scheme: "http",
 			forward_host: "app",
-			forward_port: 80,
-			forward_path: "/v1/",
+			forward_port: 8080,
+			forward_path: "/x/",
 			advanced_config: adv,
 		});
 	const dynamicOk = { mode: "dynamic", status: "ok" };
+
 	const staticOk = { mode: "static", status: "ok" };
+	const unresolved = { mode: "dynamic", status: "unresolved" };
+	const mode = (adv, resolved) => chooseLocationMode(loc(adv), resolved, { includes: createIncludeReader(io) });
 
-	it("stays static while the host resolves, as for $uri written directly", () => {
-		assert.deepEqual(
-			chooseLocationMode(loc("include /snippets/headers.conf;"), dynamicOk, createIncludeReader(io)),
-			staticOk,
-		);
-		assert.deepEqual(
-			chooseLocationMode(loc("include /snippets/outer.conf;"), dynamicOk, createIncludeReader(io)),
-			staticOk,
-		);
-		assert.deepEqual(
-			chooseLocationMode(loc("include /snippets/h*.conf;"), dynamicOk, createIncludeReader(io)),
-			staticOk,
-		);
+	it("is dynamic when the included files only have settings that work the same", () => {
+		const adv = "include /snippets/hdr.conf; include /snippets/request.conf;";
+		assert.deepEqual(mode(adv, dynamicOk), dynamicOk);
+		assert.deepEqual(mode(adv, unresolved), unresolved);
 	});
 
-	it("stays static for an included Lua handler or regex capture too", () => {
-		for (const adv of ["include /snippets/lua.conf;", "include /snippets/capture.conf;"]) {
-			assert.deepEqual(chooseLocationMode(loc(adv), dynamicOk, createIncludeReader(io)), staticOk, adv);
+	it("is static for any other or unreadable file", () => {
+		for (const adv of [
+			"include /snippets/off.conf;",
+			"include /snippets/nested.conf;",
+			"include /snippets/[ov]*.conf;",
+			"include /snippets/missing.conf;",
+			"include /snippets/hdr.conf; include /gone.conf;",
+			"include /snippets/uri.conf;",
+			"include /snippets/capture.conf;",
+			"include /snippets/lua.conf;",
+		]) {
+			assert.deepEqual(mode(adv, dynamicOk), staticOk, adv);
+			assert.deepEqual(mode(adv, unresolved), staticOk, adv);
+			assert.deepEqual(mode(adv, staticOk), staticOk, adv);
 		}
 	});
 
-	it("stays dynamic for included files without $uri or $document_uri, and while the host doesn't resolve", () => {
-		for (const adv of ["include /snippets/plain.conf;", "include /snippets/request.conf;"]) {
-			assert.deepEqual(chooseLocationMode(loc(adv), dynamicOk, createIncludeReader(io)), dynamicOk, adv);
-		}
-		const unresolved = { mode: "dynamic", status: "unresolved" };
+	it("looks at the files every proxy host inherits settings from", () => {
+		const inherit = (files) => chooseLocationMode(loc(""), dynamicOk, { includes: createIncludeReader(fakeFs(files)) });
+		assert.deepEqual(inherit({ "/data/nginx/custom/server_proxy.conf": "proxy_redirect off;" }), staticOk);
+		assert.deepEqual(inherit({ "/data/nginx/custom/http.conf": "access_by_lua_file /x.lua;" }), staticOk);
+		assert.deepEqual(inherit({ "/etc/nginx/conf.d/zz-guard.conf": "access_by_lua_file /x.lua;" }), staticOk);
+		assert.deepEqual(inherit({ "/etc/nginx/conf.d/default.conf": "server { return 444; }" }), dynamicOk);
 		assert.deepEqual(
-			chooseLocationMode(loc("include /snippets/headers.conf;"), unresolved, createIncludeReader(io)),
-			unresolved,
+			inherit({
+				"/data/nginx/custom/http_top.conf": "map $uri $x { default 1; }\nlimit_req_zone $uri zone=a:1m rate=1r/s;",
+				"/data/nginx/custom/server_proxy.conf": "client_max_body_size 1g;",
+			}),
+			dynamicOk,
 		);
-	});
-
-	it("reports the variable from the include reader", () => {
-		assert.equal(createIncludeReader(io).scan("include /snippets/outer.conf;").dependsOnRewrite, true);
-		assert.equal(createIncludeReader(io).scan("include /snippets/plain.conf;").dependsOnRewrite, false);
-		// the advanced config itself is checked by chooseLocationMode()
-		assert.equal(createIncludeReader(io).scan("add_header X $uri;").dependsOnRewrite, false);
 	});
 });
 
@@ -346,7 +272,7 @@ describe("readRegularFile", () => {
 		const reader = createIncludeReader();
 		const got = reader.scan("include /dev/zero;\ninclude /dev/urandom;");
 		assert.equal(got.unreadable, false);
-		assert.equal(got.directives.size, 0);
+		assert.deepEqual(got.statements, []);
 	});
 
 	it("refuses a FIFO and a socket without blocking", async () => {

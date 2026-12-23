@@ -1,0 +1,56 @@
+[
+ {
+  "name": "host Lua guard",
+  "advanced_config": "access_by_lua_block { if ngx.var.uri:find(\"^/app/private/\") then return ngx.exit(403) end }",
+  "locations": [{"path":"/app/","fp":"/b/"}],
+  "requests": [
+   {"path":"/app/private/x","expect":"403"},
+   {"path":"/app/x","expect":"\"url\":\"/b/x\""}
+  ]
+ },
+ {
+  "name": "host Lua guard on a copy of the path",
+  "advanced_config": "set $my_path $uri; access_by_lua_block { if ngx.var.my_path:find(\"^/app/private/\") then return ngx.exit(403) end }",
+  "cache": true,
+  "locations": [{"path":"/app/","fp":"/b/","cache":true}],
+  "requests": [
+   {"path":"/app/private/x","expect":"403"},
+   {"path":"/app/private/x.css","expect":"403"},
+   {"path":"/app/x.css","expect":"\"url\":\"/b/x.css\""}
+  ]
+ },
+ {
+  "name": "host proxy_redirect",
+  "advanced_config": "proxy_redirect http:// https://;",
+  "cache": true,
+  "locations": [{"path":"/app/","fp":"/b/","cache":true}],
+  "requests": [
+   {"path":"/app/r?redir=abs","expect":"location: https://echo:9000/b/r/next"},
+   {"path":"/app/r.css?redir=abs","expect":"location: https://echo:9000/b/r.css/next"}
+  ]
+ },
+ {
+  "name": "host resolver",
+  "advanced_config": "resolver 127.0.0.1:1; resolver_timeout 1s;",
+  "noStatic": true,
+  "locations": [{"path":"/app/","port":9002,"fp":""}],
+  "requests": [{"path":"/app/x","expect":"\"url\":\"/app/x\""}]
+ },
+ {
+  "name": "location resolver",
+  "advanced_config": "",
+  "noStatic": true,
+  "locations": [{"path":"/app/","port":9003,"fp":"","adv":"resolver 127.0.0.1:1; resolver_timeout 1s;"}],
+  "requests": [{"path":"/app/x","expect":"\"url\":\"/app/x\""}]
+ },
+ {
+  "name": "host settings that change nothing",
+  "advanced_config": "client_max_body_size 1g; location /in/ { return 200 in; } if ($arg_deny) { return 403; } add_header X-Sem-H 1;",
+  "locations": [{"path":"/app/","fp":"/b/"}],
+  "requests": [
+   {"path":"/app/x","expect":"\"url\":\"/b/x\""},
+   {"path":"/app/x?deny=1","expect":"403"},
+   {"path":"/in/","expect":"200"}
+  ]
+ }
+]

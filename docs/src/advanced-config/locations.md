@@ -28,50 +28,68 @@ NPM picks the mode for each location every time it writes the host's config:
 | Name listed in `/etc/hosts`, for example from `extra_hosts` or `host.docker.internal` | static, because nginx's resolver doesn't read `/etc/hosts` |
 | Name that nginx's resolver knows | dynamic |
 | Name that only the system resolver knows, for example through a search domain in `/etc/resolv.conf` | static |
-| Name that doesn't resolve at all | dynamic, with status **unresolved** |
+| Name that doesn't resolve at all | dynamic, with status **unresolved**. A location that has to be static for one of the reasons below answers `502` itself instead, if nginx can't resolve the name either |
 | An nginx variable, for example `$backend` with `set $backend app;` in the advanced configuration, or `app-$stage` (only locations saved before v2.17, the API no longer accepts a `$` in a forward host) | static, written as it is: nginx already resolves it per request |
 | Location whose forward path contains an nginx variable, for example `/api/$arg_id` or `$request_uri` | static, written as it is: nginx already resolves it per request (a name that doesn't resolve still shows **unresolved**) |
-| Location with a forward path whose advanced configuration (or a file it includes) reads `$uri` or `$document_uri` | static while the name resolves, see below |
-| Location whose advanced configuration includes a file NPM can't read (missing, no permission, not a regular file, larger than 4 MB) | static while the name resolves, see below |
+| Location whose configuration could work differently in the dynamic mode, see below | static |
 | `NPM_LOCATION_DYNAMIC_DNS=false`, or the resolver is disabled (`DISABLE_RESOLVER`) | static |
 
 Both modes forward requests the same way: the request path, forward path, query string and redirects from the
-upstream are handled exactly as before. The dynamic mode adds a `rewrite` and a `proxy_redirect` line to do this, and
-a `set $npm_loc_<n>_host` line, which runs before your advanced configuration.
+upstream are handled exactly as before. To do this, the dynamic mode adds a `set $npm_loc_<n>_host` line, a
+`proxy_redirect` line and, with a forward path, a `rewrite ... break` line, which changes `$uri` and the captures
+(`$1`) for everything that runs after it.
 
-The `proxy_redirect` line is left out when the location sets its own `proxy_redirect`, in the advanced configuration
-or in a file it includes (`include /snippets/proxy.conf;` with `proxy_redirect off;` in it). NPM reads the included
-files as nginx does: relative paths from `/etc/nginx/`, wildcards, includes inside included files; only lines at the
-top level of the file count, not those inside an `if` or `location` block. A device such as `/dev/null` counts as an
-empty file, as it does for nginx. When an included file can't be read (also a FIFO, a socket or a file larger than
-4 MB, which NPM doesn't read), NPM can't tell, and the location is rendered static while its name resolves.
+### When a location stays static
 
-::: warning $uri with a forward path
-With a forward path, the dynamic mode replaces the location's path with the forward path through
-`rewrite ... break`, so `$uri` and `$document_uri` hold the **rewritten** path (`/x/hello` instead of `/u/hello` for
-location `/u/` with forward path `/x/`) in everything that runs after it: `proxy_set_header`, `add_header`,
-`try_files`, `proxy_cache_key`, log formats, Lua code (`ngx.var.uri`), and so on. The rewrite also replaces the
-captures (`$1`) of an `if` or `rewrite` before it. `$request_uri` is not affected.
+Those lines, and nginx's resolver, can change what your own configuration does: a Lua handler that denies a path would
+see the forwarded path, `limit_except` and `break` skip the added lines, and so on. So a location is only dynamic when
+NPM knows that everything in its configuration works the same in both modes. All of these must be true:
 
-To keep the old value, a location whose advanced configuration reads `$uri` or `$document_uri`, uses a capture outside
-of `set`, `if`, `rewrite` and `return`, or has a Lua handler such as `access_by_lua_block`, also in a file it
-includes, is rendered static as long as its upstream name resolves. When the name doesn't resolve, the location has to
-be dynamic (a literal unknown name makes nginx reject the whole configuration). It stays dynamic until the host is
-written again, also after the name resolves. Until then a check of `$uri` or `ngx.var.uri`, for example a Lua handler
-that denies `/u/private/`, sees the rewritten path. To be independent of the mode, copy the path in the advanced
-configuration with `set $my_path $uri;`, which runs before the rewrite, and check `$my_path` (`ngx.var.my_path`).
+- The advanced configuration of the location only has settings for headers (`proxy_set_header`, `add_header`,
+  `proxy_hide_header`, `more_set_headers`, ...), timeouts, buffering, body size, `gzip`, `proxy_ssl_*`, `proxy_cache`,
+  `allow` / `deny`, `auth_basic` and `auth_request`. Any other directive, for example `if`, `set`, `rewrite`, `location`,
+  `error_page`, `limit_except`, `resolver`, `proxy_redirect` or a Lua handler, keeps the location static.
+- The same holds for what the location inherits from the host's advanced configuration, from
+  `/data/nginx/custom/server_proxy.conf`, `http.conf` and `http_top.conf`, and from `/etc/nginx/conf.d/*.conf`. Lines that
+  a location doesn't inherit are fine there: `server` and `location` blocks, `set`, `if`, `return`, `rewrite`, `ssl_*`,
+  `map`, `limit_req_zone`, ...
+- NPM can read every file these include. It reads them as nginx does: relative paths from `/etc/nginx/`, wildcards
+  (but not character classes such as `[[:alpha:]]`), includes inside included files. A missing file, a FIFO, a socket
+  or a file larger than 4 MB counts as unreadable.
+- With a forward path, those settings only use variables that the rewrite can't change, such as `$host`, `$scheme`,
+  `$remote_addr`, `$request_uri`, `$args`, `$http_*`, `$arg_*` and `$cookie_*` (not `$uri`, `$1` or a variable of your
+  own), and the path and forward path have no `%`, `$`, `?`, `#` or characters outside of ASCII.
 
-Variables read outside the location's advanced configuration, for example in the host's advanced configuration or a
-custom log format, are not detected: use `$request_uri` there, or set `NPM_LOCATION_DYNAMIC_DNS=false`.
+Every other location is written with the literal name, exactly as before this change, as long as the name resolves. When
+it doesn't, a literal name would make nginx reject the whole configuration, and the dynamic mode could skip a check of
+the path. NPM then writes a placeholder that answers `502` for the location (status **unresolved**) and puts the real
+location back once the name resolves, see [Location statuses](#location-statuses).
+
+NPM picks the mode when it writes the host's config. After changing an included file or a file in
+`/data/nginx/custom/` or `/etc/nginx/conf.d/`, save the hosts that use it again.
+
+### Paths of cached assets
 
 With **Cache Assets**, the nested location for assets always runs that rewrite (in both modes: nginx doesn't allow
 a path in `proxy_pass` there). Its copy of the advanced configuration reads `$uri` and `$document_uri` (in Lua code
 `ngx.var.uri` and `ngx.var.document_uri`) from a variable set before the rewrite, so it sees the same path as the
-location. These still see the forwarded path: a `proxy_set_header`, Lua handler or other setting inherited from a file
-included at the top level of the advanced configuration, a `*_by_lua_file`, and Lua code that reads the path in
-another way (`local v = ngx.var`). Captures used outside of `set`, `if`, `rewrite` and `return` are replaced there too:
-put them in a variable first (`set $id $1;` inside the `if`).
-:::
+location. These still see the **forwarded** path, for example `/x/private/a.css` instead of `/u/private/a.css`:
+
+- a `proxy_set_header`, Lua handler or other setting inherited from the host's advanced configuration, a file in
+  `/data/nginx/custom/` or `/etc/nginx/conf.d/`, or a file included at the top level of the location's advanced
+  configuration
+- a `*_by_lua_file`, and Lua code that reads the path in another way (`local v = ngx.var`)
+
+So a check there that denies a path doesn't cover the assets. Copy the path with `set $my_path $uri;` in the host's
+advanced configuration, which runs before the rewrite, and check `$my_path` (`ngx.var.my_path`). Captures used outside of
+`set`, `if`, `rewrite` and `return` are replaced there too: put them in a variable first (`set $id $1;` inside the `if`).
+
+That rewrite also has limits of its own. They only concern assets of a location with Cache Assets and a forward path:
+
+- A `break;` in the advanced configuration, and `limit_except` for the methods it restricts, skip the rewrite: the asset
+  is requested from the upstream with its original path.
+- Percent-encoding in the forward path reaches the upstream encoded twice (`%2520` for `%20`).
+- With a `?` in the forward path, the client's query string is appended with `&`.
 
 A forward path with an nginx variable is written into the config exactly as before too
 (`proxy_pass http://app:8080/api/$arg_id;`). nginx sends such a URI as it is: `/a/foo?id=42` on location `/a/` reaches
@@ -119,7 +137,7 @@ cache settings. Assets go through the same checks and rewrites as every other re
   `proxy_cache_use_stale`, `access_log`) replaces NPM's value for the assets too, for example `proxy_cache off;` turns
   caching off for the location's assets. So does `proxy_store` (nginx doesn't allow it together with `proxy_cache`):
   the assets are stored like the location's other responses, not cached.
-- A `proxy_redirect` in the advanced configuration applies to the assets as well; NPM then adds none of its own.
+- A `proxy_redirect` in the advanced configuration of the location or the host applies to the assets as well.
 
 An advanced configuration with an `include` (for example Authelia's `include /snippets/proxy.conf;` and
 `include /snippets/authelia-authrequest.conf;`) is not repeated as a whole: nginx rejects a second copy of the
@@ -128,7 +146,7 @@ or contains a `location` block. The asset location then repeats the advanced con
 `proxy_set_header`, `add_header`, `more_set_headers` / `more_set_input_headers`, `allow` / `deny`, `error_page`, `auth_request_set`, `limit_req`,
 `limit_conn`, `set_real_ip_from`, `proxy_redirect`, `proxy_pass_header`, `proxy_cookie_*`, `proxy_cache_bypass`,
 `proxy_no_cache`, `sub_filter`, `valid_referers`, `mirror`, `error_log`, `index`, `*_types`. It sets no
-headers, access rules or `proxy_redirect` of its own, so it inherits these from the location, those from included
+headers or access rules of its own, so it inherits these from the location, those from included
 files too (`auth_request` of Authelia or authentik, the access list). Every other line is repeated as without an `include`:
 `set`, `if`, `return`, `rewrite`, `set_by_lua_block`, `set_if_empty` and the other `set_*` directives, Lua handlers,
 `auth_basic`, `limit_except` blocks. Each `include` line is replaced by the `set`, `if`, `return`, `rewrite`, `break`
