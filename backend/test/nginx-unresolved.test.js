@@ -513,6 +513,35 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 		await assertServed(included);
 	});
 
+	it("come back as well when nginx -t could still resolve it and only the reload failed", async () => {
+		const id = await host(uses("authentik"));
+		fs.renameSync(conf(id), `${conf(id)}.err`);
+		const emerg = `host not found in upstream "authentik" in ${conf(id)}:3`;
+		outcomes = [{ rejected: true, emerg, reason: `nginx could not apply the config: ${emerg}` }];
+		await internalNginx.reconcile();
+		assert.equal(text(id), null);
+		assert.equal((await row(id)).meta.nginx_online, false);
+
+		await internalNginx.checkUnresolved();
+		await assertServed([id]);
+	});
+
+	it("come back when it resolved while a file that isn't a host's was broken", async () => {
+		const named = await hosts(2, uses("authentik"));
+		down.add("authentik");
+		await internalNginx.reload();
+		down = new Set();
+		customBroken = true;
+		for (const attempt of [1, 2, 3]) {
+			await internalNginx.reconcile({ only: { proxy_host: named }, attempt });
+		}
+		assert.match((await row(named[0])).meta.nginx_err, /unknown directive "foo"/);
+
+		customBroken = false;
+		await internalNginx.checkUnresolved();
+		await assertServed(named);
+	});
+
 	it("are left alone when they are offline for another reason or disabled", async () => {
 		const [broken, disabled] = await hosts(2, "");
 		await db("proxy_host")
@@ -524,7 +553,7 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 				enabled: 0,
 				meta: JSON.stringify({
 					nginx_online: false,
-					nginx_details: { nginx_output: 'nginx: [emerg] host not found in upstream "x" in /x:1' },
+					nginx_details: { unresolved_host: "x" },
 				}),
 			});
 		await internalNginx.checkUnresolved();

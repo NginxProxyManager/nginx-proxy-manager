@@ -172,7 +172,7 @@ requests and sets them when it writes the host's config:
 | --- | --- |
 | `nginx_online` | `false` only when the host's config is not active in nginx |
 | `nginx_err` | Why the host is offline, otherwise `null` |
-| `nginx_details` | The structured details of the failure (same shape as `error.details` above), otherwise `null` |
+| `nginx_details` | The structured details of the failure (same shape as `error.details` above), otherwise `null`. `unresolved_host` is the upstream name NPM waits for, see above |
 | `nginx_checked_at` | When the config was last written |
 
 ## Startup

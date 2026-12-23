@@ -158,9 +158,7 @@ describe("mayResolveLater", () => {
 			mayResolveLater({
 				nginx_online: false,
 				nginx_err: "Host not found.",
-				nginx_details: {
-					nginx_output: 'nginx: [emerg] host not found in upstream "app:80" in /data/nginx/stream/3.conf:13',
-				},
+				nginx_details: { unresolved_host: "app" },
 			}),
 			true,
 		);
@@ -177,8 +175,8 @@ describe("mayResolveLater", () => {
 		);
 	});
 
-	it("names the upstream without its port", () => {
-		const nginx_details = { nginx_output: 'nginx: [emerg] host not found in upstream "App:80" in /x:1' };
+	it("names the upstream", () => {
+		const nginx_details = { unresolved_host: "app" };
 		assert.equal(offlineForUpstream({ nginx_online: false, nginx_details }), "app");
 		assert.equal(offlineForUpstream({ nginx_online: true, nginx_details }), null);
 	});

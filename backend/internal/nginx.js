@@ -1866,6 +1866,12 @@ const internalNginx = {
 		const { host_type: type, host_id: id } = error.details || {};
 		const own = type && id ? internalNginx.getConfigName(type, id) : null;
 		const details = error.details ? Object.assign({}, error.details) : error.details;
+		// for offlineForUpstream(). An error that is not about this host doesn't mean that the name resolves now
+		const unresolved =
+			unresolvedUpstream(details?.nginx_output) || (details?.scope === "global" && offlineForUpstream(oldMeta));
+		if (unresolved) {
+			details.unresolved_host = unresolved;
+		}
 		if (details?.nginx_output) {
 			details.nginx_output = ownNginxOutput(details.nginx_output, details.file) || null;
 		}

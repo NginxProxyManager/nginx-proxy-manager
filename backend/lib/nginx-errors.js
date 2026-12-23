@@ -276,10 +276,7 @@ const unresolvedUpstream = (message) => {
  * @param   {Object}  meta  host meta written by configure
  * @returns {String|null} the upstream name the host is offline for because it did not resolve
  */
-const offlineForUpstream = (meta) =>
-	meta?.nginx_online === false
-		? unresolvedUpstream(`${meta.nginx_details?.nginx_output || ""} ${meta.nginx_err || ""}`)
-		: null;
+const offlineForUpstream = (meta) => (meta?.nginx_online === false && meta.nginx_details?.unresolved_host) || null;
 
 /**
  * @param   {Object}  meta  host meta written by configure
