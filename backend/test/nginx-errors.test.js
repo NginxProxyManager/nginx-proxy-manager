@@ -120,6 +120,13 @@ describe("humaniseNginxMessage", () => {
 			'the location "y" can\'t be placed inside the exact location "/x"',
 		],
 		['"proxy_pass" directive is not allowed here', 'the "proxy_pass" directive is not allowed here'],
+		["bind() to 0.0.0.0:3333 failed (98: Address already in use)", "the address 0.0.0.0:3333 is already in use"],
+		// other reasons are not a port conflict
+		[
+			"bind() to 10.0.0.9:3333 failed (99: Cannot assign requested address)",
+			"bind() to 10.0.0.9:3333 failed (99: Cannot assign requested address)",
+		],
+		["bind() to 0.0.0.0:81 failed (13: Permission denied)", "bind() to 0.0.0.0:81 failed (13: Permission denied)"],
 	];
 
 	for (const [input, expected] of cases) {

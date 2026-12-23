@@ -235,7 +235,7 @@ const RULES = [
 	},
 	{
 		code: "address_in_use",
-		regex: /bind\(\) to (\S+) failed/,
+		regex: /bind\(\) to (\S+) failed \(\d+: Address (?:already )?in use\)/,
 		text: (m) => `the address ${m[1]} is already in use`,
 		hint: "Another host or service already listens on this port.",
 	},
