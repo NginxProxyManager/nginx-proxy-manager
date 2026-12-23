@@ -32,6 +32,11 @@ if [ "$PUID" != '0' ]; then
 	done
 fi
 
+# A backend that was killed while it tested a host that isn't saved yet leaves that host's
+# config behind: nginx would serve it, or fail to start because of it. Before the loop
+# below, which would put back an .npm-aside of it.
+rm -f /data/nginx/{proxy_host,redirection_host,dead_host,stream}/npm-dry-run.conf{,.err,.npm-aside} || true
+
 # The backend moves host configs to <file>.npm-aside for a moment while it tests without
 # them. A backend that was killed right then leaves them there: put them back (or drop
 # them when the .conf was written again since).
