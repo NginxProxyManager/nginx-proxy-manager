@@ -401,6 +401,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Gebruikersnamen moeten uniek zijn"
 	},
+	"error.integer": {
+		"defaultMessage": "Moet een geheel getal zijn"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Ongeldig e-mail of wachtwoord"
 	},

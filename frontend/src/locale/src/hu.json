@@ -380,6 +380,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "A jogosultsági felhasználóneveknek egyedieknek kell lenniük"
 	},
+	"error.integer": {
+		"defaultMessage": "Egész számnak kell lennie"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Érvénytelen e-mail vagy jelszó"
 	},

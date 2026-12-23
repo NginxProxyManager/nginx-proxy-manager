@@ -21,6 +21,11 @@ import internalHost from "./host.js";
 import internalNginx from "./nginx.js";
 
 const letsencryptConfig = "/etc/letsencrypt.ini";
+
+// The host types of internalHost.getHostsWithDomains(), see disableInUseHosts()
+const IN_USE_HOST_TYPES = ["proxy_host", "redirection_host", "dead_host"];
+// inUseResult -> ends the suspension of its hosts, see disableInUseHosts()
+const inUseSuspensions = new WeakMap();
 const certbotCommand = "certbot";
 const certbotLogsDir = "/data/logs";
 const certbotWorkDir = "/tmp/letsencrypt-lib";
@@ -304,9 +309,7 @@ const internalCertificate = {
 				// 1. Find out any hosts that are using any of the hostnames in this cert
 				const inUseResult = await internalHost.getHostsWithDomains(certificate.domain_names);
 
-				// 2. Disable them in nginx temporarily
-				await internalCertificate.disableInUseHosts(inUseResult);
-
+				// Checked before the hosts are disabled, they would stay disabled otherwise
 				const user = await userModel.query().where("is_deleted", 0).andWhere("id", data.owner_user_id).first();
 				if (!user?.email) {
 					throw new error.ValidationError(
@@ -314,20 +317,30 @@ const internalCertificate = {
 					);
 				}
 
+				// 2. Disable them in nginx temporarily
+				await internalCertificate.disableInUseHosts(inUseResult);
+
+				// Once certbot has issued the certificate, a failing nginx config is no reason to drop it
+				let issued = false;
+
 				// With DNS challenge no config is needed, so skip 3 and 5.
 				if (certificate.meta?.dns_challenge) {
 					try {
 						await internalNginx.reload();
 						// 4. Request cert
 						await internalCertificate.requestLetsEncryptSslWithDnsChallenge(certificate, user.email);
+						issued = true;
 						await internalNginx.reload();
 						// 6. Re-instate previously disabled hosts
 						await internalCertificate.enableInUseHosts(inUseResult);
+						await internalNginx.reload();
 					} catch (err) {
 						// In the event of failure, revert things and throw err back
-						await internalCertificate.enableInUseHosts(inUseResult);
-						await internalNginx.reload();
-						throw err;
+						await internalCertificate.restoreInUseHosts(inUseResult);
+						if (!issued) {
+							throw err;
+						}
+						logger.error(`Certificate #${certificate.id} was issued, but nginx failed: ${err.message}`);
 					}
 				} else {
 					// 3. Generate the LE config
@@ -337,17 +350,21 @@ const internalCertificate = {
 						setTimeout(() => {}, 5000);
 						// 4. Request cert
 						await internalCertificate.requestLetsEncryptSsl(certificate, user.email);
+						issued = true;
 						// 5. Remove LE config
 						await internalNginx.deleteLetsEncryptRequestConfig(certificate);
 						await internalNginx.reload();
 						// 6. Re-instate previously disabled hosts
 						await internalCertificate.enableInUseHosts(inUseResult);
+						await internalNginx.reload();
 					} catch (err) {
 						// In the event of failure, revert things and throw err back
 						await internalNginx.deleteLetsEncryptRequestConfig(certificate);
-						await internalCertificate.enableInUseHosts(inUseResult);
-						await internalNginx.reload();
-						throw err;
+						await internalCertificate.restoreInUseHosts(inUseResult);
+						if (!issued) {
+							throw err;
+						}
+						logger.error(`Certificate #${certificate.id} was issued, but nginx failed: ${err.message}`);
 					}
 				}
 
@@ -560,37 +577,42 @@ const internalCertificate = {
 	 */
 	delete: async (access, data) => {
 		await access.can("certificates:delete", data.id);
-		const hostRelations = ["proxy_hosts", "redirection_hosts", "dead_hosts", "streams"];
-		const row = await internalCertificate.get(access, { id: data.id, expand: hostRelations });
+		// Under the nginx lock, like the updates that assign a certificate (see internalHost.updateAndConfigure()): no
+		// host can take the certificate up between the check and the delete. Certbot runs after it, it may take long.
+		const row = await internalNginx.withLock(async () => {
+			const hostRelations = ["proxy_hosts", "redirection_hosts", "dead_hosts", "streams"];
+			const row = await internalCertificate.get(access, { id: data.id, expand: hostRelations });
 
-		if (!row?.id) {
-			throw new error.ItemNotFoundError(data.id);
-		}
+			if (!row?.id) {
+				throw new error.ItemNotFoundError(data.id);
+			}
 
-		// A certificate that hosts still use can't be deleted: their rendered configs include its
-		// files, and revoking it would leave them serving a revoked certificate. Hosts may belong
-		// to other users, so only counts are reported.
-		const labels = {
-			proxy_hosts: "proxy host",
-			redirection_hosts: "redirection host",
-			dead_hosts: "404 host",
-			streams: "stream",
-		};
-		const usage = hostRelations
-			.map((rel) => ({ rel, count: row[rel]?.length || 0 }))
-			.filter((u) => u.count > 0)
-			.map((u) => `${u.count} ${labels[u.rel]}${u.count === 1 ? "" : "s"}`);
-		if (usage.length) {
-			throw new error.ValidationError(
-				`Certificate is in use by ${usage.join(", ")}. Remove it from them before deleting it.`,
-			);
-		}
-		for (const rel of hostRelations) {
-			delete row[rel];
-		}
+			// A certificate that hosts still use can't be deleted: their rendered configs include its
+			// files, and revoking it would leave them serving a revoked certificate. Hosts may belong
+			// to other users, so only counts are reported.
+			const labels = {
+				proxy_hosts: "proxy host",
+				redirection_hosts: "redirection host",
+				dead_hosts: "404 host",
+				streams: "stream",
+			};
+			const usage = hostRelations
+				.map((rel) => ({ rel, count: row[rel]?.length || 0 }))
+				.filter((u) => u.count > 0)
+				.map((u) => `${u.count} ${labels[u.rel]}${u.count === 1 ? "" : "s"}`);
+			if (usage.length) {
+				throw new error.ValidationError(
+					`Certificate is in use by ${usage.join(", ")}. Remove it from them before deleting it.`,
+				);
+			}
+			for (const rel of hostRelations) {
+				delete row[rel];
+			}
 
-		await certificateModel.query().where("id", row.id).patch({
-			is_deleted: 1,
+			await certificateModel.query().where("id", row.id).patch({
+				is_deleted: 1,
+			});
+			return row;
 		});
 
 		// Add to audit log
@@ -1448,19 +1470,26 @@ const internalCertificate = {
 	 * @returns {Promise}
 	 */
 	disableInUseHosts: async (inUseResult) => {
-		if (inUseResult?.total_count) {
-			if (inUseResult?.proxy_hosts.length) {
-				await internalNginx.bulkDeleteConfigs("proxy_host", inUseResult.proxy_hosts);
-			}
-
-			if (inUseResult?.redirection_hosts.length) {
-				await internalNginx.bulkDeleteConfigs("redirection_host", inUseResult.redirection_hosts);
-			}
-
-			if (inUseResult?.dead_hosts.length) {
-				await internalNginx.bulkDeleteConfigs("dead_host", inUseResult.dead_hosts);
-			}
+		if (!inUseResult?.total_count) {
+			return;
 		}
+		// The hosts are marked as suspended before their configs are removed, so that nothing (eg. the startup
+		// reconcile) recreates them while the certificate is requested. enableInUseHosts() ends the suspension.
+		const releases = [];
+		inUseSuspensions.set(inUseResult, () => {
+			for (const release of releases) {
+				release();
+			}
+		});
+		await internalNginx.withLock(async () => {
+			for (const hostType of IN_USE_HOST_TYPES) {
+				const hosts = inUseResult[`${hostType}s`];
+				if (hosts?.length) {
+					releases.push(internalNginx.suspendHosts(hostType, hosts));
+					await internalNginx.bulkDeleteConfigs(hostType, hosts);
+				}
+			}
+		});
 	},
 
 	/**
@@ -1471,18 +1500,46 @@ const internalCertificate = {
 	 * @param   {Array}   inUseResult.dead_hosts
 	 * @returns {Promise}
 	 */
-	enableInUseHosts: async (inUseResult) => {
-		if (inUseResult.total_count) {
-			if (inUseResult.proxy_hosts.length) {
-				await internalNginx.bulkGenerateConfigs("proxy_host", inUseResult.proxy_hosts);
+	enableInUseHosts: (inUseResult) =>
+		// The suspension ends under the lock: whoever gets the lock in between would find the hosts neither suspended
+		// nor on disk, and mark them offline although nginx may still serve them.
+		internalNginx.withLock(async () => {
+			const release = inUseSuspensions.get(inUseResult);
+			if (release) {
+				inUseSuspensions.delete(inUseResult);
+				release();
 			}
-
-			if (inUseResult.redirection_hosts.length) {
-				await internalNginx.bulkGenerateConfigs("redirection_host", inUseResult.redirection_hosts);
+			if (inUseResult?.total_count) {
+				let firstError = null;
+				for (const hostType of IN_USE_HOST_TYPES) {
+					const hosts = inUseResult[`${hostType}s`];
+					if (hosts?.length) {
+						try {
+							await internalNginx.bulkGenerateConfigs(hostType, hosts);
+						} catch (err) {
+							firstError = firstError || err;
+						}
+					}
+				}
+				if (firstError) {
+					throw firstError;
+				}
 			}
+		}),
 
-			if (inUseResult.dead_hosts.length) {
-				await internalNginx.bulkGenerateConfigs("dead_host", inUseResult.dead_hosts);
+	/**
+	 * enableInUseHosts() and a reload after a failed request. Never throws, so the caller can report the error
+	 * that made the request fail.
+	 *
+	 * @param   {Object}  inUseResult
+	 * @returns {Promise}
+	 */
+	restoreInUseHosts: async (inUseResult) => {
+		for (const step of [() => internalCertificate.enableInUseHosts(inUseResult), () => internalNginx.reload()]) {
+			try {
+				await step();
+			} catch (err) {
+				logger.error(`Could not restore the hosts of a certificate request: ${err.message}`);
 			}
 		}
 	},

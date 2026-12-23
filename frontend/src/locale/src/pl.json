@@ -314,6 +314,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Nazwy użytkowników autoryzacji muszą być unikalne"
 	},
+	"error.integer": {
+		"defaultMessage": "Musi być liczbą całkowitą"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Nieprawidłowy email lub hasło"
 	},
