@@ -47,7 +47,6 @@
 		"@testing-library/dom": "^10.4.2",
 		"@testing-library/jest-dom": "^8.0.0",
 		"@testing-library/react": "^16.3.3",
-		"@types/country-flag-icons": "^1.6.20",
 		"@types/humps": "^2.0.6",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",

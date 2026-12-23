@@ -43,6 +43,9 @@ if hash docker 2>/dev/null; then
 	echo -e "${BLUE}❯ ${CYAN}Linting ...${RESET}"
 	docker_cmd yarn lint
 
+	echo -e "${BLUE}❯ ${CYAN}Auditing ...${RESET}"
+	docker_cmd yarn npm audit
+
 	echo -e "${BLUE}❯ ${CYAN}Testing ...${RESET}"
 	docker_cmd yarn test
 

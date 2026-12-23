@@ -1395,15 +1395,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/country-flag-icons@npm:^1.6.20":
-  version: 1.6.20
-  resolution: "@types/country-flag-icons@npm:1.6.20"
-  dependencies:
-    country-flag-icons: "npm:*"
-  checksum: 10c0/651540fc14c226813cb4d5d1ea06cb87afa57e070e47a5e083f9fece6cf0905bb7151fda790de9eda1dccac0d79ac6f89e2007d6cc1f780c85890aae1cdce08c
-  languageName: node
-  linkType: hard
-
 "@types/debug@npm:^4.0.0":
   version: 4.1.13
   resolution: "@types/debug@npm:4.1.13"
@@ -2052,7 +2043,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"country-flag-icons@npm:*, country-flag-icons@npm:^1.6.20":
+"country-flag-icons@npm:^1.6.20":
   version: 1.6.20
   resolution: "country-flag-icons@npm:1.6.20"
   checksum: 10c0/e270cbf3f31d8f57a7f6da56c15733897f4dcc9c7fd50f88c7d295d16cb9fd97dcae96c054b2d840916bec3f27472335201938dc569961d935da4c4d341f9d32
@@ -3312,7 +3303,6 @@ __metadata:
     "@testing-library/dom": "npm:^10.4.2"
     "@testing-library/jest-dom": "npm:^8.0.0"
     "@testing-library/react": "npm:^16.3.3"
-    "@types/country-flag-icons": "npm:^1.6.20"
     "@types/humps": "npm:^2.0.6"
     "@types/node": "npm:^26.6.12"
     "@types/react": "npm:^19.3.4"
