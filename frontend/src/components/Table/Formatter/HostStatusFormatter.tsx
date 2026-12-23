@@ -34,6 +34,7 @@ export function HostStatusFormatter({ enabled, meta, onLogs }: Props) {
 	const { locale } = useLocaleState();
 	const [show, setShow] = useState(false);
 	const hideTimer = useRef<number | null>(null);
+	const mouseOnBadge = useRef(false);
 	const status = getHostStatus(enabled, meta);
 	const hasDetails = status.state === "error";
 
@@ -43,6 +44,16 @@ export function HostStatusFormatter({ enabled, meta, onLogs }: Props) {
 		},
 		[],
 	);
+
+	// onToggle ignores close requests while the mouse is on the badge, Escape has to work there too
+	useEffect(() => {
+		if (!show) return;
+		const closeOnEscape = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setShow(false);
+		};
+		document.addEventListener("keyup", closeOnEscape);
+		return () => document.removeEventListener("keyup", closeOnEscape);
+	}, [show]);
 
 	const badge = (
 		<span className={cn("status", `status-${STATE_COLOR[status.state]}`)}>
@@ -135,15 +146,28 @@ export function HostStatusFormatter({ enabled, meta, onLogs }: Props) {
 			placement="auto"
 			rootClose
 			show={show}
-			onToggle={(next) => (next ? open() : setShow(false))}
+			onToggle={(next) => {
+				if (next) {
+					open();
+				} else if (!mouseOnBadge.current) {
+					// Hovering has opened it already, a click on the badge must not close it again
+					setShow(false);
+				}
+			}}
 			overlay={popover}
 		>
 			<button
 				type="button"
 				className="btn btn-link p-0 text-reset text-decoration-none"
 				aria-expanded={show}
-				onPointerEnter={hoverOpen}
-				onPointerLeave={hoverHide}
+				onPointerEnter={(e) => {
+					mouseOnBadge.current = e.pointerType === "mouse";
+					hoverOpen(e);
+				}}
+				onPointerLeave={(e) => {
+					mouseOnBadge.current = false;
+					hoverHide(e);
+				}}
 			>
 				{badge}
 				{/* Announced after the visible state, e.g. "Error, show status details" */}

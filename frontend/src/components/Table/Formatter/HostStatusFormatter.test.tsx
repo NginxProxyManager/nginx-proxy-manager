@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostStatusFormatter } from "./HostStatusFormatter";
 
@@ -67,5 +67,46 @@ describe("HostStatusFormatter", () => {
 		const popover = await screen.findByTestId("host-status-popover");
 		expect(popover).toHaveTextContent("still runs its previous one");
 		expect(popover).not.toHaveTextContent("so it is offline");
+	});
+
+	describe("popover", () => {
+		const renderBadge = () => {
+			render(<HostStatusFormatter enabled meta={{ nginxOnline: false, nginxErr: "broken" }} />);
+			return screen.getByRole("button");
+		};
+
+		it("stays open when a mouse clicks the badge it hovers, until the mouse leaves", async () => {
+			const button = renderBadge();
+			fireEvent.pointerEnter(button, { pointerType: "mouse" });
+			await screen.findByTestId("host-status-popover");
+			fireEvent.mouseDown(button);
+			fireEvent.click(button);
+			expect(button).toHaveAttribute("aria-expanded", "true");
+
+			fireEvent.pointerLeave(button, { pointerType: "mouse" });
+			await waitFor(() => expect(button).toHaveAttribute("aria-expanded", "false"));
+		});
+
+		it("closes on Escape while the mouse is still over the badge", async () => {
+			const button = renderBadge();
+			fireEvent.pointerEnter(button, { pointerType: "mouse" });
+			await screen.findByTestId("host-status-popover");
+			fireEvent.keyUp(document.body, { key: "Escape", code: "Escape", keyCode: 27 });
+			expect(button).toHaveAttribute("aria-expanded", "false");
+		});
+
+		it("toggles on a tap and closes on a tap outside", async () => {
+			const button = renderBadge();
+			fireEvent.pointerEnter(button, { pointerType: "touch" });
+			fireEvent.click(button);
+			expect(button).toHaveAttribute("aria-expanded", "true");
+			fireEvent.click(button);
+			expect(button).toHaveAttribute("aria-expanded", "false");
+
+			fireEvent.click(button);
+			await screen.findByTestId("host-status-popover");
+			fireEvent.click(document.body);
+			expect(button).toHaveAttribute("aria-expanded", "false");
+		});
 	});
 });
