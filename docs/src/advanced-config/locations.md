@@ -90,6 +90,13 @@ host configs (restart NPM, or run `/app/scripts/regenerate-config` in the contai
 
 Save the affected host again once the cause is fixed.
 
+Requesting a certificate takes the hosts that use its domains out of nginx until the request is done. When nginx can't
+load them again afterwards, for example because `/data/nginx/custom/http.conf` broke in the meantime, they are shown as
+offline with the reason. NPM tries them again after 30 seconds, 2 minutes and 5 minutes, and they also come back with
+the next reload nginx accepts. When only those hosts include the broken file, their configs are moved to
+`<id>.conf.err` so other hosts can still be saved; after the last try, save them again once the file is fixed. A
+certificate that was issued is kept.
+
 ### File directives in advanced configuration
 
 Advanced configuration is trusted nginx configuration. Whoever may edit a host's advanced configuration can do

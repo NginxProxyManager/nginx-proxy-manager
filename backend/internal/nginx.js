@@ -92,6 +92,13 @@ const suspendedHosts = new Map();
 const suspendKey = (hostType, id) => `${hostType}#${id}`;
 
 /**
+ * Hosts whose config a certificate request has removed, until nginx applies a reload with their config again:
+ * "<host type>#<id>" -> {dropped, retried}. dropped: nginx applied a reload without them, so it doesn't serve
+ * them (before that it still does, from memory). retried: a retry was scheduled. See updateRemovedHosts().
+ */
+const removedHosts = new Map();
+
+/**
  * Hosts taken offline whose removed config nginx still ran because it did not apply the removal (their
  * nginx_details have previous_config_running, see takeUnsafeHostOffline()): "<host type>#<id>". The next
  * reload nginx applies stops that config, and the flag is cleared then, see clearPreviousConfigRunning().
@@ -438,6 +445,10 @@ const internalNginx = {
 		const keys = (hosts || []).filter((h) => h?.id).map((h) => suspendKey(type, h.id));
 		for (const key of keys) {
 			suspendedHosts.set(key, (suspendedHosts.get(key) || 0) + 1);
+			// not a host that is offline already
+			if (fs.existsSync(internalNginx.getConfigName(...key.split("#")))) {
+				removedHosts.set(key, { dropped: removedHosts.get(key)?.dropped === true, retried: false });
+			}
 		}
 		let released = false;
 		return () => {
@@ -773,12 +784,7 @@ const internalNginx = {
 			throw error;
 		}
 
-		const meta = _.assign({}, host.meta, {
-			nginx_online: true,
-			nginx_err: null,
-			nginx_details: null,
-			nginx_checked_at: new Date().toISOString(),
-		});
+		const meta = internalNginx.buildOnlineMeta(host.meta);
 
 		if (opts.dryRun) {
 			internalNginx.restoreConfig(filename, previous);
@@ -971,8 +977,9 @@ const internalNginx = {
 	},
 
 	/**
-	 * Tries hosts again later that are offline because nginx rejected a reload for a reason that was not their
-	 * config (see isolateRejectedReload()): runs reconcile() for them with its backoff (RECONCILE_RETRY_DELAYS).
+	 * Tries hosts again later that are offline for a reason that was not their config (see isolateRejectedReload(),
+	 * keepUnappliedConfig() and updateRemovedHosts()): runs reconcile() for them with its backoff
+	 * (RECONCILE_RETRY_DELAYS).
 	 *
 	 * @param   {Object}  only       {host_type: [ids]}
 	 * @param   {Number}  [attempt]  the retry attempt this schedules, 1 for the first
@@ -1052,10 +1059,11 @@ const internalNginx = {
 	 * configs stay in place in every reload: taking them out would take hosts out of service that nginx serves
 	 * now. When nginx rejects the reload with the unserved configs aside as well, they are not the cause: with
 	 * opts.offlineOnGlobal they stay aside and their hosts are marked offline with that reason (nginx doesn't
-	 * run them), otherwise they are put back. The served configs then stay on disk and nginx keeps running its
-	 * previous config. The same holds when a reload throws (nginx could not be reloaded at all) in any step: the
-	 * configs of opts.unserved that are not offline yet are offline with the reload error (or put back), and the
-	 * result is not applied, with that error as its global reason.
+	 * run them), otherwise they are put back. Hosts a certificate request took out of nginx (see removedHosts)
+	 * are marked offline but put back, so the next reload nginx applies serves them again. The served configs then
+	 * stay on disk and nginx keeps running its previous config. The same holds when a reload throws (nginx could
+	 * not be reloaded at all) in any step: the configs of opts.unserved that are not offline yet are offline with
+	 * the reload error (or put back), and the result is not applied, with that error as its global reason.
 	 *
 	 * Never throws. Only call this while holding the lock.
 	 *
@@ -1125,6 +1133,13 @@ const internalNginx = {
 				logger.warn(`${hostLabel(type, row || { id })} is offline: ${error.message}`);
 			} catch (err) {
 				logger.error(`Could not mark ${hostLabel(type, { id })} offline: ${err.message}`);
+			}
+			const key = suspendKey(type, id);
+			if (scope === "host") {
+				// it stays aside, or it would make every other reload fail
+				removedHosts.delete(key);
+			} else if (removedHosts.get(key)?.dropped) {
+				putBack(entry);
 			}
 		};
 		// A reload threw (nginx could not be reloaded at all, see reloadFailure()): nginx keeps running its previous
@@ -1645,6 +1660,18 @@ const internalNginx = {
 
 	/**
 	 * @param   {Object}  oldMeta
+	 * @returns {Object}
+	 */
+	buildOnlineMeta: (oldMeta) =>
+		_.assign({}, oldMeta, {
+			nginx_online: true,
+			nginx_err: null,
+			nginx_details: null,
+			nginx_checked_at: new Date().toISOString(),
+		}),
+
+	/**
+	 * @param   {Object}  oldMeta
 	 * @param   {Error}   error   NginxConfigError
 	 * @param   {String}  [prefix]
 	 * @returns {Object}
@@ -1939,13 +1966,19 @@ const internalNginx = {
 	 *          master read the config files and rejected them: it still runs the config it ran before.
 	 */
 	reloadNginx: async (opts = {}) => {
-		if (!opts.skipTest) {
-			await internalNginx.testAndHeal();
+		let outcome;
+		try {
+			if (!opts.skipTest) {
+				await internalNginx.testAndHeal();
+			}
+			logger.info("Reloading Nginx");
+			// Waits until the master has applied the config: only then may the lock be released, see
+			// lib/nginx-reload.js
+			outcome = await internalNginx.reloadWaiter.reloadAndWait();
+		} catch (err) {
+			await internalNginx.updateRemovedHosts(err);
+			throw err;
 		}
-		logger.info("Reloading Nginx");
-		// Waits until the master has applied the config: only then may the lock be released, see
-		// lib/nginx-reload.js
-		const outcome = await internalNginx.reloadWaiter.reloadAndWait();
 		if (outcome.confirmed) {
 			reloadInDoubt = false;
 			reloadFailing = false;
@@ -1967,7 +2000,68 @@ const internalNginx = {
 		if (outcome.confirmed && previousConfigRunning.size) {
 			await internalNginx.clearPreviousConfigRunning();
 		}
+		await internalNginx.updateRemovedHosts(
+			outcome.rejected ? new Error(outcome.emerg || outcome.reason || "rejected") : null,
+		);
 		return outcome;
+	},
+
+	/**
+	 * Keeps the status of the hosts in removedHosts in line with what nginx serves after a reload. When it was not
+	 * applied, the hosts nginx dropped are offline although their config is back on disk: they are marked offline
+	 * with the reason and tried again later (once per request, a retry that fails schedules the next one itself).
+	 * The next reload nginx applies serves them, whoever asked for it, and brings them online. Never throws. Only
+	 * call this while holding the lock.
+	 *
+	 * @param   {Error|null}  err  why nginx did not apply the reload, null when it did
+	 * @returns {Promise}
+	 */
+	updateRemovedHosts: async (err) => {
+		const retry = [];
+		for (const [key, state] of removedHosts) {
+			const [type, id] = key.split("#");
+			const onDisk = fs.existsSync(internalNginx.getConfigName(type, id));
+			if (!err) {
+				if (!onDisk) {
+					state.dropped = true;
+					continue;
+				}
+				removedHosts.delete(key);
+			}
+			if (!state.dropped || !onDisk) {
+				continue;
+			}
+			try {
+				const row = await internalNginx.loadHostRow(type, Number(id));
+				if (!row?.enabled || (row.meta?.nginx_online !== false) === !err) {
+					continue;
+				}
+				const reason = err && {
+					message: reloadFailedReason(err.message),
+					file: null,
+					line: null,
+					output: err.message,
+				};
+				const meta = !err
+					? internalNginx.buildOnlineMeta(row.meta)
+					: internalNginx.buildOfflineMeta(
+							row.meta,
+							err instanceof errs.NginxConfigError
+								? err
+								: internalNginx.buildConfigError("global", type, row, reason, ""),
+						);
+				await HOST_MODELS[type].query().where("id", row.id).patch({ meta });
+				if (err && !state.retried) {
+					state.retried = true;
+					retry.push({ host_type: type, host_id: row.id });
+				}
+			} catch (updateErr) {
+				logger.error(`Could not update the status of ${hostLabel(type, { id })}: ${updateErr.message}`);
+			}
+		}
+		if (retry.length) {
+			internalNginx.scheduleRetry(retryList(retry));
+		}
 	},
 
 	/**
@@ -2514,9 +2608,8 @@ const internalNginx = {
 	 * Each host goes through configure without reloading, a host that nginx rejects is taken
 	 * offline instead of failing the whole operation. The caller reloads nginx afterwards.
 	 *
-	 * An error of one host doesn't stop the others, the first one is thrown at the end. When nginx rejects a
-	 * file that is not a host's (eg. custom/http.conf), the new config stays on disk untested: without it the
-	 * host would be gone, or keep its old access rules, once that file is fixed.
+	 * An error of one host doesn't stop the others, the first one is thrown at the end. What happens to the host
+	 * itself then, see keepUnappliedConfig().
 	 *
 	 * @param   {String}  hostType
 	 * @param   {Array}   hosts
@@ -2527,6 +2620,7 @@ const internalNginx = {
 			const type = internalNginx.getFileFriendlyHostType(hostType);
 			const model = HOST_MODELS[type];
 			let firstError = null;
+			const retry = [];
 			for (const staleHost of hosts || []) {
 				if (!staleHost?.id) {
 					continue;
@@ -2544,26 +2638,85 @@ const internalNginx = {
 					if (!host?.enabled) {
 						continue;
 					}
-					await internalNginx.configureHost(model, type, host, {
+					const meta = await internalNginx.configureHost(model, type, host, {
 						reload: false,
 						depth: 0,
 						offlineOnError: true,
 					});
+					if (mayResolveLater(meta)) {
+						retry.push({ host_type: type, host_id: host.id });
+					}
 				} catch (err) {
 					firstError = firstError || err;
 					logger.error(`Could not regenerate ${hostLabel(type, host || staleHost)}: ${err.message}`);
-					// configureHost() put the previous file back: a test that still fails is not this host's fault
-					if (err.details?.scope === "global" && !(await internalNginx.runTest()).ok) {
-						await internalNginx.generateConfig(type, host).catch((writeErr) => {
-							logger.error(`Could not write ${hostLabel(type, host)}: ${writeErr.message}`);
-						});
+					if (!host || (await internalNginx.keepUnappliedConfig(type, host, err))) {
+						retry.push({ host_type: type, host_id: staleHost.id });
 					}
 				}
+			}
+			if (retry.length) {
+				internalNginx.scheduleRetry(retryList(retry));
 			}
 			if (firstError) {
 				throw firstError;
 			}
 		}),
+
+	/**
+	 * A bulk regeneration could not apply a host's new config, configureHost() has put the previous file back (or
+	 * none, when a certificate request had removed it). A host that was offline before is left alone.
+	 *
+	 * When a file that is not this host's is broken (eg. custom/http.conf), the new config goes on disk untested:
+	 * without it the host would be gone, or keep its old access rules, once that file is fixed. Its status follows
+	 * with the next reload, see updateRemovedHosts(). When nginx only fails with this host (eg. for a snippet no
+	 * other host includes), a config that is no longer on disk goes to .err and the host offline: in place it would
+	 * make every other save fail. Never throws. Only call this while holding the lock.
+	 *
+	 * @param   {String}  type  file friendly host type
+	 * @param   {Object}  host  the current row
+	 * @param   {Error}   err   the error of configureHost()
+	 * @returns {Promise<boolean>} true when the host is now offline and has to be tried again
+	 */
+	keepUnappliedConfig: async (type, host, err) => {
+		const filename = internalNginx.getConfigName(type, host.id);
+		const onDisk = fs.existsSync(filename);
+		const removed = removedHosts.get(suspendKey(type, host.id));
+		if (!onDisk && !removed && host.meta?.nginx_online === false) {
+			return false;
+		}
+		try {
+			if (err.details?.scope === "global") {
+				const served = onDisk || removed?.dropped === false;
+				const { file } = err.details;
+				const without = await internalNginx.runTest();
+				// sharedFileBroken: found with this host aside, the test may name another broken host's file first
+				const shared =
+					err.sharedFileBroken || (!without.ok && (served || !file || without.parsed?.file === file));
+				if (shared || !onDisk) {
+					await internalNginx.generateConfig(type, host);
+				}
+				if (shared) {
+					return false;
+				}
+			}
+		} catch (writeErr) {
+			logger.error(`Could not write ${hostLabel(type, host)}: ${writeErr.message}`);
+		}
+		if (onDisk) {
+			return false;
+		}
+		internalNginx.renameConfigAsErrorSync(filename);
+		removedHosts.delete(suspendKey(type, host.id));
+		try {
+			await HOST_MODELS[type]
+				.query()
+				.where("id", host.id)
+				.patch({ meta: internalNginx.buildOfflineMeta(host.meta, err) });
+		} catch (metaErr) {
+			logger.error(`Could not mark ${hostLabel(type, host)} offline: ${metaErr.message}`);
+		}
+		return true;
+	},
 
 	/**
 	 * @param   {String}  hostType  file friendly host type
@@ -2589,7 +2742,8 @@ const internalNginx = {
 	bulkDeleteConfigs: (host_type, hosts) => {
 		const promises = [];
 		hosts.map((host) => {
-			promises.push(internalNginx.deleteConfig(host_type, host, true));
+			// the .err file of a host that is offline already is kept
+			promises.push(internalNginx.deleteConfig(host_type, host));
 			return true;
 		});
 
@@ -2599,7 +2753,8 @@ const internalNginx = {
 	/**
 	 * Called once after the backend started: regenerates hosts whose config is missing or was moved aside
 	 * (by the prepare/55-nginx-validate.sh startup check or a failed test). Never throws. Hosts that a
-	 * running certificate request has removed (see suspendHosts()) are skipped, the request puts them back.
+	 * running certificate request has removed (see suspendHosts()) are skipped, the request puts them back. It
+	 * leaves a host alone that was offline before, so a retry that skips a host is scheduled again for it.
 	 *
 	 * Upstream names often don't resolve yet right after a host reboot (all containers start at once).
 	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, are tried again
@@ -2627,6 +2782,8 @@ const internalNginx = {
 			const unserved = [];
 			// the others' text before they were regenerated: the version nginx may run
 			const previous = new Map();
+			// the hosts of a retry that were skipped for a certificate request
+			const skipped = {};
 			// config files put back from an interrupted test: nginx may not run them (eg. another process reloaded
 			// it while they were aside), the reload below brings them in
 			const restored = opts.only ? 0 : internalNginx.restoreStaleAside();
@@ -2656,12 +2813,20 @@ const internalNginx = {
 				for (const row of rows) {
 					if (internalNginx.isSuspended(hostType, row.id)) {
 						summary.suspended++;
+						if (only) {
+							retryList([{ host_type: hostType, host_id: row.id }], skipped);
+						}
 						continue;
 					}
 					summary.checked++;
 					const filename = internalNginx.getConfigName(hostType, row.id);
 					const text = readFileOrNull(filename);
-					const needsWork = !!only || text === null || fs.existsSync(`${filename}.err`);
+					// offline with its config on disk: nginx could not reload before the restart
+					const needsWork =
+						!!only ||
+						text === null ||
+						fs.existsSync(`${filename}.err`) ||
+						row.meta?.nginx_online === false;
 					if (!needsWork) {
 						continue;
 					}
@@ -2676,7 +2841,7 @@ const internalNginx = {
 						} else {
 							summary.regenerated++;
 							written.push(filename);
-							if (text === null) {
+							if (text === null || removedHosts.get(suspendKey(hostType, row.id))?.dropped) {
 								unserved.push(filename);
 							} else {
 								previous.set(filename, text);
@@ -2742,6 +2907,10 @@ const internalNginx = {
 
 			if (retries) {
 				internalNginx.scheduleRetry(summary.retry, attempt + 1);
+			}
+			if (Object.keys(skipped).length) {
+				// they were not tried, so this attempt doesn't count
+				internalNginx.scheduleRetry(skipped, attempt);
 			}
 			return summary;
 		}).catch((err) => {

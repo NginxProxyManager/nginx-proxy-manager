@@ -21,14 +21,29 @@ const redirect = (path) => (typeof path === "string" && path.startsWith("/data/n
 const STUBBED = [
 	"test",
 	"generateConfig",
-	"reloadNginx",
-	"reload",
+	"reloadWaiter",
+	"scheduleRetry",
 	"generateLetsEncryptRequestConfig",
 	"deleteLetsEncryptRequestConfig",
 ];
 const CERT_STUBBED = ["requestLetsEncryptSsl", "requestLetsEncryptSslWithDnsChallenge", "getCertificateInfoFromFile"];
 // nginx -t fails for a file that belongs to no host
 let snippetBroken = false;
+// the same for a file that only the proxy hosts include, eg. custom/server_proxy.conf
+let proxySnippetBroken = false;
+// the message nginx rejects the next reloads with, although nginx -t passes
+let rejection = null;
+// the config files nginx runs, see reloadWaiter
+let running = [];
+// the retries scheduled, see scheduleRetry()
+let retries = [];
+const configFiles = () =>
+	["proxy_host", "redirection_host"].flatMap((type) =>
+		real
+			.readdirSync(join(root, "data/nginx", type))
+			.filter((name) => name.endsWith(".conf"))
+			.map((name) => `${type}/${name}`),
+	);
 
 before(() => {
 	for (const type of ["proxy_host", "redirection_host", "dead_host", "stream"]) {
@@ -53,17 +68,27 @@ before(() => {
 		if (snippetBroken) {
 			throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
 		}
+		if (proxySnippetBroken && configFiles().some((file) => file.startsWith("proxy_host/"))) {
+			throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/server_proxy.conf:1');
+		}
 	};
 	internalNginx.generateConfig = async (hostType, host) => {
 		const text = `server {\n  # host ${host.id}\n}\n`;
 		fs.writeFileSync(internalNginx.getConfigName(hostType, host.id), text);
 		return text;
 	};
-	internalNginx.reloadNginx = async () => {
-		await internalNginx.testAndHeal();
-		return { confirmed: true };
+	internalNginx.reloadWaiter = {
+		reloadAndWait: async () => {
+			if (rejection) {
+				return { confirmed: false, rejected: true, emerg: rejection, reason: `rejected: ${rejection}` };
+			}
+			running = configFiles();
+			return { confirmed: true };
+		},
 	};
-	internalNginx.reload = () => internalNginx.withLock(() => internalNginx.reloadNginx());
+	internalNginx.scheduleRetry = (only, attempt = 1) => {
+		retries.push({ only, attempt });
+	};
 	internalNginx.generateLetsEncryptRequestConfig = async () => {};
 	internalNginx.deleteLetsEncryptRequestConfig = async () => {};
 	internalCertificate.getCertificateInfoFromFile = async () => ({ dates: { to: 1830297600 } });
@@ -86,6 +111,10 @@ after(async () => {
 
 afterEach(async () => {
 	snippetBroken = false;
+	proxySnippetBroken = false;
+	rejection = null;
+	running = [];
+	retries = [];
 	for (const type of ["proxy_host", "redirection_host"]) {
 		for (const name of real.readdirSync(join(root, "data/nginx", type))) {
 			real.rmSync(join(root, "data/nginx", type, name));
@@ -217,6 +246,21 @@ describe("when nginx rejects the shared config", () => {
 		assert.equal(internalNginx.isSuspended("redirection_host", 1), false);
 	};
 	const certificates = () => db("certificate").select();
+	const metaOf = async (type, id) => JSON.parse((await db(type).where("id", id).first()).meta);
+	const statuses = async (ids) => [
+		...(await Promise.all(ids.map((id) => metaOf("proxy_host", id)))),
+		await metaOf("redirection_host", 1),
+	];
+	const assertStatus = async (ids, online, reason) => {
+		for (const meta of await statuses(ids)) {
+			assert.equal(meta.nginx_online !== false, online);
+			if (reason) {
+				assert.match(meta.nginx_err, reason);
+			}
+		}
+	};
+	// what the timer of scheduleRetry() runs
+	const runRetry = () => internalNginx.reconcile(retries.shift());
 
 	it("puts the hosts back and reports the certbot error when the config broke during the request", async () => {
 		const ids = await hosts();
@@ -227,7 +271,213 @@ describe("when nginx rejects the shared config", () => {
 		await assert.rejects(createCertificate(DOMAINS), /certbot failed/);
 		assertAllBack(ids);
 		assert.equal((await certificates()).length, 0);
+		// nginx was reloaded without them for the request and can't load them again
+		assert.deepEqual(running, []);
+		await assertStatus(ids, false, /custom\/http\.conf/);
+		assert.deepEqual(retries, [{ only: { proxy_host: ids, redirection_host: [1] }, attempt: 1 }]);
 	});
+
+	it("keeps trying the hosts again until the shared file is fixed", async () => {
+		const ids = await hosts();
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			snippetBroken = true;
+		};
+		await createCertificate(DOMAINS);
+		await runRetry();
+		assertAllBack(ids);
+		await assertStatus(ids, false, /custom\/http\.conf/);
+		assert.deepEqual(retries, [{ only: { proxy_host: ids, redirection_host: [1] }, attempt: 2 }]);
+
+		snippetBroken = false;
+		await runRetry();
+		await assertStatus(ids, true);
+		assert.equal(running.length, 3);
+		assert.deepEqual(retries, []);
+	});
+
+	it("shows the hosts online again with the next reload nginx applies", async () => {
+		const ids = await hosts();
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			snippetBroken = true;
+		};
+		await createCertificate(DOMAINS);
+		snippetBroken = false;
+		await internalNginx.reload();
+		assert.equal(running.length, 3);
+		await assertStatus(ids, true);
+		for (const meta of await statuses(ids)) {
+			assert.equal(meta.nginx_err, null);
+			assert.equal(meta.nginx_details, null);
+		}
+	});
+
+	it("shows a host offline that nginx rejects the reload with, until it serves it", async () => {
+		const ids = await hosts();
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			rejection = "bind() to 0.0.0.0:80 failed (98: Address already in use)";
+		};
+		await createCertificate(DOMAINS);
+		assertAllBack(ids);
+		await assertStatus(ids, false, /address 0\.0\.0\.0:80 is already in use/);
+		assert.equal(retries.length, 1);
+
+		// one retry follows the other, not one more for each reload nginx rejects
+		await runRetry();
+		await assertStatus(ids, false, /address 0\.0\.0\.0:80 is already in use/);
+		assert.deepEqual(retries, [{ only: { proxy_host: ids, redirection_host: [1] }, attempt: 2 }]);
+
+		rejection = null;
+		await runRetry();
+		assert.equal(running.length, 3);
+		await assertStatus(ids, true);
+		assert.deepEqual(retries, []);
+	});
+
+	it("keeps the configs on disk for the next good reload when nginx rejects every retry", async () => {
+		const ids = await hosts();
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			rejection = "bind() to 0.0.0.0:9999 failed (98: Address already in use)";
+		};
+		await createCertificate(DOMAINS);
+		for (const attempt of [1, 2, 3]) {
+			assert.deepEqual(retries, [{ only: { proxy_host: ids, redirection_host: [1] }, attempt }]);
+			await runRetry();
+			assertAllBack(ids);
+			assert.equal(fs.existsSync(`${conf(ids[0])}.err`), false);
+			await assertStatus(ids, false, /address 0\.0\.0\.0:9999 is already in use/);
+		}
+		rejection = null;
+		await internalNginx.reload();
+		assert.equal(running.length, 3);
+		await assertStatus(ids, true);
+	});
+
+	it("keeps a host's config when another host's stale file hides the broken shared file", async () => {
+		const id = await host("requested.example.com");
+		const stale = await host("stale.example.com");
+		const fakeTest = internalNginx.test;
+		internalNginx.test = async () => {
+			// nginx reads the hosts before custom/http.conf
+			if (onDisk(stale) && fs.readFileSync(conf(stale), "utf8") === "stale") {
+				throw new Error(`nginx: [emerg] unknown directive "stale" in ${conf(stale)}:1`);
+			}
+			await fakeTest();
+		};
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			fs.writeFileSync(conf(stale), "stale");
+			snippetBroken = true;
+		};
+		try {
+			await createCertificate("requested.example.com");
+			for (const attempt of [1, 2, 3]) {
+				assert.equal(onDisk(id), true);
+				const meta = await metaOf("proxy_host", id);
+				assert.equal(meta.nginx_online, false);
+				assert.match(meta.nginx_err, /custom\/http\.conf/);
+				assert.deepEqual(retries, [{ only: { proxy_host: [id] }, attempt }]);
+				await runRetry();
+			}
+			snippetBroken = false;
+			await internalNginx.reload();
+		} finally {
+			internalNginx.test = fakeTest;
+		}
+		assert.equal(running.length, 2);
+		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
+	});
+
+	it("still tries an offline host again when a retry comes during another request", async () => {
+		const id = await host("again.example.com");
+		proxySnippetBroken = true;
+		internalCertificate.requestLetsEncryptSsl = async () => {};
+		await createCertificate("again.example.com");
+		const scheduled = [{ only: { proxy_host: [id] }, attempt: 1 }];
+		assert.deepEqual(retries, scheduled);
+
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			await runRetry();
+			assert.equal(onDisk(id), false);
+		};
+		await createCertificate("again.example.com");
+		assert.deepEqual(retries, scheduled, "the skipped try is made up for");
+		assert.equal(fs.existsSync(`${conf(id)}.err`), true, "its config is still kept aside");
+		assert.equal((await metaOf("proxy_host", id)).nginx_online, false);
+
+		proxySnippetBroken = false;
+		await runRetry();
+		assert.deepEqual(running, [`proxy_host/${id}.conf`]);
+		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
+	});
+
+	it("tries a host again whose upstream went away during the request", async () => {
+		const id = await host("upstream.example.com");
+		const fakeTest = internalNginx.test;
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			internalNginx.test = async () => {
+				if (onDisk(id)) {
+					throw new Error(`nginx: [emerg] host not found in upstream "app" in ${conf(id)}:2`);
+				}
+			};
+		};
+		try {
+			await createCertificate("upstream.example.com");
+		} finally {
+			internalNginx.test = fakeTest;
+		}
+		assert.equal((await metaOf("proxy_host", id)).nginx_online, false);
+		assert.deepEqual(retries, [{ only: { proxy_host: [id] }, attempt: 1 }]);
+		await runRetry();
+		assert.deepEqual(running, [`proxy_host/${id}.conf`]);
+		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
+	});
+
+	it("the startup reconcile brings a host online whose config is on disk but was not served", async () => {
+		const id = await host("restart.example.com");
+		await db("proxy_host")
+			.where("id", id)
+			.update({ meta: JSON.stringify({ nginx_online: false, nginx_err: "old" }) });
+		await internalNginx.reconcile();
+		assert.deepEqual(running, [`proxy_host/${id}.conf`]);
+		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
+	});
+
+	for (const [result, request] of [
+		["was issued", async () => {}],
+		[
+			"was refused",
+			async () => {
+				throw new Error("certbot failed");
+			},
+		],
+	]) {
+		it(`sets the hosts aside that alone include a broken file when the certificate ${result}`, async () => {
+			const ids = await hosts();
+			// broken before already, nginx runs from memory
+			proxySnippetBroken = true;
+			internalCertificate.requestLetsEncryptSsl = request;
+			await createCertificate(DOMAINS).catch((err) => assert.match(err.message, /certbot failed/));
+
+			for (const id of ids) {
+				assert.equal(onDisk(id), false);
+				assert.equal(fs.existsSync(`${conf(id)}.err`), true, "its config is kept aside");
+				const meta = await metaOf("proxy_host", id);
+				assert.equal(meta.nginx_online, false);
+				assert.match(meta.nginx_err, /custom\/server_proxy\.conf/);
+			}
+			// the others are served, and can still be saved
+			assert.deepEqual(running, ["redirection_host/1.conf"]);
+			assert.equal((await metaOf("redirection_host", 1)).nginx_online, true);
+			await internalNginx.reload();
+
+			assert.deepEqual(retries, [{ only: { proxy_host: ids }, attempt: 1 }]);
+			await runRetry();
+			assert.deepEqual(retries, [{ only: { proxy_host: ids }, attempt: 2 }]);
+			proxySnippetBroken = false;
+			await runRetry();
+			assert.equal(running.length, 3);
+			await assertStatus(ids, true);
+		});
+	}
 
 	it("puts the hosts back when the config was broken before the request", async () => {
 		const ids = await hosts();
@@ -240,6 +490,9 @@ describe("when nginx rejects the shared config", () => {
 		assert.equal(requested, false);
 		assertAllBack(ids);
 		assert.equal((await certificates()).length, 0);
+		// nginx was never reloaded without them
+		await assertStatus(ids, true);
+		assert.deepEqual(retries, []);
 	});
 
 	for (const [challenge, method, meta] of [
@@ -274,6 +527,21 @@ describe("when nginx rejects the shared config", () => {
 		);
 		for (const id of ids) {
 			assert.match(fs.readFileSync(conf(id), "utf8"), new RegExp(`# host ${id}\n`));
+			assert.notEqual((await metaOf("proxy_host", id)).nginx_online, false, "nginx still runs its old config");
 		}
+	});
+
+	it("a bulk regeneration leaves a host alone that was offline before", async () => {
+		const id = await host("offline.example.com");
+		const offline = { nginx_online: false, nginx_err: "old" };
+		await db("proxy_host")
+			.where("id", id)
+			.update({ meta: JSON.stringify(offline) });
+		fs.renameSync(conf(id), `${conf(id)}.err`);
+		snippetBroken = true;
+		await assert.rejects(internalNginx.bulkGenerateConfigs("proxy_host", [{ id }]), /custom\/http\.conf/);
+		assert.equal(onDisk(id), false);
+		assert.equal(fs.existsSync(`${conf(id)}.err`), true);
+		assert.deepEqual(await metaOf("proxy_host", id), offline);
 	});
 });
