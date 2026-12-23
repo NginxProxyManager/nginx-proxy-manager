@@ -387,6 +387,25 @@ const ownNginxOutput = (output, file) =>
 		})
 		.join("\n");
 
+/**
+ * @param   {String}  output  what a failed `nginx -s reload` printed. It reads the whole config first, so the
+ *                            output can name any host
+ * @returns {String} the reason for a host's status, see ownNginxOutput()
+ */
+const reloadFailedReason = (output) =>
+	`Could not reload nginx: ${ownNginxOutput(output || "", null).trim() || "see the nginx log"}`;
+
+/**
+ * @param   {String}       text
+ * @param   {String|null}  [own]  a config file that may stay in the text
+ * @returns {String} text without the config files of other hosts
+ */
+const hideOtherConfigs = (text, own = null) =>
+	text.replace(
+		/(\/data\/nginx\/(?:proxy_host|redirection_host|dead_host|stream)\/\d+\.conf)(:\d+)?/g,
+		(match, file) => (file === own ? match : "<another host's config>"),
+	);
+
 const internalNginx = {
 	SERVER_META_KEYS,
 
@@ -776,11 +795,13 @@ const internalNginx = {
 				// nginx could not be reloaded at all (eg. it is not running): it doesn't run this config yet. The
 				// config stays (nginx loads it when it starts), the host is offline with the reason and tried again
 				// later, which brings it online once nginx applies it
+				logger.error(`${hostLabel(hostType, host)}: could not reload nginx: ${err.message}`);
+				const reason = reloadFailedReason(err.message);
 				const error = internalNginx.buildConfigError(
 					"global",
 					hostType,
 					host,
-					{ message: `Could not reload nginx: ${err.message}`, file: null, line: null, output: err.message },
+					{ message: reason, file: null, line: null, output: reason },
 					configText,
 				);
 				await model
@@ -1075,7 +1096,7 @@ const internalNginx = {
 			}
 			return outcome;
 		};
-		const reloadFailure = () => ({ reason: `Could not reload nginx: ${reloadError?.message || "unknown error"}` });
+		const reloadFailure = () => ({ reason: reloadFailedReason(reloadError?.message) });
 		const putBack = (entry) => {
 			internalNginx.restoreConfig(entry.filename, entry.text);
 			internalNginx.deleteFile(`${entry.filename}.err`);
@@ -1428,10 +1449,7 @@ const internalNginx = {
 		const humanised = parsed.message
 			? humaniseNginxMessage(parsed.message)
 			: { text: "nginx rejected the configuration", hint: null };
-		const output = `${parsed.output || ""}`.replace(
-			/\/data\/nginx\/(proxy_host|redirection_host|dead_host|stream)\/\d+\.conf(:\d+)?/g,
-			"<another host's config>",
-		);
+		const output = hideOtherConfigs(`${parsed.output || ""}`);
 		return new errs.NginxConfigError(
 			sentence(`${subject} conflicts with the configuration of another host: ${humanised.text}`),
 			{
@@ -1623,16 +1641,20 @@ const internalNginx = {
 	 */
 	buildOfflineMeta: (oldMeta, error, prefix = "") => {
 		// The host's owner reads its meta and may not see other hosts: keep only the nginx output lines about
-		// this error (warnings printed before it can name other hosts' files and domains)
-		const details =
-			error.details?.nginx_output
-				? Object.assign({}, error.details, {
-						nginx_output: ownNginxOutput(error.details.nginx_output, error.details.file) || null,
-					})
-				: error.details;
+		// this error (warnings printed before it can name other hosts' files and domains), and no other host's
+		// config file in the message
+		const { host_type: type, host_id: id } = error.details || {};
+		const own = type && id ? internalNginx.getConfigName(type, id) : null;
+		const details = error.details ? Object.assign({}, error.details) : error.details;
+		if (details?.nginx_output) {
+			details.nginx_output = ownNginxOutput(details.nginx_output, details.file) || null;
+		}
+		if (details?.detail) {
+			details.detail = hideOtherConfigs(`${details.detail}`, own);
+		}
 		const meta = _.assign({}, oldMeta, {
 			nginx_online: false,
-			nginx_err: `${prefix}${error.message}`,
+			nginx_err: hideOtherConfigs(`${prefix}${error.message}`, own),
 			// the UI words the prefix itself
 			nginx_details: prefix ? Object.assign({}, details, { auto_disabled: true }) : details,
 			nginx_checked_at: new Date().toISOString(),

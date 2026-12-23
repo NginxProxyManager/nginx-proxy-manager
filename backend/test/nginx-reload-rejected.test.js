@@ -204,6 +204,95 @@ describe("a reload that nginx rejects", () => {
 	});
 });
 
+describe("the stored status of a host, which its owner reads", () => {
+	// what `nginx -s reload` prints when a name of another host stopped resolving since nginx -t
+	const FOREIGN = [
+		'nginx: [warn] conflicting server name "secret.example.com" on 0.0.0.0:80, ignored',
+		'nginx: [emerg] host not found in upstream "other-app" in /data/nginx/proxy_host/7.conf:33',
+	].join("\n");
+	let fakeReload;
+	beforeEach(() => {
+		retries = [];
+		fakeReload = internalNginx.reloadWaiter.reloadAndWait;
+	});
+	afterEach(async () => {
+		internalNginx.reloadWaiter.reloadAndWait = fakeReload;
+		for (const name of real.readdirSync(dir)) {
+			real.rmSync(join(dir, name));
+		}
+		await db("stream").delete();
+	});
+	const failReload = (message) => {
+		internalNginx.reloadWaiter.reloadAndWait = async () => {
+			throw new Error(message);
+		};
+	};
+	const assertOwnOnly = (meta) => {
+		assert.equal(meta.nginx_online, false);
+		assert.match(meta.nginx_err, /Could not reload nginx/);
+		assert.doesNotMatch(JSON.stringify(meta), /secret\.example\.com|other-app|7\.conf/);
+	};
+
+	it("doesn't name other hosts when the reload of a save fails", async () => {
+		const id = await stream(2222, true);
+		failReload(FOREIGN);
+		await assert.rejects(internalNginx.configure(streamModel, "stream", await proposed(id, 3333)));
+		const { meta } = await row(id);
+		assertOwnOnly(meta);
+		assert.match(meta.nginx_err, /see the nginx log/);
+	});
+
+	it("keeps the error lines that name no file", async () => {
+		const id = await stream(2222, true);
+		failReload(`${FOREIGN}\nnginx: [error] invalid PID number`);
+		await assert.rejects(internalNginx.configure(streamModel, "stream", await proposed(id, 3333)));
+		const { meta } = await row(id);
+		assertOwnOnly(meta);
+		assert.match(meta.nginx_err, /invalid PID number/);
+	});
+
+	it("doesn't name other hosts when a reload throws while looking for the rejected configs", async () => {
+		const id = await stream(3333, true);
+		failReload(FOREIGN);
+		await internalNginx.isolateRejectedReload([conf(id)], {
+			outcome: rejected(),
+			unserved: [conf(id)],
+			offlineOnGlobal: true,
+		});
+		assertOwnOnly((await row(id)).meta);
+	});
+
+	it("doesn't name another host's config file that nginx rejects a reload for", async () => {
+		const id = await stream(2222, true);
+		const emerg = 'open() "/data/access/9" failed (13: Permission denied) in /data/nginx/proxy_host/9.conf:14';
+		internalNginx.reloadWaiter.reloadAndWait = async () => rejected(emerg);
+		await internalNginx.isolateRejectedReload([conf(id)], {
+			outcome: rejected(emerg),
+			unserved: [conf(id)],
+			offlineOnGlobal: true,
+		});
+		const { meta } = await row(id);
+		assert.equal(meta.nginx_online, false);
+		assert.match(meta.nginx_err, /Permission denied/);
+		assert.doesNotMatch(JSON.stringify(meta), /9\.conf/);
+	});
+
+	it("keeps the path of the host's own config file", () => {
+		const own = `Unexpected end of file in ${conf(4)}:12`;
+		const meta = internalNginx.buildOfflineMeta(
+			{},
+			new errs.NginxConfigError(`${own}, see ${conf(5)}`, {
+				scope: "host",
+				host_type: "stream",
+				host_id: 4,
+				detail: own,
+			}),
+		);
+		assert.equal(meta.nginx_err, `${own}, see <another host's config>`);
+		assert.equal(meta.nginx_details.detail, own);
+	});
+});
+
 describe("a save that repairs other hosts and is then not applied", () => {
 	const TAMPERED = "server {\n  tampered on;\n}\n";
 	let fakeTest;
@@ -1053,7 +1142,7 @@ describe("a rejected bind() of an address that a TCP and a UDP config listen on"
 		const result = await isolate([tcp, udp], { unserved: [conf(tcp), conf(udp)] });
 		assert.equal(result.applied, true);
 		assert.deepEqual(
-			result.offline.map((h) => h.host_id).sort(),
+			result.offline.map((h) => h.host_id).sort((a, b) => a - b),
 			[tcp, udp].sort((a, b) => a - b),
 		);
 		assert.equal(onDisk(tcp), null);
