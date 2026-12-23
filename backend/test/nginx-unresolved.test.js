@@ -34,7 +34,8 @@ let customBroken = false;
 let outcomes = [];
 let tests = 0;
 let reloads = 0;
-let retries = [];
+// see scheduleRetry(): each one is an nginx -t that waits for the name
+let retries = 0;
 
 const configs = (path, name) =>
 	real
@@ -117,19 +118,15 @@ before(() => {
 			return outcomes.shift() || { confirmed: true };
 		},
 	};
-	internalNginx.scheduleRetry = (only, attempt = 1) => {
-		const ids = [...(only.proxy_host || [])].sort((a, b) => a - b);
-		if (ids.length) {
-			retries.push({ ids, attempt });
-		}
-		return `retry ${retries.length}`;
+	internalNginx.scheduleRetry = () => {
+		retries++;
 	};
 });
 
 const resetCounters = () => {
 	tests = 0;
 	reloads = 0;
-	retries = [];
+	retries = 0;
 };
 
 afterEach(async () => {
@@ -247,7 +244,7 @@ describe("an upstream name of other hosts that doesn't resolve", () => {
 		assert.equal(reloads, 1);
 		await assertOffline(named, "authentik");
 		await assertServed([saved, healthy]);
-		assert.deepEqual(retries, [{ ids: named, attempt: 1 }]);
+		assert.equal(retries, 0);
 	});
 
 	it("does the same for a reload without a save", async () => {
@@ -256,7 +253,6 @@ describe("an upstream name of other hosts that doesn't resolve", () => {
 		await internalNginx.reload();
 		assert.equal(tests, 2);
 		await assertOffline(named, "authentik");
-		assert.deepEqual(retries, [{ ids: named, attempt: 1 }]);
 	});
 
 	it("needs one test per name, more names than the repair budget included", async () => {
@@ -326,7 +322,6 @@ describe("an upstream name of other hosts that doesn't resolve", () => {
 			[],
 		);
 		await assertServed([saved, ...named, included]);
-		assert.deepEqual(retries, []);
 	});
 
 	it("doesn't count in the repair of a host that is broken for another reason", async () => {
@@ -348,7 +343,6 @@ describe("an upstream name of other hosts that doesn't resolve", () => {
 		await save(saved);
 		await assertServed([saved, tampered]);
 		await assertOffline([named], "authentik");
-		assert.deepEqual(retries, [{ ids: [named], attempt: 1 }]);
 	});
 
 	it("is looked up once when several hosts are regenerated", async () => {
@@ -499,18 +493,6 @@ describe("a host whose certificate is missing", () => {
 });
 
 describe("hosts that are offline for a name that doesn't resolve", () => {
-	it("are tried again with one test and no reload while it doesn't", async () => {
-		const named = await hosts(13, uses("authentik"));
-		down.add("authentik");
-		await internalNginx.reload();
-
-		resetCounters();
-		await internalNginx.reconcile({ only: { proxy_host: named }, attempt: 1 });
-		assert.equal(tests, 1);
-		assert.equal(reloads, 0);
-		assert.deepEqual(retries, [{ ids: named, attempt: 2 }]);
-	});
-
 	it("come back however long it was gone, without a test or a reload until then", async () => {
 		const saved = await host("");
 		const named = await hosts(13, uses("authentik"));
@@ -645,17 +627,15 @@ describe("more broken hosts than one operation repairs", () => {
 		await assertServed([first, saved, ...broken]);
 	});
 
-	it("puts hosts back that were set aside for a name, and doesn't try them again later", async (t) => {
+	it("puts hosts back that were set aside for a name", async () => {
 		const saved = await host("");
 		const named = await hosts(2, uses("authentik"));
 		for (let i = 0; i < 12; i++) {
 			await stream("tampered");
 		}
 		down.add("authentik");
-		const clear = t.mock.method(globalThis, "clearTimeout");
 		await assert.rejects(save(saved), (err) => err.details?.reason === "too_many_broken_hosts");
 		await assertServed([saved, ...named]);
-		assert.ok(clear.mock.calls.some(({ arguments: [timer] }) => timer === "retry 1"));
 	});
 
 	it("repairs all of them when it regenerates every host without the limit", async () => {

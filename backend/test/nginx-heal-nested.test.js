@@ -112,7 +112,7 @@ describe("healOtherHost repairs nested broken hosts", () => {
 		// B's regeneration finds C, C's finds B's file broken again (it can't be fixed by regenerating)
 		findsBroken[b] = [c];
 		findsBroken[c] = [b];
-		const repair = { tried: new Set(), budget: 10, before: new Map(), retries: [] };
+		const repair = { tried: new Set(), budget: 10, before: new Map() };
 
 		await heal(b, repair);
 

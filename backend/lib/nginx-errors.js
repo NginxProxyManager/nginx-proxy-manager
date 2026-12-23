@@ -280,14 +280,6 @@ const offlineForUpstream = (meta) => (meta?.nginx_online === false && meta.nginx
 
 /**
  * @param   {Object}  meta  host meta written by configure
- * @returns {boolean} true when the host is offline because an upstream name did not resolve, that can fix itself
- *                    once the upstream container is up. For unresolved custom locations see checkUnresolved() in
- *                    internal/nginx.js.
- */
-const mayResolveLater = (meta) => offlineForUpstream(meta) !== null;
-
-/**
- * @param   {Object}  meta  host meta written by configure
  * @returns {String[]} the upstream names that didn't resolve: the one the host is offline for and those of its
  *                     unresolved custom locations
  */
@@ -302,7 +294,6 @@ export {
 	cleanNginxOutput,
 	humaniseNginxMessage,
 	MANAGED_FILE_REGEX,
-	mayResolveLater,
 	offlineForUpstream,
 	parseManagedFile,
 	parseNginxTestOutput,

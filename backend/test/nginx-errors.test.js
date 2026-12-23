@@ -3,11 +3,10 @@ import { describe, it } from "node:test";
 import {
 	cleanNginxOutput,
 	humaniseNginxMessage,
-	mayResolveLater,
-	offlineForUpstream,
 	parseManagedFile,
 	parseNginxTestOutput,
 	sentence,
+	unresolvedNames,
 } from "../lib/nginx-errors.js";
 
 const DOCKERISM =
@@ -151,39 +150,31 @@ describe("sentence", () => {
 	});
 });
 
-describe("mayResolveLater", () => {
-	it("is true for a host that is offline because an upstream did not resolve", () => {
-		assert.equal(
-			mayResolveLater({
-				nginx_online: false,
-				nginx_err: "Host not found.",
-				nginx_details: { unresolved_host: "app" },
-			}),
-			true,
-		);
+describe("unresolvedNames", () => {
+	const nginx_details = { unresolved_host: "app" };
+
+	it("has the upstream a host is offline for", () => {
+		assert.deepEqual(unresolvedNames({ nginx_online: false, nginx_details }), ["app"]);
+		assert.deepEqual(unresolvedNames({ nginx_online: true, nginx_details }), []);
 	});
 
-	it("is false for a host that is offline for another reason", () => {
-		assert.equal(
-			mayResolveLater({
+	it("has those of unresolved custom locations", () => {
+		const unresolved = (host) => ({ status: "unresolved", params: { host } });
+		const nginx_locations = [unresolved("a"), { status: "quarantined", params: { detail: "x" } }, unresolved("b")];
+		assert.deepEqual(unresolvedNames({ nginx_online: true, nginx_locations }), ["a", "b"]);
+		assert.deepEqual(unresolvedNames({ nginx_online: false, nginx_details, nginx_locations }), ["app", "a", "b"]);
+	});
+
+	it("is empty for a host that is offline for another reason", () => {
+		assert.deepEqual(
+			unresolvedNames({
 				nginx_online: false,
 				nginx_err: "Unknown directive.",
 				nginx_details: { nginx_output: 'nginx: [emerg] unknown directive "foo"' },
 			}),
-			false,
+			[],
 		);
-	});
-
-	it("names the upstream", () => {
-		const nginx_details = { unresolved_host: "app" };
-		assert.equal(offlineForUpstream({ nginx_online: false, nginx_details }), "app");
-		assert.equal(offlineForUpstream({ nginx_online: true, nginx_details }), null);
-	});
-
-	it("is false for an online host, checkUnresolved() looks after unresolved custom locations", () => {
-		assert.equal(mayResolveLater({ nginx_online: true, nginx_locations: [{ status: "unresolved" }] }), false);
-		assert.equal(mayResolveLater({ nginx_online: true }), false);
-		assert.equal(mayResolveLater(null), false);
+		assert.deepEqual(unresolvedNames(null), []);
 	});
 });
 

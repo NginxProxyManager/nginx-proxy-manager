@@ -409,7 +409,7 @@ describe("when nginx rejects the shared config", () => {
 		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
 	});
 
-	it("tries a host again whose upstream went away during the request", async () => {
+	it("brings a host back whose upstream went away during the request", async () => {
 		const id = await host("upstream.example.com");
 		const fakeTest = internalNginx.test;
 		internalCertificate.requestLetsEncryptSsl = async () => {
@@ -425,8 +425,7 @@ describe("when nginx rejects the shared config", () => {
 			internalNginx.test = fakeTest;
 		}
 		assert.equal((await metaOf("proxy_host", id)).nginx_online, false);
-		assert.deepEqual(retries, [{ only: { proxy_host: [id] }, attempt: 1 }]);
-		await runRetry();
+		await internalNginx.checkUnresolved({ resolves: async () => true });
 		assert.deepEqual(running, [`proxy_host/${id}.conf`]);
 		assert.equal((await metaOf("proxy_host", id)).nginx_online, true);
 	});

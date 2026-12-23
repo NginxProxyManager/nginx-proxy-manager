@@ -27,6 +27,7 @@ const redirect = (path) =>
 // the names that don't resolve
 let down = new Set();
 let tests = 0;
+let retries = 0;
 
 const lookUp = async (name) => {
 	if (down.has(name)) {
@@ -82,12 +83,15 @@ before(() => {
 	fs.writeFileSync(RESOLVERS_FILE, "resolver 127.0.0.11 valid=10s;\n");
 	internalNginx.test = fakeNginxTest;
 	internalNginx.reloadWaiter = { reloadAndWait: async () => ({ confirmed: true }) };
-	internalNginx.scheduleRetry = () => {};
+	internalNginx.scheduleRetry = () => {
+		retries++;
+	};
 });
 
 afterEach(async () => {
 	down = new Set();
 	tests = 0;
+	retries = 0;
 	fs.writeFileSync(RESOLVERS_FILE, "resolver 127.0.0.11 valid=10s;\n");
 	for (const name of real.readdirSync(dir)) {
 		real.rmSync(join(dir, name));
@@ -193,6 +197,8 @@ for (const [setup, resolvers] of [
 			tests = 0;
 			await internalNginx.checkUnresolved();
 			assert.equal(tests, 0);
+			// only the lookups bring them back
+			assert.equal(retries, 0);
 			down.delete("authentik");
 			await internalNginx.checkUnresolved();
 			for (const id of named) {
@@ -303,5 +309,6 @@ describe("locations on upstreams that don't resolve", () => {
 		for (const id of named) {
 			assert.deepEqual(await states(id), ["unresolved authentik"]);
 		}
+		assert.equal(retries, 0);
 	});
 });

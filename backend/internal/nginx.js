@@ -22,7 +22,6 @@ import {
 import {
 	capitalise,
 	humaniseNginxMessage,
-	mayResolveLater,
 	offlineForUpstream,
 	parseManagedFile,
 	parseNginxTestOutput,
@@ -92,7 +91,7 @@ const REGENERATED_SUBJECT = "The regenerated configuration";
 const TOO_MANY_BROKEN_HOSTS = `Too many broken host configs to repair in one go (more than ${MAX_HEAL_ITERATIONS}). Regenerate all host configs (restart NPM or run /app/scripts/regenerate-config), then try again.`;
 // Extra configure iterations on top of one per location
 const EXTRA_CONFIGURE_ITERATIONS = 10;
-// When the startup reconcile tries hosts again whose upstream names did not resolve yet
+// When hosts are tried again that are offline for a reason that is not their config, see scheduleRetry()
 const RECONCILE_RETRY_DELAYS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
 // How often the upstream names of unresolved custom locations are looked up again, see checkUnresolved()
 const UNRESOLVED_CHECK_INTERVAL = 30 * 1000;
@@ -357,13 +356,12 @@ const isTooManyBroken = (err) => err?.details?.reason === "too_many_broken_hosts
  * @param   {Function}    [modeResolver]  see createModeResolver(), shared like `unresolved`
  * @returns {{tried: Set<String>, limit: Number, budget: Number, saved: String|null, absent: Set<String>,
  *          previous: Map<String, String>, unresolved: Set<String>, setAside: Set<String>,
- *          before: Map<String, Object>, retries: Array, modeResolver: Function}} the repair state of
+ *          before: Map<String, Object>, modeResolver: Function}} the repair state of
  *          one operation: the config files healOtherHost() has regenerated, how many regenerations are left, the
  *          host being saved, the config files of other hosts that were not on disk before this operation wrote them,
  *          the text of the others before it did, the upstream names that don't resolve (see unresolvedKey(); each
  *          nginx -t waits for DNS again, so a config that uses one is not tested), those of them healUnresolved()
- *          has handled, for undoRepairs() the other hosts as they were and the timers that try them again, and the
- *          DNS cache
+ *          has handled, for undoRepairs() the other hosts as they were, and the DNS cache
  */
 const newRepair = (
 	saved = null,
@@ -380,7 +378,6 @@ const newRepair = (
 	unresolved,
 	setAside: new Set(),
 	before: new Map(),
-	retries: [],
 	modeResolver,
 });
 
@@ -406,7 +403,6 @@ const rememberHost = (repair, file, text, model, row) => {
  * @returns {Promise}
  */
 const undoRepairs = async (repair) => {
-	repair.retries.forEach(clearTimeout);
 	for (const [file, { text, previousErr, model, row }] of repair.before) {
 		internalNginx.restoreConfig(file, text);
 		internalNginx.restoreConfig(`${file}.err`, previousErr);
@@ -1273,14 +1269,13 @@ const internalNginx = {
 	 *
 	 * @param   {Object}  only       {host_type: [ids]}
 	 * @param   {Number}  [attempt]  the retry attempt this schedules, 1 for the first
-	 * @returns {Object|undefined} the timer
 	 */
 	scheduleRetry: (only, attempt = 1) => {
 		if (attempt > RECONCILE_RETRY_DELAYS.length || !Object.values(only).some((ids) => ids.length)) {
 			return;
 		}
 		// Outside the lock context: the retry has to queue for the lock like any other caller
-		return runOutsideLock(() => {
+		runOutsideLock(() => {
 			const timer = setTimeout(
 				() => {
 					internalNginx.reconcile({ only, attempt });
@@ -1288,7 +1283,6 @@ const internalNginx = {
 				RECONCILE_RETRY_DELAYS[attempt - 1],
 			);
 			timer.unref?.();
-			return timer;
 		});
 	},
 
@@ -2106,9 +2100,6 @@ const internalNginx = {
 				if (row) {
 					const meta = internalNginx.buildOfflineMeta(row.meta, error, null, "Disabled automatically: ");
 					await model.query().where("id", row.id).patch({ meta });
-					if (mayResolveLater(meta)) {
-						repair.retries.push(internalNginx.scheduleRetry(retryList([other])));
-					}
 				}
 				logger.warn(
 					`Disabled the nginx config of ${hostLabel(other.host_type, row || { id: other.host_id })}: ${error.message}`,
@@ -2223,9 +2214,6 @@ const internalNginx = {
 			return result;
 		}
 		repair.setAside.add(key);
-		repair.retries.push(
-			internalNginx.scheduleRetry(retryList(hosts.filter(({ host, error }) => error && host.enabled))),
-		);
 		for (const { host_type: type, host, file, error, states } of hosts) {
 			if (error) {
 				logger.warn(`Disabled the nginx config of ${hostLabel(type, host)}: ${error.message}`);
@@ -3260,16 +3248,13 @@ const internalNginx = {
 					if (!host?.enabled) {
 						continue;
 					}
-					const meta = await internalNginx.configureHost(model, type, host, {
+					await internalNginx.configureHost(model, type, host, {
 						reload: false,
 						depth: 0,
 						modeResolver,
 						offlineOnError: true,
 						unresolved,
 					});
-					if (mayResolveLater(meta)) {
-						retry.push({ host_type: type, host_id: host.id });
-					}
 				} catch (err) {
 					firstError = firstError || err;
 					logger.error(`Could not regenerate ${hostLabel(type, host || staleHost)}: ${err.message}`);
@@ -3383,10 +3368,9 @@ const internalNginx = {
 	 * offline before, so a retry that skips a host is scheduled again for it.
 	 *
 	 * Upstream names often don't resolve yet right after a host reboot (all containers start at once).
-	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, are tried again
-	 * a few times with backoff (RECONCILE_RETRY_DELAYS), so they come back on their own. Proxy hosts whose stored
-	 * location status is unresolved are configured again at startup. checkUnresolved() goes on with all hosts whose
-	 * upstream names still don't resolve.
+	 * checkUnresolved() brings the hosts back whose names didn't, and proxy hosts whose stored location status is
+	 * unresolved are configured again here too. Hosts that end offline because nginx rejects a file that is not
+	 * theirs are tried again a few times with backoff (RECONCILE_RETRY_DELAYS), so they come back on their own.
 	 *
 	 * The regenerated configs pass `nginx -t`, but nginx can still reject the reload (eg. a stream's port is used
 	 * by another process, -t doesn't bind ports). The hosts whose configs it rejects are then taken offline, see
@@ -3489,10 +3473,6 @@ const internalNginx = {
 							} else {
 								previous.set(filename, text);
 							}
-						}
-						if (mayResolveLater(meta)) {
-							summary.retry[hostType] = summary.retry[hostType] || [];
-							summary.retry[hostType].push(row.id);
 						}
 					} catch (err) {
 						summary.failed++;

@@ -392,11 +392,11 @@ Three steps keep one broken host from stopping nginx, every site, and the admin 
 2. A few seconds after the backend is up, it regenerates host configs that are missing, were moved to `.err`, or were
    written by an older version (custom locations with the static form only). Then it reloads nginx once. Hosts that
    still fail are shown as offline with the reason.
-3. Right after a host reboot, upstream containers may not be resolvable yet. Hosts that end offline because nginx
-   could not find an upstream host (`host not found in upstream`, typical for streams), or because of a file that is
-   not their own (for example a snippet they include), are tried again after 30 seconds, 2 minutes and 5 minutes. A
-   host that still fails after that stays offline until it is saved again, unless an upstream name is the reason:
-   those are looked up every 30 seconds for as long as it takes.
+3. Right after a host reboot, upstream containers may not be resolvable yet. NPM looks up the names of hosts that end
+   offline because nginx could not find an upstream host (`host not found in upstream`, typical for streams) every 30
+   seconds for as long as it takes. Hosts that end offline because of a file that is not their own (for example a
+   snippet they include) are tried again after 30 seconds, 2 minutes and 5 minutes, and then stay offline until they
+   are saved again.
 
 To skip the second step:
 
