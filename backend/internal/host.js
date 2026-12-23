@@ -305,12 +305,13 @@ const internalHost = {
 				if (skipDisabled && !updated.enabled) {
 					return updated;
 				}
+				const restoreRow = async () => before && internalHost.restoreRow(model, before, values);
 				try {
-					updated.meta = await internalNginx.configure(model, hostType, updated);
+					updated.meta = await internalNginx.configure(model, hostType, updated, { restoreRow });
 				} catch (err) {
 					// nginx rejected the change and kept the previous config, so keep the previous data too
 					if (before && internalNginx.isHostLevelError(err)) {
-						await internalHost.restoreRow(model, before, values);
+						await restoreRow();
 						patched = false;
 					}
 					throw err;

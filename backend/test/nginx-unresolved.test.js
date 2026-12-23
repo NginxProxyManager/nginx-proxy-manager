@@ -438,6 +438,18 @@ describe("a rejected save while names don't resolve", () => {
 		await assertOffline([saved], "authentik");
 	});
 
+	it("waits for the name of the previous config, not for the one the save was rejected for", async () => {
+		const other = await host(uses("app"));
+		const saved = await host(uses("app"));
+		down.add("app").add("typo");
+		await assert.rejects(update(saved, { advanced_config: uses("typo") }), /"typo" could not be resolved/);
+		await assertOffline([other, saved], "app");
+
+		down.delete("app");
+		await internalNginx.checkUnresolved();
+		await assertServed([other, saved]);
+	});
+
 	it("reports a conflict with another host, however many hosts name one", async () => {
 		const saved = await host("");
 		const other = await host("listen 80 default_server;");

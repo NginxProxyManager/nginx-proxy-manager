@@ -582,6 +582,7 @@ const internalNginx = {
 	 * @param   {Boolean}        [opts.dryRun]  only check that nginx accepts the host: the previous config
 	 *                                          files are put back and the meta is not written, see configureHost()
 	 * @param   {Number}         [opts.repairLimit]  see newRepair()
+	 * @param   {Function}       [opts.restoreRow]   see configureHost()
 	 * @returns {Promise<Object>} the new meta
 	 */
 	configure: (model, host_type, host, opts = {}) => {
@@ -592,6 +593,7 @@ const internalNginx = {
 				depth: 0,
 				dryRun: opts.dryRun === true,
 				repairLimit: opts.repairLimit,
+				restoreRow: opts.restoreRow,
 			}),
 		);
 	},
@@ -615,6 +617,8 @@ const internalNginx = {
 	 * @param   {Boolean}  [opts.applyRepairs] when this host's config is not applied (it is rejected, or this is a
 	 *                                    dry run) but other hosts were repaired: reload nginx, so it runs the
 	 *                                    repaired files their status already describes, see applyRepairs()
+	 * @param   {Function} [opts.restoreRow]  async () => {}, undoes the change of the host's row. Called before that
+	 *                                    reload, which may regenerate this host from its row
 	 * @returns {Promise<Object>}
 	 */
 	configureHost: async (model, host_type, host, opts) => {
@@ -648,6 +652,7 @@ const internalNginx = {
 		// nginx has to run the repaired files also when this host's own change is not applied
 		const applyOtherRepairs = async () => {
 			if (opts.applyRepairs && repaired) {
+				await opts.restoreRow?.();
 				await internalNginx.applyRepairs(
 					hostType,
 					host,
