@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { ref } from "objection";
 import { isPostgres } from "./config.js";
 
@@ -185,8 +186,25 @@ const getGravatarUrl = (email) => {
 	const normalized = typeof email === "string" ? email.trim().toLowerCase() : "unspecified";
 	const hash = MD5_HEX_REGEX.test(normalized)
 		? normalized
-		: new Bun.CryptoHasher("md5").update(normalized).digest("hex");
+		: crypto.createHash("md5").update(normalized).digest("hex");
 	return `//www.gravatar.com/avatar/${hash}?default=mm`;
+};
+
+/**
+ * Sorts strings case-insensitively. The production binary has no locale data, so calling `localeCompare` would
+ * end the process there.
+ *
+ * @param   {string} a
+ * @param   {string} b
+ * @returns {number}
+ */
+const compareIgnoreCase = (a, b) => {
+	const lowerA = a.toLowerCase();
+	const lowerB = b.toLowerCase();
+	if (lowerA === lowerB) {
+		return 0;
+	}
+	return lowerA < lowerB ? -1 : 1;
 };
 
 const convertIntFieldsToBool = (obj, fields) => {
@@ -253,6 +271,7 @@ const getFirstDnsSubjectAltName = (output) => {
 
 export {
 	castJsonIfNeed,
+	compareIgnoreCase,
 	convertBoolFieldsToInt,
 	convertIntFieldsToBool,
 	formatDateTime,

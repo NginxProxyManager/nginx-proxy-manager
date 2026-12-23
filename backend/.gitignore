@@ -4,5 +4,6 @@ yarn-error.log
 tmp
 certbot.log
 node_modules
+dist
 core.*
 

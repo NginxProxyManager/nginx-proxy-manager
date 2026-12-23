@@ -10,6 +10,9 @@ cd /app || exit 1
 log_info 'Starting backend ...'
 
 if [ "${DEVELOPMENT:-}" = 'true' ]; then
+	if ! command -v bun >/dev/null 2>&1; then
+		log_fatal 'DEVELOPMENT=true needs bun, which is only in the development image.'
+	fi
 	s6-setuidgid "$PUID:$PGID" bash -c "export HOME=$NPMHOME;bun install"
 	exec s6-setuidgid "$PUID:$PGID" bash -c "export HOME=$NPMHOME;export CERTBOT_VERSION=$CERTBOT_VERSION;bun node_modules/nodemon/bin/nodemon.js --exec 'exec bun --smol' index.js"
 else
@@ -21,7 +24,7 @@ else
 	fi
 	while :
 	do
-		s6-setuidgid "$PUID:$PGID" bash -c "export HOME=$NPMHOME;export CERTBOT_VERSION=$CERTBOT_VERSION;bun --smol index.js"
+		s6-setuidgid "$PUID:$PGID" bash -c "export HOME=$NPMHOME;export CERTBOT_VERSION=$CERTBOT_VERSION;/app/nginx-proxy-manager"
 		sleep 1
 	done
 fi

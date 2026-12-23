@@ -14,9 +14,15 @@ alias h='cd ~;clear;'
 
 . /etc/os-release
 
+# Only in the dev image, as production has a compiled backend
+BUN_VERSION_TEXT=
+if command -v bun >/dev/null 2>&1; then
+	BUN_VERSION_TEXT="\E[1;36m, Bun \E[1;32m$(bun --version)"
+fi
+
 echo -e -n '\E[1;34m'
 figlet -w 120 "NginxProxyManager"
-echo -e "\E[1;36mVersion \E[1;32m${NPM_BUILD_VERSION:-2.0.0-dev} (${NPM_BUILD_COMMIT:-dev}) ${NPM_BUILD_DATE:-0000-00-00}\E[1;36m, OpenResty \E[1;32m${OPENRESTY_VERSION:-unknown}\E[1;36m, ${ID:-debian} \E[1;32m${VERSION:-unknown}\E[1;36m, Certbot \E[1;32m$(certbot --version)\E[1;36m, Bun \E[1;32m$(bun --version)\E[0m"
+echo -e "\E[1;36mVersion \E[1;32m${NPM_BUILD_VERSION:-2.0.0-dev} (${NPM_BUILD_COMMIT:-dev}) ${NPM_BUILD_DATE:-0000-00-00}\E[1;36m, OpenResty \E[1;32m${OPENRESTY_VERSION:-unknown}\E[1;36m, ${ID:-debian} \E[1;32m${VERSION:-unknown}\E[1;36m, Certbot \E[1;32m$(certbot --version)${BUN_VERSION_TEXT}\E[0m"
 echo -e -n '\E[1;34m'
 cat /built-for-arch
 echo -e '\E[0m'

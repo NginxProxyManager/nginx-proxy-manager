@@ -7,6 +7,8 @@
 	"main": "index.js",
 	"type": "module",
 	"scripts": {
+		"build": "bun tools/build-binary.js",
+		"smoke-test": "bun tools/smoke-binary.js",
 		"lint": "biome lint",
 		"test": "bun test test/",
 		"prettier": "biome format --write .",

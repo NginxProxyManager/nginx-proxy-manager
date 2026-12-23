@@ -4,8 +4,10 @@ import dnsPlugins from "../../certbot/dns-plugins.json" with { type: "json" };
 import internalCertificate from "../../internal/certificate.js";
 import errs from "../../lib/error.js";
 import jwtdecode from "../../lib/express/jwt-decode.js";
+import { compareIgnoreCase } from "../../lib/helpers.js";
 import apiValidator from "../../lib/validator/api.js";
 import validator from "../../lib/validator/index.js";
+import paramSchemas from "../../lib/validator/param-schemas.js";
 import { debug, express as logger } from "../../logger.js";
 import { getValidationSchema } from "../../schema/index.js";
 
@@ -32,23 +34,10 @@ router
 	 */
 	.get(async (req, res, next) => {
 		try {
-			const data = await validator(
-				{
-					additionalProperties: false,
-					properties: {
-						expand: {
-							$ref: "common#/properties/expand",
-						},
-						query: {
-							$ref: "common#/properties/query",
-						},
-					},
-				},
-				{
-					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
-					query: typeof req.query.query === "string" ? req.query.query : null,
-				},
-			);
+			const data = await validator(paramSchemas.list, {
+				expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
+				query: typeof req.query.query === "string" ? req.query.query : null,
+			});
 			const rows = await internalCertificate.getAll(res.locals.access, data.expand, data.query);
 			res.status(200).send(rows);
 		} catch (err) {
@@ -100,7 +89,7 @@ router
 				credentials: dnsPlugins[key].credentials,
 			}));
 
-			clean.sort((a, b) => a.name.localeCompare(b.name));
+			clean.sort((a, b) => compareIgnoreCase(a.name, b.name));
 			res.status(200).send(clean);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
@@ -191,24 +180,10 @@ router
 	 */
 	.get(async (req, res, next) => {
 		try {
-			const data = await validator(
-				{
-					required: ["certificate_id"],
-					additionalProperties: false,
-					properties: {
-						certificate_id: {
-							$ref: "common#/properties/id",
-						},
-						expand: {
-							$ref: "common#/properties/expand",
-						},
-					},
-				},
-				{
-					certificate_id: req.params.certificate_id,
-					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
-				},
-			);
+			const data = await validator(paramSchemas.certificateId, {
+				certificate_id: req.params.certificate_id,
+				expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
+			});
 			const row = await internalCertificate.get(res.locals.access, {
 				id: Number.parseInt(data.certificate_id, 10),
 				expand: data.expand,

@@ -51,21 +51,15 @@ server.socket = context.wrap_socket(server.socket, server_side=True)
 server.serve_forever()
 '''
 
-RENDER = r'''
-import nginx from "./internal/nginx.js";
-
-const host = {
-    id: 999, enabled: true, domain_names: ["host-port.example.test", "[::1]"],
-    forward_scheme: "https", forward_host: "127.0.0.1", forward_port: 19443,
-    certificate_id: 999, certificate: {id: 999, provider: "other"}, access_list_id: 0,
-    ssl_forced: false, hsts_enabled: false, http2_support: false,
-    block_exploits: false, caching_enabled: true, allow_websocket_upgrade: false,
-    advanced_config: "", locations: [{path: "/custom/", advanced_config: "",
-        forward_scheme: "https", forward_host: "127.0.0.1", forward_port: 19443}]
-};
-await nginx.generateConfig("proxy_host", host);
-process.exit(0);
-'''
+HOST = {
+    "id": 999, "enabled": True, "domain_names": ["host-port.example.test", "[::1]"],
+    "forward_scheme": "https", "forward_host": "127.0.0.1", "forward_port": 19443,
+    "certificate_id": 999, "certificate": {"id": 999, "provider": "other"}, "access_list_id": 0,
+    "ssl_forced": False, "hsts_enabled": False, "http2_support": False,
+    "block_exploits": False, "caching_enabled": True, "allow_websocket_upgrade": False,
+    "advanced_config": "", "locations": [{"path": "/custom/", "advanced_config": "",
+        "forward_scheme": "https", "forward_host": "127.0.0.1", "forward_port": 19443}]
+}
 
 
 def docker(*args, **kwargs):
@@ -162,8 +156,9 @@ def check_image(image):
                "-days", "1", "-subj", "/CN=host-port.example.test", stderr=subprocess.DEVNULL)
         backend = subprocess.Popen(["docker", "exec", name, "python3", "-S", "-c", BACKEND],
                                    stdout=subprocess.DEVNULL)
-        subprocess.run(["docker", "exec", "-i", "-w", "/app", name,
-                        "bun", "run", "-"], input=RENDER, text=True, check=True)
+        subprocess.run(["docker", "exec", "-i", name,
+                        "/app/nginx-proxy-manager", "render-config", "proxy_host"],
+                       input=json.dumps(HOST), text=True, check=True)
         docker("exec", name, "nginx", "-t")
         docker("exec", name, "nginx", "-s", "reload")
         wait_for_generated_host(name)

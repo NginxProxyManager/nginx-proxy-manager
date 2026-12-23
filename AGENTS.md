@@ -54,9 +54,13 @@ asked for are easy to spot as AI slop and will be closed.
   MySQL/MariaDB and Postgres. Don't use engine-specific SQL without a fallback.
 - **Migrations are append-only.** Never edit an existing migration; add a new one
   named `YYYYMMDDHHMMSS_description.js`, and implement `down` where feasible.
+  Register it in `backend/lib/migration-source.js`, as the production binary has
+  no migrations directory to read.
 - **API changes need schema changes.** If you change a request or response shape,
   update `backend/schema/` to match and run `bun run validate-schema` in `backend/`.
-  Call out breaking API changes explicitly.
+  Call out breaking API changes explicitly. Schemas for route parameters go in
+  `backend/lib/validator/param-schemas.js`, as the production binary only has the
+  validators that were compiled when it was built.
 - **nginx templates** (`backend/templates/`) must produce valid config for every
   combination of options (SSL on/off, HTTP/2, HSTS, custom locations, access
   lists, streams). Existing users' hosts are regenerated on upgrade, so a bad

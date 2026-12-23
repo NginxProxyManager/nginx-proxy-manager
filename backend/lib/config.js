@@ -13,7 +13,9 @@ let instance = null;
 // 1. Load from config file first (not recommended anymore)
 // 2. Use config env variables next
 const configure = () => {
-	const filename = `${process.env.NODE_CONFIG_DIR || "./config"}/${process.env.NODE_ENV || "default"}.json`;
+	// Destructured because the build of the production binary replaces `process.env.NODE_ENV` with a constant
+	const { NODE_CONFIG_DIR, NODE_ENV } = process.env;
+	const filename = `${NODE_CONFIG_DIR || "./config"}/${NODE_ENV || "default"}.json`;
 	if (fs.existsSync(filename)) {
 		let configData;
 		try {
