@@ -615,6 +615,24 @@ describe("more broken hosts than one operation repairs", () => {
 		assert.ok(clear.mock.calls.some(({ arguments: [timer] }) => timer === "retry 1"));
 	});
 
+	it("repairs all of them when it regenerates every host without the limit", async () => {
+		const healthy = await hosts(12, "", TAMPERED);
+		const broken = await hosts(25, TAMPERED);
+		const failed = [];
+		for (const id of [...healthy, ...broken]) {
+			await internalNginx
+				.configure(proxyHostModel, "proxy_host", await row(id), { repairLimit: Number.POSITIVE_INFINITY })
+				.catch(() => failed.push(id));
+		}
+		assert.deepEqual(failed, broken);
+		await assertServed(healthy);
+		assert.doesNotMatch(healthy.map(text).join(), /tampered/);
+		assert.deepEqual(broken.map(text), Array(25).fill(null));
+		for (const id of broken) {
+			assert.equal((await row(id)).meta.nginx_online, false);
+		}
+	});
+
 	it("counts hosts that share a missing certificate once", async () => {
 		const healthy = await host("");
 		const sharing = await hosts(12, "ssl_certificate /etc/letsencrypt/live/npm-1/fullchain.pem;");

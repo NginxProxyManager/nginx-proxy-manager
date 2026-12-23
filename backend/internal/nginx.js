@@ -330,7 +330,8 @@ const isTooManyBroken = (err) => err?.details?.reason === "too_many_broken_hosts
  * @param   {String|null} [saved]  config file of the host the operation saves; null when no host is saved,
  *                                 eg. the startup / reload test, where every repaired host comes from its row
  * @param   {Set<String>} [unresolved]  see below, shared by the operations of a bulk regeneration
- * @returns {{tried: Set<String>, budget: Number, saved: String|null, absent: Set<String>,
+ * @param   {Number}      [limit]  how many repairs of other hosts it may take
+ * @returns {{tried: Set<String>, limit: Number, budget: Number, saved: String|null, absent: Set<String>,
  *          previous: Map<String, String>, unresolved: Set<String>, setAside: Set<String>,
  *          before: Map<String, Object>, retries: Array}} the repair state of
  *          one operation: the config files already regenerated, how many regenerations are left, the host being
@@ -339,9 +340,10 @@ const isTooManyBroken = (err) => err?.details?.reason === "too_many_broken_hosts
  *          waits for DNS again, so a config that uses one is not tested), those of them healUnresolved() has
  *          handled, and for undoRepairs() the other hosts as they were and the timers that try them again
  */
-const newRepair = (saved = null, unresolved = new Set()) => ({
+const newRepair = (saved = null, unresolved = new Set(), limit = MAX_HEAL_ITERATIONS) => ({
 	tried: new Set(),
-	budget: MAX_HEAL_ITERATIONS,
+	limit,
+	budget: limit,
 	saved,
 	absent: new Set(),
 	previous: new Map(),
@@ -579,6 +581,7 @@ const internalNginx = {
 	 * @param   {Boolean}        [opts.reload]  default true
 	 * @param   {Boolean}        [opts.dryRun]  only check that nginx accepts the host: the previous config
 	 *                                          files are put back and the meta is not written, see configureHost()
+	 * @param   {Number}         [opts.repairLimit]  see newRepair()
 	 * @returns {Promise<Object>} the new meta
 	 */
 	configure: (model, host_type, host, opts = {}) => {
@@ -588,6 +591,7 @@ const internalNginx = {
 				applyRepairs: opts.reload !== false,
 				depth: 0,
 				dryRun: opts.dryRun === true,
+				repairLimit: opts.repairLimit,
 			}),
 		);
 	},
@@ -604,6 +608,7 @@ const internalNginx = {
 	 * @param   {Object}   [opts.repair]        repair state shared by the nested repairs of one operation, see
 	 *                                          newRepair(); a new one is created when missing
 	 * @param   {Set<String>} [opts.unresolved]  upstream names known not to resolve, see newRepair()
+	 * @param   {Number}   [opts.repairLimit]   see newRepair()
 	 * @param   {Boolean}  [opts.offlineOnError] mark the host offline instead of throwing on host level errors
 	 * @param   {Boolean}  [opts.dryRun]  check only: on success the host's previous config files are put back and
 	 *                                    nothing is written to the database. Other hosts may still be repaired.
@@ -628,7 +633,7 @@ const internalNginx = {
 		// other hosts were repaired or set aside
 		let repaired = false;
 		// Without a repair state this is the top of the operation: the host being saved
-		const repair = opts.repair || newRepair(filename, opts.unresolved);
+		const repair = opts.repair || newRepair(filename, opts.unresolved, opts.repairLimit);
 		if (previous === null && filename !== repair.saved) {
 			// Regenerated on behalf of another host: nginx can't run a config that was not on disk
 			repair.absent.add(filename);
@@ -788,7 +793,7 @@ const internalNginx = {
 					failure = { scope: "host", parsed: blame.parsed, namesProtected: true };
 					break;
 				}
-				if (others.length && heals >= MAX_HEAL_ITERATIONS) {
+				if (others.length && heals >= repair.limit) {
 					throw await abandon(await tooManyBrokenError(repair));
 				}
 				let healed = false;
@@ -2174,7 +2179,7 @@ const internalNginx = {
 				result = tested;
 				continue;
 			}
-			if (heals >= MAX_HEAL_ITERATIONS) {
+			if (heals >= repair.limit) {
 				throw await tooManyBrokenError(repair);
 			}
 			const named = parseManagedFile(parsed.file);

@@ -64,7 +64,11 @@ const processItems = async (model, type, hostType) => {
 		if (!DRY_RUN) {
 			logIt(`[${type}] Regenerating config #${row.id}: ${row.domain_names ? row.domain_names.join(", ") : 'port ' + row.incoming_port}`);
 			try {
-				const meta = await internalNginx.configure(model, hostType, row);
+				// The limit keeps a save from blocking others for long. This rewrites every host anyway, and it is what
+				// the error for too many broken hosts asks for
+				const meta = await internalNginx.configure(model, hostType, row, {
+					repairLimit: Number.POSITIVE_INFINITY,
+				});
 				// a stored value that can't be written into a config takes the host offline without an error
 				if (meta?.nginx_online === false) {
 					failed++;
