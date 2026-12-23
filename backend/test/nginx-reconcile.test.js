@@ -178,7 +178,7 @@ it("configures a host again once the name of an unresolved location resolves", a
 	const reconciled = [];
 	const reconcile = internalNginx.reconcile;
 	internalNginx.reconcile = async (opts) => reconciled.push(opts.only);
-	const check = (status) => internalNginx.checkUnresolved(async () => ({ mode: "dynamic", status }));
+	const check = (status) => internalNginx.checkUnresolved({ resolves: async () => status === "ok" });
 	const only = { proxy_host: [31] };
 	try {
 		await check("unresolved");
@@ -205,8 +205,7 @@ it("doesn't make the second unresolved name of a host wait for the first", async
 	let calls = 0;
 	const reconcile = internalNginx.reconcile;
 	internalNginx.reconcile = async () => calls++;
-	const check = (...up) =>
-		internalNginx.checkUnresolved(async (name) => ({ status: up.includes(name) ? "ok" : "unresolved" }));
+	const check = (...up) => internalNginx.checkUnresolved({ resolves: async (name) => up.includes(name) });
 	try {
 		await check("app");
 		assert.equal(calls, 1);
@@ -223,7 +222,7 @@ it("doesn't make the second unresolved name of a host wait for the first", async
 
 const notFound = (name) => ({ message: `host not found in upstream "${name}"` });
 
-it("quarantines a location whose own config names another host that doesn't resolve", async () => {
+it("looks up the name that a location's own config uses when nginx can't resolve that one", async () => {
 	const modeResolver = Object.assign(async () => ({ mode: "dynamic", status: "ok" }), {
 		dynamicEnabled: true,
 		hasResolver: true,
@@ -235,41 +234,10 @@ it("quarantines a location whose own config names another host that doesn't reso
 		{ ...location, forward_host: "$backend", advanced_config: `set $backend app; location /loc/in/ { ${beta} }` },
 	]) {
 		const host = { advanced_config: "", locations: [loc] };
-		const states = await internalNginx.computeLocationStates(host, modeResolver);
-		assert.equal(internalNginx.quarantineLocation(states[0], host, notFound("beta"), modeResolver, states), true);
-		assert.deepEqual([states[0].status, states[0].code], ["quarantined", "rejected"], loc.advanced_config);
-		assert.match(states[0].message, /"beta"/);
+		const [state] = await internalNginx.computeLocationStates(host, modeResolver);
+		assert.equal(internalNginx.quarantineLocation(state, notFound("beta:9000")), true);
+		assert.deepEqual([state.status, state.mode, state.params.host], ["unresolved", null, "beta"], loc.advanced_config);
 	}
-});
-
-it("asks nginx only once about a name that several static locations use", async () => {
-	const modeResolver = Object.assign(async () => ({ mode: "dynamic", status: "unresolved" }), {
-		dynamicEnabled: true,
-		hasResolver: true,
-	});
-	const guarded = { ...location, advanced_config: "proxy_redirect off;" };
-	const host = {
-		advanced_config: "",
-		locations: [
-			guarded,
-			{ ...guarded, path: "/2", forward_host: "Later.internal" },
-			{ ...guarded, path: "/3", forward_host: "slow.internal" },
-			// nginx resolves it per request, it never fails nginx -t
-			{ ...guarded, path: "/4", forward_path: "/$arg_id" },
-		],
-	};
-	const states = await internalNginx.computeLocationStates(host, modeResolver);
-	assert.equal(internalNginx.quarantineLocation(states[0], host, notFound("later.internal:80"), modeResolver, states), true);
-	assert.deepEqual(
-		states.map((state) => [state.status, state.mode]),
-		[
-			["unresolved", null],
-			["unresolved", null],
-			["ok", "static"],
-			["unresolved", "static"],
-		],
-	);
-	assert.equal(states[1].params.host, "Later.internal");
 });
 
 it("never makes a guarded location dynamic when its host vanished between the DNS check and nginx -t", async () => {
@@ -285,7 +253,7 @@ it("never makes a guarded location dynamic when its host vanished between the DN
 	]) {
 		const [state] = await internalNginx.computeLocationStates(host, modeResolver);
 		assert.deepEqual([state.status, state.mode], ["ok", "static"]);
-		assert.equal(internalNginx.quarantineLocation(state, host, parsed, modeResolver, [state]), true);
+		assert.equal(internalNginx.quarantineLocation(state, parsed), true);
 		assert.deepEqual([state.status, state.mode, state.code], ["unresolved", null, "unresolved"]);
 	}
 });

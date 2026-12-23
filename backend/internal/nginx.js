@@ -36,7 +36,6 @@ import {
 	CONFIG_VERSION_MARKER,
 	chooseLocationMode,
 	describeConfigLine,
-	hasVariablePath,
 	isolateFaultyLocations,
 	isVariableHost,
 	locationDnsMarker,
@@ -758,7 +757,7 @@ const internalNginx = {
 		};
 		const quarantineFaulty = (indexes, parsed) => {
 			for (const index of indexes) {
-				internalNginx.quarantineLocation(states[index], host, parsed, modeResolver, states);
+				internalNginx.quarantineLocation(states[index], parsed);
 			}
 			quarantines += indexes.length;
 		};
@@ -813,7 +812,7 @@ const internalNginx = {
 					states &&
 					where.location_index !== null &&
 					states[where.location_index] &&
-					internalNginx.quarantineLocation(states[where.location_index], host, parsed, modeResolver, states)
+					internalNginx.quarantineLocation(states[where.location_index], parsed)
 				) {
 					quarantines++;
 					continue;
@@ -1281,7 +1280,7 @@ const internalNginx = {
 	 * again for that name before the last of RECONCILE_RETRY_DELAYS has passed or the name was gone. The lookups may
 	 * be slow, less than UNRESOLVED_CHECK_INTERVAL together, so they don't hold the lock. Never throws.
 	 *
-	 * @param   {Function} [modeResolver]
+	 * @param   {Function} [modeResolver]  see createModeResolver()
 	 * @returns {Promise}
 	 */
 	checkUnresolved: async (modeResolver = createModeResolver({ patience: 10 })) => {
@@ -1296,10 +1295,10 @@ const internalNginx = {
 			await Promise.all(
 				hosts.map(async (host) => {
 					const names = unresolvedNames(host.meta);
-					const found = await Promise.all(names.map((name) => modeResolver(name)));
+					const found = await Promise.all(names.map((name) => modeResolver.resolves(name)));
 					const now = Date.now();
 					let due = false;
-					for (const name of names.filter((_name, i) => found[i].status === "ok")) {
+					for (const name of names.filter((_name, i) => found[i])) {
 						const key = `${host.host_type} ${host.host_id} ${name}`;
 						const last = unresolvedTried.get(key) || 0;
 						const again = now - last >= RECONCILE_RETRY_DELAYS.at(-1);
@@ -1854,31 +1853,24 @@ const internalNginx = {
 	/**
 	 * Takes a location out of service after nginx rejected it.
 	 *
-	 * @param   {Object}   state
-	 * @param   {Object}   host
-	 * @param   {Object}   parsed        parsed nginx -t output
-	 * @param   {Function} modeResolver
-	 * @param   {Object[]} states        of all the host's locations
+	 * @param   {Object}   state   changed in place
+	 * @param   {Object}   parsed  parsed nginx -t output
 	 * @returns {boolean}  false when nothing more can be done for this location
 	 */
-	quarantineLocation: (state, host, parsed, modeResolver, states) => {
-		const humanised = humaniseNginxMessage(parsed.message);
-
-		// A static location whose forward host nginx can't resolve: a placeholder until it can, see checkUnresolved().
-		// Any other name comes from the location's own config, looking up the forward host wouldn't help.
-		const missing = parsed.message.match(/host not found in upstream "([^":/]+)/)?.[1].toLowerCase();
-		const forward = (s) => prepareLocation(host.locations[s.index]);
-		const isMissing = (s) => s.mode === "static" && forward(s).forward_host.toLowerCase() === missing;
-		if (missing && isMissing(state) && modeResolver.hasResolver && modeResolver.dynamicEnabled) {
-			// The others with that name fail too, and nginx may wait long for the DNS server each time. A forward path
-			// with a variable never fails, nginx resolves the host per request then.
-			for (const s of states.filter((s) => s === state || (isMissing(s) && !hasVariablePath(forward(s))))) {
-				const unresolved = locationMessage("unresolved", { host: forward(s).forward_host });
-				Object.assign(s, { status: "unresolved", mode: null }, unresolved);
-			}
+	quarantineLocation: (state, parsed) => {
+		// A name nginx can't resolve, of the forward host or in the location's own config: a placeholder until it can,
+		// see checkUnresolved()
+		const missing = unresolvedUpstream(parsed.message);
+		if (missing && state.mode) {
+			Object.assign(
+				state,
+				{ status: "unresolved", mode: null },
+				locationMessage("unresolved", { host: missing }),
+			);
 			return true;
 		}
 
+		const humanised = humaniseNginxMessage(parsed.message);
 		if (state.status === "ok" || state.status === "unresolved") {
 			state.status = "quarantined";
 			state.mode = null;

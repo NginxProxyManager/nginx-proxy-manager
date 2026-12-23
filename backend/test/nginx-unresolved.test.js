@@ -210,8 +210,7 @@ const streamRow = (id) => streamModel.query().where("id", id).first();
 const row = (id) => proxyHostModel.query().where("id", id).first();
 const save = async (id, changes = {}) =>
 	internalNginx.configure(proxyHostModel, "proxy_host", Object.assign(await row(id), changes));
-const check = () =>
-	internalNginx.checkUnresolved(async (name) => ({ status: down.has(name) ? "unresolved" : "ok" }));
+const check = () => internalNginx.checkUnresolved({ resolves: async (name) => !down.has(name) });
 const text = (id) => (fs.existsSync(conf(id)) ? fs.readFileSync(conf(id), "utf8") : null);
 
 const assertOffline = async (ids, name) => {

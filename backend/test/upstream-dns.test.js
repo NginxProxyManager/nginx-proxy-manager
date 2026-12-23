@@ -74,6 +74,22 @@ describe("helpers", () => {
 });
 
 describe("createModeResolver", () => {
+	it("looks up a literal name whatever the settings are", async () => {
+		for (const overrides of [
+			{},
+			{ env: { NPM_LOCATION_DYNAMIC_DNS: "false" } },
+			{ env: { DISABLE_RESOLVER: "true" }, resolveViaSystem: async (host) => ["app", "short"].includes(host) },
+		]) {
+			const { resolves } = resolver(overrides);
+			const names = ["App", "short", "host.docker.internal", "10.0.0.1", "[fd00::1]", "missing"];
+			assert.deepEqual(
+				await Promise.all(names.map((name) => resolves(name))),
+				[true, true, true, true, true, false],
+				JSON.stringify(overrides.env),
+			);
+		}
+	});
+
 	it("uses dynamic mode for names the nginx resolver knows", async () => {
 		assert.deepEqual(await resolver()("app"), { mode: "dynamic", status: "ok", reason: "resolver" });
 	});

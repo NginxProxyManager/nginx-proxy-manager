@@ -134,7 +134,8 @@ const withTimeout = (promise, ms) =>
  * @param   {String}   [options.hostsFile]
  * @param   {Function} [options.resolveViaResolver]  async (host, resolverConfig) => boolean, for tests
  * @param   {Function} [options.resolveViaSystem]    async (host) => boolean, for tests
- * @returns {Function} async (host) => {mode: "dynamic"|"static", status: "ok"|"unresolved", reason: String}
+ * @returns {Function} async (host) => {mode: "dynamic"|"static", status: "ok"|"unresolved", reason: String}, with
+ *                     resolves: async (host) => boolean
  */
 const createModeResolver = (options = {}) => {
 	const env = options.env || process.env;
@@ -145,7 +146,16 @@ const createModeResolver = (options = {}) => {
 		? null
 		: parseResolversConf(readFileOrNull(options.resolversFile || RESOLVERS_FILE));
 	let hostNames = null;
-	const cache = new Map();
+	const cached = (compute) => {
+		const cache = new Map();
+		return (rawHost) => {
+			const key = `${rawHost || ""}`.trim().toLowerCase();
+			if (!cache.has(key)) {
+				cache.set(key, compute(key));
+			}
+			return cache.get(key);
+		};
+	};
 
 	const resolveViaResolver =
 		options.resolveViaResolver ||
@@ -178,9 +188,31 @@ const createModeResolver = (options = {}) => {
 			return addresses.length > 0;
 		});
 
-	const compute = async (rawHost) => {
-		const host = `${rawHost || ""}`.trim().toLowerCase();
+	// how a name resolves: etc_hosts, resolver (the one nginx uses per request), system_only, or null
+	const find = cached(async (host) => {
+		if (hostNames === null) {
+			hostNames = parseHostsFile(readFileOrNull(options.hostsFile || HOSTS_FILE));
+		}
+		if (hostNames.has(host)) {
+			return "etc_hosts";
+		}
+		const viaResolver =
+			resolverConfig &&
+			(await withTimeout(
+				resolveViaResolver(host, resolverConfig).then((ok) => ({ ok })),
+				(RESOLVER_TIMEOUT_MS + RESOLVER_GUARD_MS) * patience,
+			));
+		if (viaResolver?.ok) {
+			return "resolver";
+		}
+		const viaSystem = await withTimeout(
+			resolveViaSystem(host).then((ok) => ({ ok })),
+			LOOKUP_TIMEOUT_MS * patience,
+		);
+		return viaSystem.ok ? "system_only" : null;
+	});
 
+	const modeFor = cached(async (host) => {
 		if (!dynamicEnabled) {
 			return { mode: "static", status: "ok", reason: "dynamic_dns_disabled" };
 		}
@@ -190,41 +222,16 @@ const createModeResolver = (options = {}) => {
 		if (isIpLiteral(host)) {
 			return { mode: "static", status: "ok", reason: "ip_literal" };
 		}
-		if (hostNames === null) {
-			hostNames = parseHostsFile(readFileOrNull(options.hostsFile || HOSTS_FILE));
+		const reason = await find(host);
+		if (reason === null) {
+			return { mode: "dynamic", status: "unresolved", reason: "not_found" };
 		}
-		if (hostNames.has(host)) {
-			return { mode: "static", status: "ok", reason: "etc_hosts" };
-		}
+		// A name in /etc/hosts, or only resolvable through search domains or similar, keeps today's literal behaviour
+		return { mode: reason === "resolver" ? "dynamic" : "static", status: "ok", reason };
+	});
 
-		const viaResolver = await withTimeout(
-			resolveViaResolver(host, resolverConfig).then((ok) => ({ ok })),
-			(RESOLVER_TIMEOUT_MS + RESOLVER_GUARD_MS) * patience,
-		);
-		if (viaResolver.ok) {
-			return { mode: "dynamic", status: "ok", reason: "resolver" };
-		}
-
-		const viaSystem = await withTimeout(
-			resolveViaSystem(host).then((ok) => ({ ok })),
-			LOOKUP_TIMEOUT_MS * patience,
-		);
-		if (viaSystem.ok) {
-			// Only resolvable through search domains or similar, keep today's literal behaviour
-			return { mode: "static", status: "ok", reason: "system_only" };
-		}
-
-		return { mode: "dynamic", status: "unresolved", reason: "not_found" };
-	};
-
-	const modeFor = (rawHost) => {
-		const key = `${rawHost || ""}`.trim().toLowerCase();
-		if (!cache.has(key)) {
-			cache.set(key, compute(key));
-		}
-		return cache.get(key);
-	};
-
+	// also for a name that is written literally, whatever the settings are
+	modeFor.resolves = async (host) => isIpLiteral(host) || (await find(host)) !== null;
 	modeFor.hasResolver = !!resolverConfig;
 	modeFor.dynamicEnabled = dynamicEnabled;
 	return modeFor;

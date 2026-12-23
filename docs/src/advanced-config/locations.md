@@ -178,7 +178,7 @@ it in `meta.nginx_locations` of the proxy host:
 | Status | Meaning | What nginx does |
 | --- | --- | --- |
 | `ok` | The location is active. | Proxies to the upstream. |
-| `unresolved` | The upstream name doesn't resolve right now, for example because the container is stopped. | Answers `502` for this location until the name resolves. The rest of the host works. |
+| `unresolved` | The upstream name, or a name written in the location's advanced configuration, doesn't resolve right now, for example because the container is stopped. | Answers `502` for this location until the name resolves. The rest of the host works. |
 | `quarantined` | nginx rejected the location, or NPM knows it would. The message says why, for example an unknown directive in its advanced configuration, a forward path without an nginx variable on a regular-expression or named location (nginx rejects that URI; a capture such as `/v1/$1` or `$request_uri` works), or a forward path with spaces, quotes, `;`, `{`, `}`, `#` or `\` (nginx variables such as `$1` are fine). | Answers `503` for this path. If nginx rejects even that placeholder, for example because the path itself is invalid, the location is left out. |
 | `disabled` | You switched the location off. | The location isn't in the config. Requests fall through to the host's other locations. |
 
