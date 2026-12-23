@@ -436,6 +436,21 @@ describe("a rejected save while names don't resolve", () => {
 		await assert.rejects(update(saved, { forward_port: 81, meta: { own: "after" } }));
 		await assertOffline([saved], "authentik");
 	});
+
+	it("reports a conflict with another host, however many hosts name one", async () => {
+		const saved = await host("");
+		const other = await host("listen 80 default_server;");
+		const named = await hosts(12, uses("authentik"));
+		down.add("authentik");
+		await assert.rejects(
+			update(saved, { advanced_config: "listen 80 default_server;" }),
+			(err) => err.details?.reason === "conflict" && /duplicate default server/.test(err.message),
+		);
+		// the conflict, without the saved host, without the hosts that name it, the conflict on its own, the reload
+		assert.equal(tests, 5);
+		await assertServed([saved, other]);
+		await assertOffline(named, "authentik");
+	});
 });
 
 describe("hosts that are offline for a name that doesn't resolve", () => {

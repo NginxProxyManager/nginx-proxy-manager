@@ -588,7 +588,7 @@ const internalNginx = {
 		}
 		let configText = "";
 		let failure = null;
-		// the last test, when healUnresolved() has made it already
+		// the test result to go on with, when there is one already
 		let tested = null;
 		// nginx has to run the repaired files also when this host's own change is not applied
 		const applyOtherRepairs = async () => {
@@ -705,6 +705,13 @@ const internalNginx = {
 				});
 			}
 			if (blame) {
+				const behind = blame.action === "heal" && unresolvedKey(blame.parsed);
+				if (behind && !repair.setAside.has(behind)) {
+					// A name that doesn't resolve was hidden behind this error: all hosts that use it are handled at once,
+					// then this error is next
+					tested = { ok: false, parsed: blame.parsed };
+					continue;
+				}
 				if (blame.action === "conflict") {
 					// When the error stays with every other host's config moved aside, this host's own config
 					// causes it (eg. its advanced config uses an unknown variable): a host level error, not a
@@ -1762,6 +1769,7 @@ const internalNginx = {
 			.listManagedFiles()
 			.filter((config) => config.file !== own?.file && unresolvedIn(config, key));
 		if (!configs.length) {
+			repair.setAside.add(key);
 			return null;
 		}
 		// before any file is changed, this can fail
