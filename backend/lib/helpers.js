@@ -91,6 +91,18 @@ const getFirstDnsSubjectAltName = (output) => {
 	return match ? match[1] : null;
 };
 
+/**
+ * Removes Python warnings from a command's stderr. Python writes each one as a
+ * "<file>:<line>: <Category>Warning: <text>" line, followed by the source line indented by two spaces:
+ *
+ *   /path/to/crypto_util.py:80: CryptographyDeprecationWarning: DSA is deprecated ...
+ *     dsa.DSAPrivateKey,
+ *
+ * @param {string} output
+ * @returns {string}
+ */
+const stripPythonWarnings = (output) => `${output}`.replace(/^\S+:\d+: \w*Warning: .*(\n {2}.*)?$/gm, "");
+
 export {
 	castJsonIfNeed,
 	convertBoolFieldsToInt,
@@ -98,4 +110,5 @@ export {
 	getFirstDnsSubjectAltName,
 	getSubjectCommonName,
 	parseDatePeriod,
+	stripPythonWarnings,
 };
