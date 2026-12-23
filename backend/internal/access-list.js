@@ -217,28 +217,15 @@ const internalAccessList = {
 		);
 
 		await internalAccessList.build(freshRow);
-		if (Number.parseInt(freshRow.proxy_host_count, 10)) {
-			await internalNginx.bulkGenerateConfigs("proxy_host", freshRow.proxy_hosts);
-		}
-
-		// Also regenerate configs for proxy hosts that reference this access list in their locations
-		const locationHostRows = await getProxyHostsUsingAccessListInLocations(data.id);
-		if (locationHostRows?.length) {
-			const locationHostIds = locationHostRows
-				.map((r) => r.id)
-				.filter((id) => {
-					// Exclude hosts already regenerated above
-					return !freshRow.proxy_hosts?.find((h) => h.id === id);
-				});
-			if (locationHostIds.length) {
-				const locationHosts = await proxyHostModel
-					.query()
-					.where("is_deleted", 0)
-					.whereIn("id", locationHostIds)
-					.allowGraph(proxyHostModel.defaultAllowGraph)
-					.withGraphFetched("[owner, certificate, access_list.[clients,items]]");
-				await internalNginx.bulkGenerateConfigs("proxy_host", locationHosts);
-			}
+		// Also the proxy hosts that reference this access list in their locations. In one call: it throws when one
+		// host fails, but only after it has gone through all of them
+		const locationHosts = await getProxyHostsUsingAccessListInLocations(data.id);
+		const hostIds = new Set([...(freshRow.proxy_hosts || []), ...locationHosts].map((h) => h.id));
+		if (hostIds.size) {
+			await internalNginx.bulkGenerateConfigs(
+				"proxy_host",
+				[...hostIds].map((id) => ({ id })),
+			);
 		}
 
 		await internalNginx.reload();
