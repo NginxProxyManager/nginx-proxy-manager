@@ -401,6 +401,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "인증 사용자 이름은 중복될 수 없습니다."
 	},
+	"error.integer": {
+		"defaultMessage": "정수여야 합니다."
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "이메일 또는 비밀번호가 잘못되었습니다."
 	},

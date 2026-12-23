@@ -1,11 +1,13 @@
 import { IconAlertTriangle } from "@tabler/icons-react";
 import CodeEditor from "@uiw/react-textarea-code-editor";
+import cn from "classnames";
 import { Field, useFormikContext } from "formik";
 import { useState } from "react";
 import Select, { type ActionMeta } from "react-select";
 import type { DNSProvider } from "src/api/backend";
 import { useDnsProviders } from "src/hooks";
 import { intl, T } from "src/locale";
+import { validateNumber } from "src/modules/Validations";
 import styles from "./DNSProviderFields.module.css";
 
 interface DNSProviderOption {
@@ -14,15 +16,20 @@ interface DNSProviderOption {
 	readonly credentials: string;
 }
 
+// Optional, and 0 is fine
+const validatePropagation = (value: string) => (+value ? validateNumber(0, 7200)(value) : undefined);
+
 interface Props {
 	showBoundaryBox?: boolean;
 }
 export function DNSProviderFields({ showBoundaryBox = false }: Props) {
-	const { values, setFieldValue } = useFormikContext();
+	const { values, setFieldValue, getFieldMeta } = useFormikContext();
 	const { data: dnsProviders, isLoading } = useDnsProviders();
 	const [dnsProviderId, setDnsProviderId] = useState<string | null>(null);
 
 	const v: any = values || {};
+	const propagation = getFieldMeta("meta.propagationSeconds");
+	const propagationError = propagation.touched ? propagation.error : undefined;
 
 	const handleChange = (newValue: any, _actionMeta: ActionMeta<DNSProviderOption>) => {
 		setFieldValue("meta.dnsProvider", newValue?.value);
@@ -105,7 +112,7 @@ export function DNSProviderFields({ showBoundaryBox = false }: Props) {
 							</div>
 						)}
 					</Field>
-					<Field name="meta.propagationSeconds">
+					<Field name="meta.propagationSeconds" validate={validatePropagation}>
 						{({ field }: any) => (
 							<div className="mt-3">
 								<label htmlFor="propagationSeconds" className="form-label">
@@ -114,11 +121,12 @@ export function DNSProviderFields({ showBoundaryBox = false }: Props) {
 								<input
 									id="propagationSeconds"
 									type="number"
-									className="form-control"
+									className={cn("form-control", { "is-invalid": !!propagationError })}
 									min={0}
 									max={7200}
 									{...field}
 								/>
+								{propagationError ? <div className="invalid-feedback">{propagationError}</div> : null}
 								<small className="text-muted">
 									<T id="certificates.dns.propagation-seconds-note" />
 								</small>

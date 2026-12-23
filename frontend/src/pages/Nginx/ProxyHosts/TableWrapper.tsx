@@ -4,17 +4,20 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteProxyHost, toggleProxyHost } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useProxyHosts } from "src/hooks";
+import { HOST_QUERY_KEYS, invalidateHosts, useProxyHosts, useUser } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showHostLogsModal, showProxyHostModal } from "src/modals";
-import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
-import { showObjectSuccess } from "src/notifications";
+import { formatApiError } from "src/modules/HostStatus";
+import { hasPermission, MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
+import { showError, showObjectSuccess } from "src/notifications";
 import Table from "./Table";
 
 export default function TableWrapper() {
 	const queryClient = useQueryClient();
 	const [search, setSearch] = useState("");
 	const { isFetching, isLoading, isError, error, data } = useProxyHosts(["owner", "access_list", "certificate"]);
+	const { data: currentUser } = useUser("me");
+	const canManage = hasPermission(PROXY_HOSTS, MANAGE, currentUser?.permissions, currentUser?.roles);
 
 	if (isLoading) {
 		return <LoadingPage />;
@@ -30,10 +33,15 @@ export default function TableWrapper() {
 	};
 
 	const handleDisableToggle = async (id: number, enabled: boolean) => {
-		await toggleProxyHost(id, enabled);
-		queryClient.invalidateQueries({ queryKey: ["proxy-hosts"] });
-		queryClient.invalidateQueries({ queryKey: ["proxy-host", id] });
-		showObjectSuccess("proxy-host", enabled ? "enabled" : "disabled");
+		try {
+			await toggleProxyHost(id, enabled);
+			showObjectSuccess("proxy-host", enabled ? "enabled" : "disabled");
+		} catch (err) {
+			showError(formatApiError(err));
+		} finally {
+			// Also after a failure: the status of any host may have changed
+			invalidateHosts(queryClient);
+		}
 	};
 
 	let filtered = null;
@@ -42,7 +50,12 @@ export default function TableWrapper() {
 			(item) =>
 				item.domainNames.some((domain: string) => domain.toLowerCase().includes(search)) ||
 				item.forwardHost.toLowerCase().includes(search) ||
-				`${item.forwardPort}`.includes(search),
+				`${item.forwardPort}`.includes(search) ||
+				(item.locations || []).some(
+					(loc) =>
+						`${loc.path ?? ""}`.toLowerCase().includes(search) ||
+						`${loc.forwardHost ?? ""}`.toLowerCase().includes(search),
+				),
 		);
 	} else if (search !== "") {
 		// this can happen if someone deletes the last item while searching
@@ -100,12 +113,13 @@ export default function TableWrapper() {
 					isFetching={isFetching}
 					onEdit={(id: number) => showProxyHostModal(id)}
 					onLogs={(id: number) => showHostLogsModal(id)}
+					onErrorLogs={canManage ? (id: number) => showHostLogsModal(id, "error") : undefined}
 					onDelete={(id: number) => {
 						const host = data?.find((h) => h.id === id);
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "proxy-host" }} />,
 							onConfirm: () => handleDelete(id),
-							invalidations: [["proxy-hosts"], ["proxy-host", id]],
+							invalidations: HOST_QUERY_KEYS,
 							children: (
 								<>
 									<T id="object.delete.content" tData={{ object: "proxy-host" }} />
