@@ -414,6 +414,23 @@ describe("ProxyHostModal save with an invalid field", () => {
 	});
 });
 
+describe("ProxyHostModal testing the locations", () => {
+	const location = { path: "/api", forward_scheme: "http", forward_host: "app", forward_port: 80, advanced_config: "" };
+	const clickTest = () => fireEvent.click(screen.getByRole("button", { name: "Test" }));
+
+	it("shows what is wrong with a location instead of testing", async () => {
+		currentHost = { ...host, locations: [{ ...location, forward_host: "" }] } as any;
+		const tabs = await open();
+		expect(screen.queryByText("This is required")).toBeNull();
+
+		clickTest();
+
+		expect(await screen.findByText("This is required")).toBeInTheDocument();
+		expect(selected()).toBe(tabs[1]);
+		expect(testBodies).toHaveLength(0);
+	});
+});
+
 const container = (host: string, suggestion: Record<string, unknown>) => ({
 	host,
 	kind: "container",

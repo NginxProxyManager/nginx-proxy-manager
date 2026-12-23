@@ -158,6 +158,8 @@ interface Props {
 	statuses?: NginxLocationStatus[];
 	// Index of a location to open and highlight (e.g. the one nginx rejected)
 	highlightIndex?: number | null;
+	// How often a config test was refused because of invalid fields; shows the errors like a refused submit
+	failedTests?: number;
 	// Only admins may change the advanced config of a location
 	allowAdvanced?: boolean;
 	// No edits while a save is in flight: the modal resets the form to the submitted values afterwards
@@ -168,11 +170,13 @@ export function LocationsFields({
 	name = "locations",
 	statuses,
 	highlightIndex,
+	failedTests = 0,
 	allowAdvanced = true,
 	readOnly = false,
 }: Props) {
 	const [rows, setRows] = useState<Row[]>(() => (initialValues || []).map((value, id) => ({ id, value })));
 	const { setFieldValue, submitCount } = useFormikContext();
+	const attempts = submitCount + failedTests;
 	const [expanded, setExpanded] = useState<number[]>([]);
 	const [advVisible, setAdvVisible] = useState<number[]>([]);
 	const [touched, setTouched] = useState<string[]>([]);
@@ -218,18 +222,18 @@ export function LocationsFields({
 	}
 	const rowForSavedIndex = (i: number) => rows[savedIndexes.indexOf(i)];
 
-	// After a failed submit, open every location with errors so they can be seen
-	const lastSubmitCount = useRef(submitCount);
+	// After a failed submit or test, open every location with errors so they can be seen
+	const lastAttempts = useRef(attempts);
 	useEffect(() => {
-		if (submitCount === lastSubmitCount.current) return;
-		lastSubmitCount.current = submitCount;
+		if (attempts === lastAttempts.current) return;
+		lastAttempts.current = attempts;
 		const withErrors = rows.filter((_r, i) => rowErrors[i]).map((r) => r.id);
 		if (withErrors.length) {
 			setExpanded((prev) => Array.from(new Set([...prev, ...withErrors])));
 			setFilter("");
 			scrollToId.current = withErrors[0];
 		}
-	}, [submitCount, rows, rowErrors]);
+	}, [attempts, rows, rowErrors]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the highlight changes, not on every edit
 	useEffect(() => {
@@ -367,7 +371,7 @@ export function LocationsFields({
 			{rows.map((row: Row, index) => {
 				const errors = rowErrors[index];
 				const showError = (field: keyof LocationErrors) =>
-					errors?.[field] && (submitCount > 0 || touched.includes(`${row.id}.${field}`))
+					errors?.[field] && (attempts > 0 || touched.includes(`${row.id}.${field}`))
 						? errors[field]
 						: undefined;
 				return (
@@ -381,7 +385,7 @@ export function LocationsFields({
 						allowAdvanced={allowAdvanced}
 						isAdvVisible={allowAdvanced && advVisible.includes(row.id)}
 						isHighlighted={row.id === highlightedId}
-						hasErrors={!!errors && (submitCount > 0 || touched.some((t) => t.startsWith(`${row.id}.`)))}
+						hasErrors={!!errors && (attempts > 0 || touched.some((t) => t.startsWith(`${row.id}.`)))}
 						errorFor={showError}
 						status={
 							savedIndexes[index] === null

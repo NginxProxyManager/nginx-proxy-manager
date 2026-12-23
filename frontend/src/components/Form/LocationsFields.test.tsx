@@ -401,6 +401,27 @@ describe("LocationsFields", () => {
 		expect(screen.getAllByLabelText("This location has errors").length).toBe(2);
 	});
 
+	it("opens the rows with errors after each refused test, like after a refused submit", () => {
+		const initial = [loc({ path: "/a" }), loc({ path: "", forwardHost: "", advancedConfig: "expires 1d;" })];
+		const fields = (failedTests: number) => (
+			<Formik initialValues={{ locations: initial }} onSubmit={vi.fn()}>
+				<LocationsFields initialValues={initial} failedTests={failedTests} />
+			</Formik>
+		);
+		const { rerender } = render(fields(0));
+		expect(screen.queryByLabelText("This location has errors")).toBeNull();
+
+		for (const failedTests of [1, 2]) {
+			rerender(fields(failedTests));
+			// path and forward host of the second row, the first one stays closed
+			expect(screen.getAllByText("This is required")).toHaveLength(2);
+			expect(screen.getAllByPlaceholderText("/path")).toHaveLength(1);
+			fireEvent.click(screen.getByTestId("location-card-1").querySelector("[aria-expanded]") as HTMLElement);
+			expect(screen.queryByPlaceholderText("/path")).toBeNull();
+			expect(screen.getByLabelText("This location has errors")).toBeInTheDocument();
+		}
+	});
+
 	it("blocks a disabled row whose stored host is invalid, the API checks every row", async () => {
 		const { onSubmit } = renderFields([loc({ path: "/old", enabled: false, forwardHost: "app;legacy" })]);
 		fireEvent.click(screen.getByText("save"));

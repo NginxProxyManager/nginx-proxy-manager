@@ -109,6 +109,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 	// Id of a host created by this modal, so that saving again updates it
 	const [savedId, setSavedId] = useState<number | null>(null);
 	const [highlightIndex, setHighlightIndex] = useState<number | null>(null);
+	const [failedTests, setFailedTests] = useState(0);
 	const guardPrefill = usePrefillGuard();
 	const fillFromLabels = useLabelPrefill();
 	// Switches the user changed: a picked container's labels leave them alone
@@ -257,6 +258,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 		setErrorMsg(null);
 		setHighlightIndex(null);
 		const result = await configTest.runTest(form, buildPayload(form.values), (errors) => {
+			setFailedTests((n) => n + 1);
 			const tab = tabForErrors(errors);
 			if (tab) {
 				setActiveTab(tab);
@@ -300,6 +302,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 					// A requested certificate ("new") now exists: saving again must not request another one.
 					// The saved values become the new baseline, so closing now doesn't ask about unsaved changes.
 					resetForm({ values: { ...values, certificateId: result.certificateId || 0 } });
+					setFailedTests(0);
 					setSavedMeta(result.meta);
 					if (getProblemLocations(result.meta).length) {
 						setActiveTab("locations");
@@ -647,6 +650,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 														(savedMeta ?? data?.meta)?.nginxLocations
 													}
 													highlightIndex={highlightIndex}
+													failedTests={failedTests}
 													allowAdvanced={!!isAdmin}
 													readOnly={isSubmitting}
 												/>
