@@ -1,7 +1,7 @@
 import { IconSettings } from "@tabler/icons-react";
 import cn from "classnames";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
-import { Field, Form, useFormikContext } from "formik";
+import { Field, Form, type FormikProps, useFormikContext } from "formik";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
@@ -32,7 +32,7 @@ import {
 	usePrefillGuard,
 } from "src/components";
 import { confirmDiscardChanges, FormModal } from "src/components/Form";
-import { useHostConfigTest, useProxyHost, useSetProxyHost, useUser } from "src/hooks";
+import { formValuesKey, useHostConfigTest, useProxyHost, useSetProxyHost, useUser } from "src/hooks";
 import { intl, T } from "src/locale";
 import {
 	formatApiError,
@@ -119,6 +119,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 	// A picked container's npm.http2 label, applied once a certificate is picked
 	const [http2Wish, setHttp2Wish] = useState(false);
 	const configTest = useHostConfigTest("proxy-hosts");
+	const currentForm = useRef<FormikProps<any>>(null);
 
 	const isAdmin = currentUser?.roles?.includes("admin");
 	// Only admins may change the advanced config, the others don't get its tab
@@ -265,7 +266,9 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 			}
 		});
 		const index = getTestLocationIndex(result);
-		if (index !== null) {
+		// Edited during the test: the index may belong to another location by now
+		const isStale = formValuesKey(currentForm.current?.values) !== formValuesKey(form.values);
+		if (index !== null && !isStale) {
 			setActiveTab("locations");
 			setHighlightIndex(index);
 		}
@@ -364,6 +367,7 @@ const ProxyHostModal = EasyModal.create(({ id, visible, remove }: Props) => {
 						} as any
 					}
 					onSubmit={onSubmit}
+					innerRef={currentForm}
 				>
 					{({ onHide, ...form }) => (
 						// Native validation blocks the save silently when the field is on a hidden tab

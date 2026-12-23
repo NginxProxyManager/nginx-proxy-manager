@@ -57,6 +57,8 @@ let putBodies: any[] = [];
 // when set, a PUT waits for it: the save is still in flight
 let putGate: Promise<void> | null = null;
 let testBodies: any[] = [];
+// when set, the result of a config test, once it resolves
+let testResult: Promise<Record<string, unknown>> | null = null;
 let postBodies: any[] = [];
 // what GET /api/upstreams/candidates lists
 let candidateItems: any[] = [];
@@ -66,6 +68,7 @@ beforeEach(() => {
 	putBodies = [];
 	putGate = null;
 	testBodies = [];
+	testResult = null;
 	postBodies = [];
 	candidateItems = [];
 	currentUser = me;
@@ -99,6 +102,7 @@ beforeEach(() => {
 					nginx_locations: [],
 					upstreams: [],
 					warnings: [],
+					...(await testResult),
 				});
 			}
 			if (init?.method === "POST" && url === "/api/nginx/proxy-hosts") {
@@ -429,6 +433,36 @@ describe("ProxyHostModal testing the locations", () => {
 		expect(selected()).toBe(tabs[1]);
 		expect(testBodies).toHaveLength(0);
 	});
+
+	for (const edited of [false, true]) {
+		it(`${edited ? "ignores" : "opens"} the location nginx rejected when the form ${edited ? "changed" : "is unchanged"}`, async () => {
+			currentHost = { ...host, locations: [location, { ...location, path: "/b" }] } as any;
+			const tabs = await open();
+			let release = (_result: Record<string, unknown>) => {};
+			testResult = new Promise((resolve) => {
+				release = resolve;
+			});
+			clickTest();
+			await waitFor(() => expect(testBodies).toHaveLength(1));
+			if (edited) {
+				// the tested location is removed: its index now belongs to the other one
+				fireEvent.click(within(screen.getByTestId("location-card-0")).getByLabelText("Delete"));
+			}
+
+			await act(async () =>
+				release({
+					ok: false,
+					nginx_online: false,
+					nginx_err: "rejected",
+					nginx_details: { scope: "location", location_index: 0, path: "/api", message: "rejected" },
+				}),
+			);
+			await screen.findByTestId("host-test-result");
+
+			expect(selected()).toBe(tabs[edited ? 0 : 1]);
+			expect(screen.queryAllByPlaceholderText("/path")).toHaveLength(edited ? 0 : 1);
+		});
+	}
 });
 
 const container = (host: string, suggestion: Record<string, unknown>) => ({
