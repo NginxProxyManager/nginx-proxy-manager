@@ -154,6 +154,10 @@ const parseGlobBracket = (segment, open) => {
 		ranges.push([from, segment.charCodeAt(i)]);
 		i++;
 	}
+	// classes such as [:alpha:] are not read: the invalid range makes the caller assume the worst
+	if (/\[[:.=]/.test(segment.slice(first, i))) {
+		ranges.push([1, 0]);
+	}
 	return i < segment.length ? { ranges, negate, close: i } : null;
 };
 
@@ -164,7 +168,7 @@ const parseGlobBracket = (segment, open) => {
  *
  * @param   {String} segment  one path segment of an include pattern
  * @returns {Array<Object>|null} its parts: {star}, {any} (`?`), {char} or {ranges, negate} (`[...]`), null when
- *                               it has an invalid range: assume it matches anything
+ *                               it has an invalid range or a class ([:alpha:]): assume it matches anything
  */
 const parseGlobSegment = (segment) => {
 	const parts = [];

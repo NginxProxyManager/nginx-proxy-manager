@@ -45,6 +45,7 @@ describe("findForbiddenFileDirective", () => {
 		"include /data/nginx/pro\\xy_host/*.conf;",
 		// an invalid range: assumed to match anything
 		"include /data/nginx/[z-a]*/*.conf;",
+		"include /data/nginx/[[:alpha:]]roxy_host/1.conf;",
 		// nginx turns \\ into \, glob(3) reads \t as t
 		"include /data/nginx/proxy_hos\\\\t/*.conf;",
 		"include ../../data/nginx/proxy_host/1.conf;",
