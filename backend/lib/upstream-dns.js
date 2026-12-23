@@ -129,6 +129,7 @@ const withTimeout = (promise, ms) =>
  *
  * @param   {Object}   [options]
  * @param   {Object}   [options.env]
+ * @param   {Number}   [options.patience]  waits this many times longer for the DNS servers, when nobody waits for it
  * @param   {String}   [options.resolversFile]
  * @param   {String}   [options.hostsFile]
  * @param   {Function} [options.resolveViaResolver]  async (host, resolverConfig) => boolean, for tests
@@ -137,6 +138,7 @@ const withTimeout = (promise, ms) =>
  */
 const createModeResolver = (options = {}) => {
 	const env = options.env || process.env;
+	const patience = options.patience || 1;
 	const dynamicEnabled = isDynamicDnsEnabled(env);
 	const resolverDisabled = toBool(env.DISABLE_RESOLVER, false);
 	const resolverConfig = resolverDisabled
@@ -148,7 +150,7 @@ const createModeResolver = (options = {}) => {
 	const resolveViaResolver =
 		options.resolveViaResolver ||
 		(async (host, config) => {
-			const resolver = new dns.promises.Resolver({ timeout: RESOLVER_TIMEOUT_MS, tries: 1 });
+			const resolver = new dns.promises.Resolver({ timeout: RESOLVER_TIMEOUT_MS * patience, tries: 1 });
 			resolver.setServers(config.servers.map(toNodeDnsServer));
 			const lookups = [resolver.resolve4(host)];
 			if (config.ipv6) {
@@ -197,7 +199,7 @@ const createModeResolver = (options = {}) => {
 
 		const viaResolver = await withTimeout(
 			resolveViaResolver(host, resolverConfig).then((ok) => ({ ok })),
-			RESOLVER_TIMEOUT_MS + RESOLVER_GUARD_MS,
+			(RESOLVER_TIMEOUT_MS + RESOLVER_GUARD_MS) * patience,
 		);
 		if (viaResolver.ok) {
 			return { mode: "dynamic", status: "ok", reason: "resolver" };
@@ -205,7 +207,7 @@ const createModeResolver = (options = {}) => {
 
 		const viaSystem = await withTimeout(
 			resolveViaSystem(host).then((ok) => ({ ok })),
-			LOOKUP_TIMEOUT_MS,
+			LOOKUP_TIMEOUT_MS * patience,
 		);
 		if (viaSystem.ok) {
 			// Only resolvable through search domains or similar, keep today's literal behaviour

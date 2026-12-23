@@ -180,18 +180,8 @@ describe("mayResolveLater", () => {
 		assert.equal(offlineForUpstream({ nginx_online: true, nginx_details }), null);
 	});
 
-	it("is true for a proxy host with an unresolved custom location", () => {
-		assert.equal(
-			mayResolveLater({
-				nginx_online: true,
-				nginx_locations: [{ status: "ok" }, { status: "unresolved" }],
-			}),
-			true,
-		);
-	});
-
-	it("is false for an online host without unresolved locations", () => {
-		assert.equal(mayResolveLater({ nginx_online: true, nginx_locations: [{ status: "quarantined" }] }), false);
+	it("is false for an online host, checkUnresolved() looks after unresolved custom locations", () => {
+		assert.equal(mayResolveLater({ nginx_online: true, nginx_locations: [{ status: "unresolved" }] }), false);
 		assert.equal(mayResolveLater({ nginx_online: true }), false);
 		assert.equal(mayResolveLater(null), false);
 	});

@@ -26,6 +26,7 @@ import {
 	parseManagedFile,
 	parseNginxTestOutput,
 	sentence,
+	unresolvedNames,
 	unresolvedUpstream,
 } from "../lib/nginx-errors.js";
 import { createIncludeReader } from "../lib/nginx-includes.js";
@@ -93,6 +94,8 @@ const TOO_MANY_BROKEN_HOSTS = `Too many broken host configs to repair in one go 
 const EXTRA_CONFIGURE_ITERATIONS = 10;
 // When the startup reconcile tries hosts again whose upstream names did not resolve yet
 const RECONCILE_RETRY_DELAYS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
+// How often the upstream names of unresolved custom locations are looked up again, see checkUnresolved()
+const UNRESOLVED_CHECK_INTERVAL = 30 * 1000;
 
 /**
  * Every sequence that writes nginx config, tests it and reloads nginx runs through this lock,
@@ -136,6 +139,12 @@ const previousConfigRunning = new Set();
  * reload is not settled, otherwise every later save would wait for nginx twice.
  */
 let reloadFailing = false;
+
+/**
+ * Unresolved upstream names that resolved (`<host type> <id> <name>` -> when the host was configured again for it),
+ * see checkUnresolved()
+ */
+let unresolvedTried = new Map();
 
 /**
  * At the end of a locked section, after a reload that was not confirmed: reloads once more, now that every
@@ -1033,6 +1042,13 @@ const internalNginx = {
 		if (hostType === "proxy_host") {
 			meta.nginx_locations = states ? states.map(publicLocationState) : [];
 		}
+		for (const key of unresolvedTried.keys()) {
+			const [type, id, name] = key.split(" ");
+			if (type === hostType && id === `${host.id}` && !unresolvedNames(meta).includes(name)) {
+				// the next time the name is gone counts as new
+				unresolvedTried.delete(key);
+			}
+		}
 
 		if (opts.dryRun) {
 			restorePrevious();
@@ -1254,37 +1270,50 @@ const internalNginx = {
 	},
 
 	initUnresolvedTimer: () => {
-		setInterval(() => internalNginx.checkUnresolved(), RECONCILE_RETRY_DELAYS.at(-1)).unref();
+		setInterval(() => internalNginx.checkUnresolved(), UNRESOLVED_CHECK_INTERVAL).unref();
 	},
 
 	/**
-	 * Hosts that are offline because an upstream name doesn't resolve come back without a save once it does, also
-	 * when the retries of scheduleRetry() are used up by then. Every try waits for DNS while it holds the lock, so
-	 * one host per name goes first, and the others only follow when it is no longer offline for that name. Never
-	 * throws.
+	 * Hosts that are offline because an upstream name doesn't resolve, and proxy hosts with an unresolved custom
+	 * location, are configured again once the name resolves, however long that takes: a location that must not be
+	 * dynamic is a placeholder until then, see chooseLocationMode(), and the status of any other says it fails. When
+	 * a name resolves and that doesn't help (eg. nginx rejects the config for another reason), the host is not tried
+	 * again for that name before the last of RECONCILE_RETRY_DELAYS has passed or the name was gone. The lookups may
+	 * be slow, less than UNRESOLVED_CHECK_INTERVAL together, so they don't hold the lock. Never throws.
 	 *
+	 * @param   {Function} [modeResolver]
 	 * @returns {Promise}
 	 */
-	checkUnresolved: async () => {
+	checkUnresolved: async (modeResolver = createModeResolver({ patience: 10 })) => {
 		try {
-			const byName = new Map();
+			const hosts = [];
 			for (const [hostType, model] of Object.entries(HOST_MODELS)) {
 				const rows = await model.query().where("is_deleted", 0).andWhere("enabled", 1).select("id", "meta");
-				for (const { id, meta } of rows) {
-					const name = offlineForUpstream(meta);
-					if (name) {
-						byName.set(name, [...(byName.get(name) || []), { host_type: hostType, host_id: id }]);
-					}
-				}
+				hosts.push(...rows.map(({ id, meta }) => ({ host_type: hostType, host_id: id, meta })));
 			}
-			const retry = (hosts) =>
-				internalNginx.reconcile({ only: retryList(hosts), attempt: RECONCILE_RETRY_DELAYS.length });
-			for (const [name, [first, ...others]] of byName) {
-				await retry([first]);
-				const row = await internalNginx.loadHostRow(first.host_type, first.host_id);
-				if (others.length && offlineForUpstream(row?.meta) !== name) {
-					await retry(others);
-				}
+			const tried = new Map();
+			const resolved = [];
+			await Promise.all(
+				hosts.map(async (host) => {
+					const names = unresolvedNames(host.meta);
+					const found = await Promise.all(names.map((name) => modeResolver(name)));
+					const now = Date.now();
+					let due = false;
+					for (const name of names.filter((_name, i) => found[i].status === "ok")) {
+						const key = `${host.host_type} ${host.host_id} ${name}`;
+						const last = unresolvedTried.get(key) || 0;
+						const again = now - last >= RECONCILE_RETRY_DELAYS.at(-1);
+						tried.set(key, again ? now : last);
+						due ||= again;
+					}
+					if (due) {
+						resolved.push(host);
+					}
+				}),
+			);
+			unresolvedTried = tried;
+			if (resolved.length) {
+				await internalNginx.reconcile({ only: retryList(resolved), attempt: 1, modeResolver });
 			}
 		} catch (err) {
 			logger.error(`Could not check the hosts with an unresolved upstream: ${err.message}`);
@@ -3257,11 +3286,10 @@ const internalNginx = {
 	 * offline before, so a retry that skips a host is scheduled again for it.
 	 *
 	 * Upstream names often don't resolve yet right after a host reboot (all containers start at once).
-	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, and proxy hosts
-	 * with unresolved custom locations are tried again a few times with backoff (RECONCILE_RETRY_DELAYS), so they
-	 * come back on their own. checkUnresolved() goes on with the hosts whose upstream names still don't resolve.
-	 * Proxy hosts whose stored location status is still unresolved (eg. NPM restarted before a retry ran) are
-	 * configured again at startup too.
+	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, are tried again
+	 * a few times with backoff (RECONCILE_RETRY_DELAYS), so they come back on their own. Proxy hosts whose stored
+	 * location status is unresolved are configured again at startup. checkUnresolved() goes on with all hosts whose
+	 * upstream names still don't resolve.
 	 *
 	 * The regenerated configs pass `nginx -t`, but nginx can still reject the reload (eg. a stream's port is used
 	 * by another process, -t doesn't bind ports). The hosts whose configs it rejects are then taken offline, see
@@ -3273,6 +3301,7 @@ const internalNginx = {
 	 * @param   {Object}  [opts]
 	 * @param   {Object}  [opts.only]     {host_type: [ids]}, configure exactly these hosts (retry pass)
 	 * @param   {Number}  [opts.attempt]  retry attempt, 0 for the startup pass
+	 * @param   {Function} [opts.modeResolver]  shared DNS cache, see lib/upstream-dns.js
 	 * @returns {Promise<Object>} summary
 	 */
 	reconcile: (opts = {}) =>
@@ -3285,7 +3314,7 @@ const internalNginx = {
 			const unserved = [];
 			// the others' text before they were regenerated: the version nginx may run
 			const previous = new Map();
-			const modeResolver = createModeResolver();
+			const modeResolver = opts.modeResolver || createModeResolver();
 			// the hosts of a retry that were skipped for a certificate request
 			const skipped = {};
 			const unresolved = new Set();
@@ -3340,8 +3369,7 @@ const internalNginx = {
 							(text.indexOf(CONFIG_VERSION_MARKER) === -1 ||
 								// written for another NPM_LOCATION_DYNAMIC_DNS / resolver setting
 								text.indexOf(locationDnsMarker(modeResolver)) === -1 ||
-								// The DNS retry timer only lives in memory: after a restart within its window
-								// nobody would try these locations again and the status would stay unresolved
+								// all containers may have restarted: don't wait for checkUnresolved()
 								(row.meta?.nginx_locations || []).some((state) => state?.status === "unresolved")));
 					if (!needsWork) {
 						continue;

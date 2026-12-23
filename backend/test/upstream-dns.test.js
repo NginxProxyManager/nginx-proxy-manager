@@ -98,6 +98,13 @@ describe("createModeResolver", () => {
 		assert.equal((await resolver({ resolversFile: path.join(tmp, "missing") })("nope")).reason, "no_resolver");
 	});
 
+	it("waits longer for a slow DNS server when asked to", async () => {
+		const slow = () => new Promise((resolve) => setTimeout(() => resolve(true), 1200));
+		const options = { resolveViaResolver: slow, resolveViaSystem: slow };
+		assert.equal((await resolver(options)("slow")).status, "unresolved");
+		assert.equal((await resolver({ ...options, patience: 10 })("slow")).reason, "resolver");
+	});
+
 	it("caches lookups", async () => {
 		let calls = 0;
 		const modeFor = resolver({

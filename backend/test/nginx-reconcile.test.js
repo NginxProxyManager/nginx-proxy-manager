@@ -167,6 +167,60 @@ it("records the dynamic DNS setting in the config of a proxy host with locations
 	}
 });
 
+it("configures a host again once the name of an unresolved location resolves", async () => {
+	const unresolved = { index: 0, path: "/loc", status: "unresolved", mode: null, params: { host: "later.internal" } };
+	await db("proxy_host").delete();
+	await insertProxyHost(31, { nginx_online: true, nginx_locations: [unresolved] });
+	await insertProxyHost(32, { nginx_online: true, nginx_locations: [{ ...unresolved, status: "ok", mode: "static" }] });
+	await insertProxyHost(33, { nginx_online: true, nginx_locations: [unresolved] });
+	await db("proxy_host").where("id", 33).update({ enabled: 0 });
+
+	const reconciled = [];
+	const reconcile = internalNginx.reconcile;
+	internalNginx.reconcile = async (opts) => reconciled.push(opts.only);
+	const check = (status) => internalNginx.checkUnresolved(async () => ({ mode: "dynamic", status }));
+	const only = { proxy_host: [31] };
+	try {
+		await check("unresolved");
+		assert.deepEqual(reconciled, []);
+		await check("ok");
+		assert.deepEqual(reconciled, [only]);
+		// it didn't help (nothing changed the stored status): not at every check
+		await check("ok");
+		assert.deepEqual(reconciled, [only]);
+		// the name was gone in between
+		await check("unresolved");
+		await check("ok");
+		assert.deepEqual(reconciled, [only, only]);
+	} finally {
+		internalNginx.reconcile = reconcile;
+	}
+});
+
+it("doesn't make the second unresolved name of a host wait for the first", async () => {
+	const states = ["app", "app2"].map((host, index) => ({ index, status: "unresolved", mode: null, params: { host } }));
+	await db("proxy_host").delete();
+	await insertProxyHost(41, { nginx_online: true, nginx_locations: states });
+
+	let calls = 0;
+	const reconcile = internalNginx.reconcile;
+	internalNginx.reconcile = async () => calls++;
+	const check = (...up) =>
+		internalNginx.checkUnresolved(async (name) => ({ status: up.includes(name) ? "ok" : "unresolved" }));
+	try {
+		await check("app");
+		assert.equal(calls, 1);
+		await check("app");
+		assert.equal(calls, 1);
+		await check("app", "app2");
+		assert.equal(calls, 2);
+		await check("app", "app2");
+		assert.equal(calls, 2);
+	} finally {
+		internalNginx.reconcile = reconcile;
+	}
+});
+
 const notFound = (name) => ({ message: `host not found in upstream "${name}"` });
 
 it("quarantines a location whose own config names another host that doesn't resolve", async () => {

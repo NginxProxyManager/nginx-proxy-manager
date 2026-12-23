@@ -210,6 +210,8 @@ const streamRow = (id) => streamModel.query().where("id", id).first();
 const row = (id) => proxyHostModel.query().where("id", id).first();
 const save = async (id, changes = {}) =>
 	internalNginx.configure(proxyHostModel, "proxy_host", Object.assign(await row(id), changes));
+const check = () =>
+	internalNginx.checkUnresolved(async (name) => ({ status: down.has(name) ? "unresolved" : "ok" }));
 const text = (id) => (fs.existsSync(conf(id)) ? fs.readFileSync(conf(id), "utf8") : null);
 
 const assertOffline = async (ids, name) => {
@@ -426,7 +428,7 @@ describe("a rejected save while names don't resolve", () => {
 		assert.equal(meta.own, "before");
 
 		down = new Set();
-		await internalNginx.checkUnresolved();
+		await check();
 		await assertServed([first, saved]);
 	});
 
@@ -446,7 +448,7 @@ describe("a rejected save while names don't resolve", () => {
 		await assertOffline([other, saved], "app");
 
 		down.delete("app");
-		await internalNginx.checkUnresolved();
+		await check();
 		await assertServed([other, saved]);
 	});
 
@@ -510,7 +512,7 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 		assert.deepEqual(retries, [{ ids: named, attempt: 2 }]);
 	});
 
-	it("come back however long it was gone, with one test and no reload until then", async () => {
+	it("come back however long it was gone, without a test or a reload until then", async () => {
 		const saved = await host("");
 		const named = await hosts(13, uses("authentik"));
 		const other = await host(uses("other"));
@@ -519,28 +521,27 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 		await assertOffline(named, "authentik");
 
 		resetCounters();
-		await internalNginx.checkUnresolved();
-		// one for each name
-		assert.equal(tests, 2);
+		await check();
+		assert.equal(tests, 0);
 		assert.equal(reloads, 0);
 		await assertOffline(named, "authentik");
 
 		down.delete("authentik");
-		await internalNginx.checkUnresolved();
+		await check();
 		await assertServed(named);
 		assert.ok(reloads > 0);
 		await assertOffline([other], "other");
 
 		down.delete("other");
-		await internalNginx.checkUnresolved();
+		await check();
 		await assertServed([other]);
 
 		resetCounters();
-		await internalNginx.checkUnresolved();
+		await check();
 		assert.equal(tests, 0);
 	});
 
-	it("are tried with one test as well when the name is in a snippet they share", async () => {
+	it("come back as well when the name is in a snippet they share", async () => {
 		const included = await hosts(5, `include ${SNIPPET};`);
 		for (const id of included) {
 			fs.renameSync(conf(id), `${conf(id)}.err`);
@@ -550,10 +551,10 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 		assert.equal((await row(included[4])).meta.nginx_online, false);
 
 		resetCounters();
-		await internalNginx.checkUnresolved();
-		assert.equal(tests, 1);
+		await check();
+		assert.equal(tests, 0);
 		down.delete("auth");
-		await internalNginx.checkUnresolved();
+		await check();
 		await assertServed(included);
 	});
 
@@ -566,7 +567,7 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 		assert.equal(text(id), null);
 		assert.equal((await row(id)).meta.nginx_online, false);
 
-		await internalNginx.checkUnresolved();
+		await check();
 		await assertServed([id]);
 	});
 
@@ -582,7 +583,7 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 		assert.match((await row(named[0])).meta.nginx_err, /unknown directive "foo"/);
 
 		customBroken = false;
-		await internalNginx.checkUnresolved();
+		await check();
 		await assertServed(named);
 	});
 
@@ -600,7 +601,7 @@ describe("hosts that are offline for a name that doesn't resolve", () => {
 					nginx_details: { unresolved_host: "x" },
 				}),
 			});
-		await internalNginx.checkUnresolved();
+		await check();
 		assert.equal(tests, 0);
 	});
 });
