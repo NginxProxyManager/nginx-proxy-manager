@@ -436,6 +436,17 @@ describe("renderLocation", () => {
 		assert.equal(out.match(/proxy_redirect/g).length, 1);
 	});
 
+	it("only counts a proxy_redirect of the location itself", async () => {
+		const own = /proxy_redirect +http:\/\/app:8080\/ \/;/;
+		const dynamic = (advanced_config) => render({ ...base, path: "/a", advanced_config }, { mode: "dynamic" });
+		// a # inside a quoted value starts no comment, a second proxy_redirect fails nginx -t
+		const quoted = await dynamic('add_header X-Docs "https://example.test/#docs"; proxy_redirect off;');
+		assert.doesNotMatch(quoted, own);
+		for (const adv of ["location /a/n/ { proxy_redirect off; }", "# proxy_redirect off;", 'add_header X "proxy_redirect off;";']) {
+			assert.match(await dynamic(adv), own, adv);
+		}
+	});
+
 	it("leaves proxy_redirect to the user's rule in the nested asset location too", async () => {
 		const cases = [
 			{ mode: "static", forward_path: "/x" },

@@ -246,6 +246,8 @@
  {"path":"/clug/private/x","expect":"403"},
  {"path":"/clug/private/x.css","expect":"403"},
  {"path":"/clug/x.css","expect":"\"url\":\"/x/x.css\""},
- {"path":"/cap/foo","expect":"\"in\":\"42\"","header":"X-In: id-42"}
+ {"path":"/cap/foo","expect":"\"in\":\"42\"","header":"X-In: id-42"},
+ {"path":"/rdh/r?redir=abs","expect":"location: http://echo:9000/x/r/next"},
+ {"path":"/rdn/r?redir=abs","expect":"/rdn/r/next"}
 ]
 }

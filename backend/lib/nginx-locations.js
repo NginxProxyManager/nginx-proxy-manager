@@ -352,10 +352,12 @@ const preflightLocation = (loc) => {
 /**
  * @param   {String} advancedConfig
  * @param   {String} directive
- * @returns {boolean}
+ * @returns {boolean} true when it is set at the top level, one in a nested block doesn't apply to the location
  */
 const hasDirective = (advancedConfig, directive) =>
-	new RegExp(`(^|[;{}\\s])${directive}\\s`, "m").test(`${advancedConfig || ""}`.replace(/#.*$/gm, ""));
+	scanNginxConfig(advancedConfig).statements.some(
+		(s) => s.depth === 0 && s.end !== "{" && s.tokens[0] === directive,
+	);
 
 /**
  * @param   {Object} loc  a prepared location
