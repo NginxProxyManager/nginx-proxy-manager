@@ -22,6 +22,7 @@
  */
 
 import fs from "node:fs";
+import { globPartsMatch, parseGlobSegment } from "./nginx-advanced.js";
 import { scanNginxConfig } from "./nginx-tokenize.js";
 
 const NGINX_CONF_PREFIX = "/etc/nginx/";
@@ -34,76 +35,18 @@ const URI_VARIABLES = /\$(uri|document_uri)(?![A-Za-z0-9_])|\$\{(uri|document_ur
 const REGEX_CAPTURE = /\$[1-9]/;
 const LUA_HANDLER = /_by_lua(?:_block|_file)?$/;
 
-const escapeRegexChar = (ch) => (/[.*+?^${}()|[\]\\/-]/.test(ch) ? `\\${ch}` : ch);
-
-/**
- * @param   {String} pattern  one path segment of a glob
- * @param   {Number} i        offset of a `[`
- * @returns {{source: String, next: Number}|null} the regex class and the offset after the `]`, null when it doesn't
- *          close (the `[` is an ordinary character then)
- */
-const bracketClass = (pattern, i) => {
-	let j = i + 1;
-	let negate = false;
-	if (pattern[j] === "!" || pattern[j] === "^") {
-		negate = true;
-		j++;
-	}
-	let body = "";
-	let first = true;
-	while (j < pattern.length && (first || pattern[j] !== "]")) {
-		let ch = pattern[j];
-		if (ch === "\\" && j + 1 < pattern.length) {
-			j++;
-			ch = pattern[j];
-		}
-		// a range a-z, the `-` is literal at the start or the end
-		if (pattern[j + 1] === "-" && pattern[j + 2] !== undefined && pattern[j + 2] !== "]") {
-			const to = pattern[j + 2];
-			body += `${escapeRegexChar(ch)}-${escapeRegexChar(to)}`;
-			j += 3;
-		} else {
-			body += escapeRegexChar(ch);
-			j++;
-		}
-		first = false;
-	}
-	if (j >= pattern.length) {
-		return null;
-	}
-	return { source: `[${negate ? "^" : ""}${body}]`, next: j + 1 };
-};
-
 /**
  * @param   {String} segment  one path segment of a glob, eg. `*.conf`
  * @returns {(name: String) => boolean}
  */
 const segmentMatcher = (segment) => {
-	let source = "";
-	for (let i = 0; i < segment.length; i++) {
-		const ch = segment[i];
-		if (ch === "\\" && i + 1 < segment.length) {
-			source += escapeRegexChar(segment[++i]);
-		} else if (ch === "*") {
-			source += ".*";
-		} else if (ch === "?") {
-			source += ".";
-		} else if (ch === "[") {
-			const cls = bracketClass(segment, i);
-			if (cls) {
-				source += cls.source;
-				i = cls.next - 1;
-			} else {
-				source += "\\[";
-			}
-		} else {
-			source += escapeRegexChar(ch);
-		}
+	const parts = parseGlobSegment(segment);
+	if (parts === null) {
+		throw new Error(`invalid glob: ${segment}`);
 	}
-	const re = new RegExp(`^${source}$`, "s");
 	// a leading `.` is only matched by a `.` written in the pattern
 	const explicitDot = segment[0] === "." || (segment[0] === "\\" && segment[1] === ".");
-	return (name) => (name[0] !== "." || explicitDot) && re.test(name);
+	return (name) => (name[0] !== "." || explicitDot) && globPartsMatch(parts, name);
 };
 
 const unescapeSegment = (segment) => segment.replace(/\\(.)/g, "$1");

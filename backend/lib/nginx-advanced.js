@@ -132,18 +132,48 @@ const isConfigFile = (resolved) => {
 };
 
 /**
+ * @param   {String} segment
+ * @param   {Number} open  offset of a `[`
+ * @returns {{ranges: Array, negate: boolean, close: Number}|null} close: the offset of its `]`, null without one (the
+ *                                                                 `[` is an ordinary character then)
+ */
+const parseGlobBracket = (segment, open) => {
+	const negate = segment[open + 1] === "!" || segment[open + 1] === "^";
+	const first = open + (negate ? 2 : 1);
+	const ranges = [];
+	let i = first;
+	// a `]` in the first place is an ordinary character
+	while (i < segment.length && (i === first || segment[i] !== "]")) {
+		if (segment[i] === "\\" && i + 1 < segment.length) {
+			i++;
+		}
+		const from = segment.charCodeAt(i);
+		if (segment[i + 1] === "-" && i + 2 < segment.length && segment[i + 2] !== "]") {
+			i += 2;
+		}
+		ranges.push([from, segment.charCodeAt(i)]);
+		i++;
+	}
+	return i < segment.length ? { ranges, negate, close: i } : null;
+};
+
+/**
  * Reads one path segment of an include pattern the way glob(3) does. Hand-written instead of a RegExp built
  * from the pattern: runs of `*` (or `*?*?...`) made the RegExp backtrack exponentially, and this check runs on
  * the request path.
  *
  * @param   {String} segment  one path segment of an include pattern
  * @returns {Array<Object>|null} its parts: {star}, {any} (`?`), {char} or {ranges, negate} (`[...]`), null when
- *                               nginx's glob would reject it (eg. an invalid range): assume it matches anything
+ *                               it has an invalid range: assume it matches anything
  */
 const parseGlobSegment = (segment) => {
 	const parts = [];
+	// after one `[` without its `]` no later one closes either, looking again would be quadratic
+	let unclosed = false;
 	for (let i = 0; i < segment.length; i++) {
 		const ch = segment[i];
+		const bracket = ch === "[" && !unclosed ? parseGlobBracket(segment, i) : null;
+		unclosed ||= ch === "[" && !bracket;
 		if (ch === "\\" && i + 1 < segment.length) {
 			// glob(3) escape, nginx doesn't pass GLOB_NOESCAPE
 			parts.push({ char: segment[++i] });
@@ -154,27 +184,12 @@ const parseGlobSegment = (segment) => {
 			}
 		} else if (ch === "?") {
 			parts.push({ any: true });
-		} else if (ch === "[" && segment.indexOf("]", i + 2) !== -1) {
-			const close = segment.indexOf("]", i + 2);
-			let body = segment.slice(i + 1, close);
-			const negate = body.startsWith("!") || body.startsWith("^");
-			body = negate ? body.slice(1) : body;
-			const ranges = [];
-			for (let j = 0; j < body.length; j++) {
-				if (body[j + 1] === "-" && j + 2 < body.length) {
-					const from = body.charCodeAt(j);
-					const to = body.charCodeAt(j + 2);
-					if (from > to) {
-						return null;
-					}
-					ranges.push([from, to]);
-					j += 2;
-				} else {
-					ranges.push([body.charCodeAt(j), body.charCodeAt(j)]);
-				}
+		} else if (bracket) {
+			if (bracket.ranges.some(([from, to]) => from > to)) {
+				return null;
 			}
-			parts.push({ ranges, negate });
-			i = close;
+			parts.push(bracket);
+			i = bracket.close;
 		} else {
 			parts.push({ char: ch });
 		}
@@ -201,15 +216,11 @@ const globPartMatches = (part, ch) => {
 /**
  * Wildcard match that goes back only to the last star: at most name length x pattern length steps.
  *
- * @param   {String} segment  one path segment of an include pattern
- * @param   {String} name     a directory name (no `/`)
+ * @param   {Array<Object>} parts  from parseGlobSegment()
+ * @param   {String}        name   a file or directory name (no `/`)
  * @returns {boolean} true when glob(3) matches the name with the segment
  */
-const globSegmentMatches = (segment, name) => {
-	const parts = parseGlobSegment(segment);
-	if (parts === null) {
-		return true;
-	}
+const globPartsMatch = (parts, name) => {
 	let p = 0;
 	let n = 0;
 	let starAt = -1;
@@ -247,7 +258,10 @@ const globMayReachManaged = (pattern) => {
 		if (segments.length <= dirSegments.length) {
 			return false;
 		}
-		return dirSegments.every((name, i) => globSegmentMatches(segments[i], name));
+		return dirSegments.every((name, i) => {
+			const parts = parseGlobSegment(segments[i]);
+			return parts === null || globPartsMatch(parts, name);
+		});
 	});
 };
 
@@ -443,4 +457,4 @@ const findForbiddenFileDirective = (text) => {
 	return null;
 };
 
-export { findForbiddenFileDirective, tokenize };
+export { findForbiddenFileDirective, globPartsMatch, parseGlobSegment, tokenize };

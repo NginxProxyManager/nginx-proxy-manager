@@ -41,6 +41,7 @@ describe("findForbiddenFileDirective", () => {
 		"include /data/nginx/**********t/*.conf;",
 		"include /data/nginx/*?*?*?*?_host/*.conf;",
 		"include /data/nginx/[!a]roxy_host/*.conf;",
+		"include /data/nginx/[!]a]roxy_host/*.conf;",
 		"include /data/nginx/pro\\xy_host/*.conf;",
 		// an invalid range: assumed to match anything
 		"include /data/nginx/[z-a]*/*.conf;",
@@ -204,6 +205,7 @@ describe("findForbiddenFileDirective with long include patterns", () => {
 		`${"?*".repeat(500)}!`,
 		`${"[a-z]*".repeat(500)}!`,
 		`${"*".repeat(5000)}_hos`,
+		"[".repeat(5000),
 	];
 	for (const pattern of patterns) {
 		it(`checks ${pattern.slice(0, 12)}... (${pattern.length} characters) in linear time`, () => {

@@ -124,6 +124,24 @@ describe("createIncludeReader", () => {
 		assert.deepEqual(reader.scan("include /s/\\*.conf;").files, []);
 	});
 
+	it("matches brackets as glob(3) does and can't tell for an invalid range", () => {
+		const names = ["a]", "a-", "ab", "a[b", "a\\"];
+		const match = (pattern) => expandGlob(`/s/${pattern}`, (dir) => (dir === "/s" ? names : ["s"])).map((p) => p.slice(3));
+		assert.deepEqual(match("a[]b]"), ["a]", "ab"]);
+		assert.deepEqual(match("a[!]b]"), ["a-", "a\\"]);
+		assert.deepEqual(match("a[\\]-]"), ["a-", "a]"]);
+		assert.deepEqual(match("a[b-]"), ["a-", "ab"]);
+		assert.deepEqual(match("a[b"), ["a[b"]);
+		const reader = createIncludeReader(fakeFs({ "/s/a.conf": "expires 1h;" }));
+		assert.equal(reader.scan("include /s/[z-a].conf;").unreadable, true);
+	});
+
+	it("matches a pattern with many stars against a long name in linear time", () => {
+		const start = performance.now();
+		assert.deepEqual(expandGlob("/s/*a*a*a*a*b.conf", () => ["a".repeat(120)]), []);
+		assert.ok(performance.now() - start < 50);
+	});
+
 	it("reports what it can't read: a missing file, no permission, a directory it can't list", () => {
 		const io = fakeFs({ "/s/secret.conf": err("EACCES"), "/s/ok.conf": "proxy_redirect off;" }, { unlistable: ["/locked"] });
 		const reader = createIncludeReader(io);
