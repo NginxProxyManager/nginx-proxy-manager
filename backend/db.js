@@ -1,5 +1,6 @@
 import knex from "knex";
 import { configGet, configHas } from "./lib/config.js";
+import { normalizeSqliteKnexConfig } from "./lib/knex-bun-sqlite.js";
 
 let instance = null;
 
@@ -13,7 +14,7 @@ const generateDbConfig = () => {
 	const cfg = configGet("database");
 
 	if (cfg.engine === "knex-native") {
-		return cfg.knex;
+		return normalizeSqliteKnexConfig(cfg.knex);
 	}
 
 	return {

@@ -10,29 +10,7 @@ FROM $BUN_IMAGE AS bun-builder
 
 WORKDIR /app
 COPY backend/package.json backend/bun.lock /app/
-RUN bun install --production --frozen-lockfile \
-	&& case "$(uname -m)" in \
-		x86_64) ARCH="x64" ;; \
-		aarch64) ARCH="arm64" ;; \
-		*) ARCH="" ;; \
-	esac \
-	&& rm -rf \
-		/app/node_modules/better-sqlite3/deps \
-		/app/node_modules/better-sqlite3/src \
-		/app/node_modules/sqlite3/deps \
-		/app/node_modules/sqlite3/src \
-		/app/node_modules/bcrypt/src \
-		/app/node_modules/bcrypt/test \
-		/app/node_modules/bcrypt/examples \
-	&& if [ -n "$ARCH" ]; then \
-		if [ -d /app/node_modules/better-sqlite3/prebuilds ]; then \
-			find /app/node_modules/better-sqlite3/prebuilds -maxdepth 1 -type f ! -name "linux-${ARCH}.node" -delete; \
-		fi; \
-		if [ -d /app/node_modules/bcrypt/prebuilds ]; then \
-			find /app/node_modules/bcrypt/prebuilds -mindepth 1 -maxdepth 1 -type d ! -name "linux-${ARCH}" -exec rm -rf {} +; \
-			find /app/node_modules/bcrypt/prebuilds -type f -name "*.musl.node" -delete; \
-		fi; \
-	fi
+RUN bun install --production --frozen-lockfile
 
 FROM $BASE_IMAGE
 
