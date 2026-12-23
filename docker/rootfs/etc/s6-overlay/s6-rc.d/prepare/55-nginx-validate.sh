@@ -54,6 +54,10 @@ NGINX_VALIDATE_MAX=$((NGINX_VALIDATE_MAX + 1))
 NGINX_VALIDATE_COUNT=0
 NGINX_VALIDATE_HOSTS='/data/nginx/(proxy_host|redirection_host|dead_host|stream)/[0-9]+\.conf'
 
+# Seconds left for finding host configs that nginx does not name. A config test can take long, eg. when
+# name servers time out.
+NGINX_VALIDATE_LEFT=300
+
 # Set to 1 when an error did not come back, see nginx_validate_find. Tests are repeated once for the same error.
 NGINX_VALIDATE_GONE=0
 NGINX_VALIDATE_REPEATED=''
@@ -127,6 +131,10 @@ nginx_validate_find() {
 
 	# The error is not there with the first $low host configs, but it is with the first $high
 	while [ "$low" -lt "$high" ]; do
+		if [ "$SECONDS" -ge "$NGINX_VALIDATE_DEADLINE" ]; then
+			log_error 'Finding the host config that breaks nginx took too long, giving up'
+			return 0
+		fi
 		next=$(((low + high + 1) / 2))
 		[ $((low + step)) -ge "$next" ] || next=$((low + step))
 		step=$((step * 2))
@@ -168,7 +176,9 @@ while [ "$NGINX_VALIDATE_COUNT" -lt "$NGINX_VALIDATE_MAX" ]; do
 	if [ -n "$NGINX_VALIDATE_FILE" ]; then
 		NGINX_VALIDATE_GOOD=0
 	elif [ -n "$NGINX_VALIDATE_ERROR" ]; then
+		NGINX_VALIDATE_DEADLINE=$((SECONDS + NGINX_VALIDATE_LEFT))
 		nginx_validate_find
+		NGINX_VALIDATE_LEFT=$((NGINX_VALIDATE_DEADLINE - SECONDS))
 	fi
 
 	# Eg. a name server that was not up yet. Another host config can still be broken.
@@ -198,4 +208,4 @@ while [ "$NGINX_VALIDATE_COUNT" -lt "$NGINX_VALIDATE_MAX" ]; do
 done
 
 unset -f nginx_validate_test nginx_validate_clean nginx_validate_error nginx_validate_passes nginx_validate_test_only nginx_validate_find
-unset NGINX_VALIDATE_MAX NGINX_VALIDATE_COUNT NGINX_VALIDATE_HOSTS NGINX_VALIDATE_GONE NGINX_VALIDATE_REPEATED NGINX_VALIDATE_GOOD NGINX_VALIDATE_OUTPUT NGINX_VALIDATE_ERROR NGINX_VALIDATE_FILE NGINX_VALIDATE_PATH NGINX_VALIDATE_ASIDE NGINX_VALIDATE_CONF
+unset NGINX_VALIDATE_MAX NGINX_VALIDATE_COUNT NGINX_VALIDATE_HOSTS NGINX_VALIDATE_LEFT NGINX_VALIDATE_DEADLINE NGINX_VALIDATE_GONE NGINX_VALIDATE_REPEATED NGINX_VALIDATE_GOOD NGINX_VALIDATE_OUTPUT NGINX_VALIDATE_ERROR NGINX_VALIDATE_FILE NGINX_VALIDATE_PATH NGINX_VALIDATE_ASIDE NGINX_VALIDATE_CONF

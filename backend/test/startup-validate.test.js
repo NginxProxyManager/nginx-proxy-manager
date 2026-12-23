@@ -206,6 +206,19 @@ describe("Startup nginx check", { skip }, () => {
 		assert.equal(nginxTest().status, 0);
 	});
 
+	it("stops the search when the config tests take too long", () => {
+		const text = fs.readFileSync(`${root}/check.sh`, "utf8");
+		fs.writeFileSync(`${root}/check.sh`, text.replace(/^NGINX_VALIDATE_LEFT=\d+$/m, "NGINX_VALIDATE_LEFT=1"));
+		const slow = fs.readFileSync(`${root}/bin/nginx`, "utf8").replace("\nexec", "\nsleep 1\nexec");
+		fs.writeFileSync(`${root}/bin/nginx`, slow);
+		host("proxy_host", 2, "return 200 $missing_x;");
+		const { output, tests } = run();
+		assert.deepEqual(disabled(), []);
+		assert.match(output, /took too long/);
+		assert.match(output, /no host config could be blamed/);
+		assert.ok(tests <= 3, `${tests} tests`);
+	});
+
 	it("needs few config tests with many hosts", () => {
 		for (let id = 20; id < 220; id++) {
 			host("proxy_host", id);
