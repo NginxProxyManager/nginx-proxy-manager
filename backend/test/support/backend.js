@@ -13,6 +13,7 @@ register("./config-hooks.js", import.meta.url, {
 
 const load = async (path) => (await import(new URL(`../../${path}`, import.meta.url).href)).default;
 
+const errs = await load("lib/error.js");
 const db = (await load("db.js"))();
 await db.migrate.latest({
 	directory: new URL("../../migrations", import.meta.url).pathname,
@@ -57,7 +58,7 @@ const userAccess = ({ userId = 1, visibility = "all", meta = null, hidden = [] }
 	return {
 		can: async (permission) => {
 			if (hidden.includes(`${permission}`.split(":")[0])) {
-				throw new Error("Permission Denied");
+				throw new errs.PermissionError("Permission Denied");
 			}
 			return { permission_visibility: visibility };
 		},
