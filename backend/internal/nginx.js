@@ -22,6 +22,7 @@ import {
 	describeConfigLine,
 	humaniseNginxMessage,
 	mayResolveLater,
+	offlineForUpstream,
 	parseManagedFile,
 	parseNginxTestOutput,
 	sentence,
@@ -1053,6 +1054,44 @@ const internalNginx = {
 		});
 	},
 
+	initUnresolvedTimer: () => {
+		setInterval(() => internalNginx.checkUnresolved(), RECONCILE_RETRY_DELAYS.at(-1)).unref();
+	},
+
+	/**
+	 * Hosts that are offline because an upstream name doesn't resolve come back without a save once it does, also
+	 * when the retries of scheduleRetry() are used up by then. Every try waits for DNS while it holds the lock, so
+	 * one host per name goes first, and the others only follow when it is no longer offline for that name. Never
+	 * throws.
+	 *
+	 * @returns {Promise}
+	 */
+	checkUnresolved: async () => {
+		try {
+			const byName = new Map();
+			for (const [hostType, model] of Object.entries(HOST_MODELS)) {
+				const rows = await model.query().where("is_deleted", 0).andWhere("enabled", 1).select("id", "meta");
+				for (const { id, meta } of rows) {
+					const name = offlineForUpstream(meta);
+					if (name) {
+						byName.set(name, [...(byName.get(name) || []), { host_type: hostType, host_id: id }]);
+					}
+				}
+			}
+			const retry = (hosts) =>
+				internalNginx.reconcile({ only: retryList(hosts), attempt: RECONCILE_RETRY_DELAYS.length });
+			for (const [name, [first, ...others]] of byName) {
+				await retry([first]);
+				const row = await internalNginx.loadHostRow(first.host_type, first.host_id);
+				if (others.length && offlineForUpstream(row?.meta) !== name) {
+					await retry(others);
+				}
+			}
+		} catch (err) {
+			logger.error(`Could not check the hosts with an unresolved upstream: ${err.message}`);
+		}
+	},
+
 	/**
 	 * After nginx rejected the reload with a host's new config and the previous config files were put back:
 	 * reloads once more, so nginx runs the files on disk again. Only call this while holding the lock.
@@ -1725,7 +1764,7 @@ const internalNginx = {
 	 * nginx can't resolve an upstream name, typically of a container that is stopped for a moment. Other than for
 	 * healOtherHost(), all hosts that use the name are handled at once and followed by a single test, which would
 	 * wait for DNS again as long as one of them is left: the enabled ones are regenerated from their rows, and
-	 * those that still use the name are set aside, offline and tried again later (see scheduleRetry()).
+	 * those that still use the name are set aside, offline until it resolves (see checkUnresolved()).
 	 *
 	 * When a file that isn't a host's uses the name as well (eg. a snippet), nginx fails without these hosts too:
 	 * they keep their files, and the caller handles that error.
@@ -2925,7 +2964,8 @@ const internalNginx = {
 	 *
 	 * Upstream names often don't resolve yet right after a host reboot (all containers start at once).
 	 * Hosts that end offline because of that, or because nginx rejects a file that is not theirs, are tried again
-	 * a few times with backoff (RECONCILE_RETRY_DELAYS), so they come back on their own.
+	 * a few times with backoff (RECONCILE_RETRY_DELAYS), so they come back on their own. checkUnresolved() goes on
+	 * with those whose upstream names still don't resolve.
 	 *
 	 * The regenerated configs pass `nginx -t`, but nginx can still reject the reload (eg. a stream's port is used
 	 * by another process, -t doesn't bind ports). The hosts whose configs it rejects are then taken offline, see
@@ -2955,6 +2995,8 @@ const internalNginx = {
 			// config files put back from an interrupted test: nginx may not run them (eg. another process reloaded
 			// it while they were aside), the reload below brings them in
 			const restored = opts.only ? 0 : internalNginx.restoreStaleAside();
+			const onDisk = () => JSON.stringify(internalNginx.listManagedFiles());
+			const before = onDisk();
 
 			for (const [hostType, model] of Object.entries(HOST_MODELS)) {
 				const only = opts.only ? opts.only[hostType] : null;
@@ -3040,7 +3082,8 @@ const internalNginx = {
 				}
 			}
 
-			if (summary.regenerated || summary.offline || restored) {
+			// A host that is still offline changes nothing for nginx, but other hosts may have been repaired
+			if (summary.regenerated || restored || onDisk() !== before) {
 				try {
 					const outcome = await internalNginx.reloadNginx();
 					if (outcome?.rejected) {

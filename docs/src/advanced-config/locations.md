@@ -99,7 +99,8 @@ moment. The next save, delete or reload then takes every host whose own config n
 (`host "authentik" could not be resolved`), in one go and without counting towards the 10 rounds of repairs, so that
 other hosts can still be changed. Saving a host that names it itself fails, and the other hosts are left alone.
 
-These hosts come back without a save. NPM tries them again after 30 seconds, 2 minutes and 5 minutes.
+These hosts come back without a save. NPM tries them again after 30 seconds, 2 minutes and 5 minutes, and after that
+every 5 minutes for as long as the name doesn't resolve.
 
 When a file that isn't a host's names the upstream, for example a snippet, no host is taken offline and the save fails
 with scope `global`.
@@ -192,7 +193,8 @@ Three steps keep one broken host from stopping nginx, every site, and the admin 
 3. Right after a host reboot, upstream containers may not be resolvable yet. Hosts that end offline because nginx
    could not find an upstream host (`host not found in upstream`, typical for streams), or because of a file that is
    not their own (for example a snippet they include), are tried again after 30 seconds, 2 minutes and 5 minutes.
-   A host that still fails after that stays offline until it is saved again.
+   After that NPM keeps trying the ones whose upstream host can't be found every 5 minutes. Any other host that still
+   fails stays offline until it is saved again.
 
 To skip the second step:
 

@@ -309,6 +309,85 @@ describe("an upstream name of other hosts that doesn't resolve", () => {
 	});
 });
 
+describe("hosts that are offline for a name that doesn't resolve", () => {
+	it("are tried again with one test and no reload while it doesn't", async () => {
+		const named = await hosts(13, uses("authentik"));
+		down.add("authentik");
+		await internalNginx.reload();
+
+		resetCounters();
+		await internalNginx.reconcile({ only: { proxy_host: named }, attempt: 1 });
+		assert.equal(tests, 1);
+		assert.equal(reloads, 0);
+		assert.deepEqual(retries, [{ ids: named, attempt: 2 }]);
+	});
+
+	it("come back however long it was gone, with one test and no reload until then", async () => {
+		const saved = await host("");
+		const named = await hosts(13, uses("authentik"));
+		const other = await host(uses("other"));
+		down.add("authentik").add("other");
+		await save(saved);
+		await assertOffline(named, "authentik");
+
+		resetCounters();
+		await internalNginx.checkUnresolved();
+		// one for each name
+		assert.equal(tests, 2);
+		assert.equal(reloads, 0);
+		await assertOffline(named, "authentik");
+
+		down.delete("authentik");
+		await internalNginx.checkUnresolved();
+		await assertServed(named);
+		assert.ok(reloads > 0);
+		await assertOffline([other], "other");
+
+		down.delete("other");
+		await internalNginx.checkUnresolved();
+		await assertServed([other]);
+
+		resetCounters();
+		await internalNginx.checkUnresolved();
+		assert.equal(tests, 0);
+	});
+
+	it("are tried with one test as well when the name is in a snippet they share", async () => {
+		const included = await hosts(5, `include ${SNIPPET};`);
+		for (const id of included) {
+			fs.renameSync(conf(id), `${conf(id)}.err`);
+		}
+		down.add("auth");
+		await internalNginx.reconcile();
+		assert.equal((await row(included[4])).meta.nginx_online, false);
+
+		resetCounters();
+		await internalNginx.checkUnresolved();
+		assert.equal(tests, 1);
+		down.delete("auth");
+		await internalNginx.checkUnresolved();
+		await assertServed(included);
+	});
+
+	it("are left alone when they are offline for another reason or disabled", async () => {
+		const [broken, disabled] = await hosts(2, "");
+		await db("proxy_host")
+			.where("id", broken)
+			.update({ meta: JSON.stringify({ nginx_online: false, nginx_err: 'Unknown directive "x".' }) });
+		await db("proxy_host")
+			.where("id", disabled)
+			.update({
+				enabled: 0,
+				meta: JSON.stringify({
+					nginx_online: false,
+					nginx_details: { nginx_output: 'nginx: [emerg] host not found in upstream "x" in /x:1' },
+				}),
+			});
+		await internalNginx.checkUnresolved();
+		assert.equal(tests, 0);
+	});
+});
+
 describe("more broken hosts than one operation repairs", () => {
 	for (const [name, run] of [
 		["a save", (saved) => save(saved)],

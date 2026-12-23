@@ -44,6 +44,7 @@ async function appStart() {
 						internalNginx.markRejectedAtStartup();
 					}
 				}, RECONCILE_DELAY_MS).unref();
+				internalNginx.initUnresolvedTimer();
 
 				process.on("SIGTERM", () => {
 					logger.info(`PID ${process.pid} received SIGTERM`);
