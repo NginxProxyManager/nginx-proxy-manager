@@ -82,7 +82,15 @@ nginx_validate_passes() {
 # nginx.conf (next to it, relative includes depend on that), the files themselves stay where they are.
 nginx_validate_test_only() {
 	printf '%s\n' "$@" | awk '
-		NR == FNR { dir = $0; sub("[^/]*$", "", dir); hosts[dir] = hosts[dir] "include " $0 ";\n"; next }
+		NR == FNR {
+			dir = file = $0
+			sub("[^/]*$", "", dir)
+			# any file name can be in there: an include is a glob, and quoted here
+			gsub(/[*?[]/, "[&]", file)
+			gsub(/["\\]/, "?", file)
+			hosts[dir] = hosts[dir] "include \"" file "\";\n"
+			next
+		}
 		$1 == "include" && $2 ~ "^/data/nginx/(proxy_host|redirection_host|dead_host|stream)/[*][.]conf;$" {
 			print hosts[substr($2, 1, length($2) - 7)]
 			next

@@ -37,7 +37,7 @@ describe("Startup nginx check", { skip }, () => {
 			`/data/nginx/${type}/${id}.conf`,
 			type === "stream"
 				? `server {\n listen ${20000 + id};\n proxy_pass 127.0.0.1:1;\n ${config}\n}\n`
-				: `server {\n listen 80;\n server_name ${type}-${id}.test;\n ${config}\n}\n`,
+				: `server {\n listen 80;\n server_name ${type}-${String(id).replace(/\W+/g, "-")}.test;\n ${config}\n}\n`,
 		);
 	const disabled = () => {
 		const files = fs.readdirSync(`${root}/data/nginx`, { recursive: true }).map(String);
@@ -170,6 +170,17 @@ describe("Startup nginx check", { skip }, () => {
 		);
 		run();
 		assert.deepEqual(disabled(), []);
+	});
+
+	it("copes with any file name next to the host configs", () => {
+		for (const name of ["1 (copy)", "1 [old]", '1 "a" \\b; $c*?']) {
+			host("proxy_host", name);
+		}
+		host("proxy_host", 2, "access_log /data/missing/a.log;");
+		host("proxy_host", "3 [old]", "access_log /data/missing/a.log;");
+		const { output } = run();
+		assert.deepEqual(disabled(), ["proxy_host/2.conf.err", "proxy_host/3 [old].conf.err"], output);
+		assert.equal(nginxTest().status, 0);
 	});
 
 	it("needs few config tests with many hosts", () => {
