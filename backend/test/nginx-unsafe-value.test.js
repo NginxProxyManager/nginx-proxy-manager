@@ -187,11 +187,11 @@ describe("a host stored with a value that could add nginx directives", () => {
 	});
 
 	// Locations render prepareLocation()'s output (trimmed), so that is what is checked
-	const loc = (o) => ({ path: "/x", forward_scheme: "http", forward_host: "app", forward_port: 80, ...o });
+	const loc = (o) => ({ path: "/x", forward_scheme: "http", forward_host: "127.0.0.1", forward_port: 80, ...o });
 
 	it("renders a legacy location with whitespace around its values on the startup reconcile", async () => {
 		const id = await host({
-			locations: JSON.stringify([loc({ path: " /api ", forward_host: "app ", forward_path: " /v1 " })]),
+			locations: JSON.stringify([loc({ path: " /api ", forward_host: "127.0.0.1 ", forward_path: " /v1 " })]),
 		});
 		const summary = await internalNginx.reconcile();
 		assert.equal(summary.offline, 0);
@@ -245,7 +245,7 @@ describe("a host stored with a value that could add nginx directives", () => {
 		const id = await host(
 			{
 				locations: JSON.stringify([
-					{ path: "/x", forward_scheme: "http", forward_host: "app", forward_port: 80, access_list_id: listId },
+					{ path: "/x", forward_scheme: "http", forward_host: "127.0.0.1", forward_port: 80, access_list_id: listId },
 				]),
 			},
 			OLD_CONFIG,
