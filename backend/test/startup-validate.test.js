@@ -170,6 +170,11 @@ describe("Startup nginx check", { skip }, () => {
 		);
 		run();
 		assert.deepEqual(disabled(), []);
+
+		fs.rmSync(`${root}/once`);
+		host("proxy_host", 2, "return 200 $missing_x;");
+		const { output } = run();
+		assert.deepEqual(disabled(), ["proxy_host/2.conf.err"], output);
 	});
 
 	for (const include of [

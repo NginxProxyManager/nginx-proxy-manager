@@ -47,12 +47,16 @@ for NGINX_VALIDATE_ASIDE in /data/nginx/proxy_host/*.conf.npm-aside /data/nginx/
 	fi
 done
 
-# Every round moves one host config aside (or stops), so there can't be more rounds than
-# host configs; one more for the final test
+# Every round moves one host config aside (or stops, or repeats the test when an error went
+# away by itself), so more rounds than host configs are not needed; one more for the final test
 NGINX_VALIDATE_MAX="$(find /data/nginx/proxy_host /data/nginx/redirection_host /data/nginx/dead_host /data/nginx/stream -maxdepth 1 -name '*.conf' 2>/dev/null | wc -l)"
 NGINX_VALIDATE_MAX=$((NGINX_VALIDATE_MAX + 1))
 NGINX_VALIDATE_COUNT=0
 NGINX_VALIDATE_HOSTS='/data/nginx/(proxy_host|redirection_host|dead_host|stream)/[0-9]+\.conf'
+
+# Set to 1 when an error did not come back, see nginx_validate_find. Tests are repeated once for the same error.
+NGINX_VALIDATE_GONE=0
+NGINX_VALIDATE_REPEATED=''
 
 # Number of host configs at the start of the list that nginx accepts, see nginx_validate_find
 NGINX_VALIDATE_GOOD=0
@@ -107,7 +111,7 @@ nginx_validate_test_only() {
 # Many errors don't name the host config: an unknown variable, a missing certificate or log directory, a broken
 # snippet the host includes. This finds the host config that brings up NGINX_VALIDATE_ERROR by testing the first
 # 1, 2, 4, ... of them and then halving, and sets NGINX_VALIDATE_FILE to it. It stays empty when the error is there
-# without any host, or can't be pinned on one.
+# without any host, or can't be pinned on one. NGINX_VALIDATE_GONE is set when the error is gone with all of them.
 nginx_validate_find() {
 	local all=() file output passes=1 low="$NGINX_VALIDATE_GOOD" high next step=1
 	for file in /data/nginx/proxy_host/*.conf /data/nginx/redirection_host/*.conf /data/nginx/dead_host/*.conf /data/nginx/stream/*.conf; do
@@ -147,6 +151,7 @@ nginx_validate_find() {
 			return 0
 		fi
 	done
+	NGINX_VALIDATE_GONE=1
 }
 
 while [ "$NGINX_VALIDATE_COUNT" -lt "$NGINX_VALIDATE_MAX" ]; do
@@ -166,6 +171,16 @@ while [ "$NGINX_VALIDATE_COUNT" -lt "$NGINX_VALIDATE_MAX" ]; do
 		nginx_validate_find
 	fi
 
+	# Eg. a name server that was not up yet. Another host config can still be broken.
+	if [ "$NGINX_VALIDATE_GONE" -eq 1 ] && [ "$NGINX_VALIDATE_ERROR" != "$NGINX_VALIDATE_REPEATED" ]; then
+		log_info "Testing again, this nginx error did not come back: ${NGINX_VALIDATE_ERROR}"
+		NGINX_VALIDATE_REPEATED="$NGINX_VALIDATE_ERROR"
+		NGINX_VALIDATE_GONE=0
+		NGINX_VALIDATE_GOOD=0
+		NGINX_VALIDATE_COUNT=$((NGINX_VALIDATE_COUNT + 1))
+		continue
+	fi
+
 	if [ -z "$NGINX_VALIDATE_FILE" ]; then
 		log_error 'nginx config test failed and no host config could be blamed:'
 		echo "$NGINX_VALIDATE_OUTPUT" | nginx_validate_clean >&2
@@ -183,4 +198,4 @@ while [ "$NGINX_VALIDATE_COUNT" -lt "$NGINX_VALIDATE_MAX" ]; do
 done
 
 unset -f nginx_validate_test nginx_validate_clean nginx_validate_error nginx_validate_passes nginx_validate_test_only nginx_validate_find
-unset NGINX_VALIDATE_MAX NGINX_VALIDATE_COUNT NGINX_VALIDATE_HOSTS NGINX_VALIDATE_GOOD NGINX_VALIDATE_OUTPUT NGINX_VALIDATE_ERROR NGINX_VALIDATE_FILE NGINX_VALIDATE_PATH NGINX_VALIDATE_ASIDE NGINX_VALIDATE_CONF
+unset NGINX_VALIDATE_MAX NGINX_VALIDATE_COUNT NGINX_VALIDATE_HOSTS NGINX_VALIDATE_GONE NGINX_VALIDATE_REPEATED NGINX_VALIDATE_GOOD NGINX_VALIDATE_OUTPUT NGINX_VALIDATE_ERROR NGINX_VALIDATE_FILE NGINX_VALIDATE_PATH NGINX_VALIDATE_ASIDE NGINX_VALIDATE_CONF
