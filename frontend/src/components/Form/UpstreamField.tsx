@@ -45,6 +45,8 @@ export interface UpstreamOption {
 export interface UpstreamPrefill {
 	port?: number;
 	scheme?: "http" | "https";
+	// The candidate is the host the field already points to
+	sameTarget?: boolean;
 }
 
 const SOURCE_ORDER: UpstreamSource[] = ["docker", "dns", "history"];
@@ -58,6 +60,9 @@ const SOURCE_ICON: Record<UpstreamSource, ReactNode> = {
 /** Port and scheme to fill in when a candidate is picked */
 export const candidatePrefill = (c: UpstreamCandidate, currentHost?: string | null): UpstreamPrefill => {
 	const prefill: UpstreamPrefill = {};
+	if (c.host === `${currentHost ?? ""}`.trim()) {
+		prefill.sameTarget = true;
+	}
 	if (typeof c.hintPort === "number" && c.hintPort > 0) {
 		prefill.port = c.hintPort;
 	} else if (c.ports?.length === 1) {
@@ -65,7 +70,7 @@ export const candidatePrefill = (c: UpstreamCandidate, currentHost?: string | nu
 	}
 	if (c.hintScheme === "http" || c.hintScheme === "https") {
 		prefill.scheme = c.hintScheme;
-	} else if (prefill.port !== undefined && c.source === "docker" && c.host !== `${currentHost ?? ""}`.trim()) {
+	} else if (prefill.port !== undefined && c.source === "docker" && !prefill.sameTarget) {
 		// A container port without a scheme hint (no npm.scheme label) serves http unless it is 443/8443: picking
 		// it must not keep the https of the target it replaces. Only together with the port: a container with
 		// several ports and no hint leaves both fields alone (editing https:443 must not become http:443).
@@ -107,7 +112,8 @@ export interface PrefillChange {
  * earlier pick filled in. A port or scheme the user set themselves is kept.
  * When the new candidate has no port or scheme but the field still holds what an
  * earlier pick filled in, that is reset to the saved value (scheme: http, port:
- * empty when there is none), so it doesn't stay with a different target.
+ * empty when there is none), so it doesn't stay with a different target. Picking
+ * the same target again resets nothing.
  */
 export const allowedPrefill = (
 	prefill: UpstreamPrefill,
@@ -121,9 +127,12 @@ export const allowedPrefill = (
 		const c = current[key];
 		return isEmpty(c) || same(c, initial[key]) || same(c, previous[key]);
 	};
-	// still what an earlier pick filled in, and not the saved value
+	// still what an earlier pick of another target filled in, and not the saved value
 	const isLeftOver = (key: "port" | "scheme") =>
-		!isEmpty(current[key]) && same(current[key], previous[key]) && !same(current[key], initial[key]);
+		!prefill.sameTarget &&
+		!isEmpty(current[key]) &&
+		same(current[key], previous[key]) &&
+		!same(current[key], initial[key]);
 	const result: PrefillChange = {};
 	if (prefill.port && isFree("port")) {
 		result.port = prefill.port;

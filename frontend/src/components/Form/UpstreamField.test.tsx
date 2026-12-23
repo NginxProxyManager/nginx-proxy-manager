@@ -145,7 +145,7 @@ describe("UpstreamField helpers", () => {
 		expect(candidatePrefill(web)).toEqual({ port: 8080, scheme: "http" });
 		expect(candidatePrefill(web, "secure-app")).toEqual({ port: 8080, scheme: "http" });
 		// picked again: it may serve TLS on 8080, the scheme stays as it is
-		expect(candidatePrefill(web, "web")).toEqual({ port: 8080 });
+		expect(candidatePrefill(web, "web")).toEqual({ port: 8080, sameTarget: true });
 		// DNS and history don't say, a hint wins
 		expect(candidatePrefill(candidate({ host: "web", source: "dns", ports: [8080] }))).toEqual({ port: 8080 });
 		expect(candidatePrefill(candidate({ host: "web", source: "history", ports: [8080] }))).toEqual({ port: 8080 });
@@ -499,7 +499,7 @@ describe("UpstreamField keyboard", () => {
 		render(<Harness candidates={prefixData} initial="web" onSelectCandidate={onSelect} />);
 		typeInto("we");
 		fireEvent.click(within(document.querySelector(".react-select__menu") as HTMLElement).getByText("web"));
-		expect(onSelect).toHaveBeenCalledWith({ port: 80 }, expect.objectContaining({ host: "web" }));
+		expect(onSelect).toHaveBeenCalledWith({ port: 80, sameTarget: true }, expect.objectContaining({ host: "web" }));
 	});
 
 	it("a filled field offers all candidates until the user types", () => {
@@ -577,6 +577,13 @@ describe("allowedPrefill", () => {
 		).toEqual({ port: 8443, scheme: "https" });
 		// values the user changed after the pick stay
 		expect(allowedPrefill({}, { port: 3001, scheme: "http" }, {}, { port: 3000, scheme: "https" })).toEqual({});
+	});
+
+	it("keeps what an earlier pick filled in when the same candidate is picked again", () => {
+		const filled = { port: 8443, scheme: "https" } as const;
+		const saved = { port: 80, scheme: "http" };
+		expect(allowedPrefill({ port: 8443, sameTarget: true }, filled, saved, filled)).toEqual({ port: 8443 });
+		expect(allowedPrefill({ sameTarget: true }, filled, saved, filled)).toEqual({});
 	});
 });
 

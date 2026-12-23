@@ -311,7 +311,7 @@ export function LocationsFields({
 			.includes(query);
 
 	const query = filter.trim().toLowerCase();
-	const visibleRows = query ? rows.filter((r: Row) => matchesFilter(r.value, query)) : rows;
+	const isVisible = (row: Row) => !query || matchesFilter(row.value, query);
 
 	if (rows.length === 0) {
 		return (
@@ -359,57 +359,58 @@ export function LocationsFields({
 					<T id="action.add-location" />
 				</button>
 			</div>
-			{visibleRows.length === 0 ? (
+			{rows.some(isVisible) ? null : (
 				<div className="text-secondary text-center my-3">
 					<T id="empty-search" />
 				</div>
-			) : (
-				visibleRows.map((row: Row) => {
-					const index = rows.indexOf(row);
-					const errors = rowErrors[index];
-					const showError = (field: keyof LocationErrors) =>
-						errors?.[field] && (submitCount > 0 || touched.includes(`${row.id}.${field}`))
-							? errors[field]
-							: undefined;
-					return (
-						<LocationCard
-							key={row.id}
-							row={row}
-							index={index}
-							name={name}
-							isOpen={expanded.includes(row.id)}
-							allowAdvanced={allowAdvanced}
-							isAdvVisible={allowAdvanced && advVisible.includes(row.id)}
-							isHighlighted={row.id === highlightedId}
-							hasErrors={!!errors && (submitCount > 0 || touched.some((t) => t.startsWith(`${row.id}.`)))}
-							errorFor={showError}
-							status={
-								savedIndexes[index] === null
-									? undefined
-									: statusForRow(statuses, savedIndexes[index] as number, row.value)
-							}
-							scrollRef={(node) => {
-								if (node && scrollToId.current === row.id) {
-									scrollToId.current = null;
-									node.scrollIntoView?.({ block: "nearest" });
-								}
-							}}
-							onToggle={() => toggleExpanded(row.id)}
-							onToggleAdv={() => toggleAdvVisible(row.id)}
-							onRemove={() => handleRemove(row.id)}
-							onChanges={(changes) => handleChanges(row.id, changes)}
-							onTouched={(field) => markTouched(row.id, field)}
-							readOnly={readOnly}
-						/>
-					);
-				})
 			)}
+			{rows.map((row: Row, index) => {
+				const errors = rowErrors[index];
+				const showError = (field: keyof LocationErrors) =>
+					errors?.[field] && (submitCount > 0 || touched.includes(`${row.id}.${field}`))
+						? errors[field]
+						: undefined;
+				return (
+					<LocationCard
+						key={row.id}
+						row={row}
+						hidden={!isVisible(row)}
+						index={index}
+						name={name}
+						isOpen={expanded.includes(row.id)}
+						allowAdvanced={allowAdvanced}
+						isAdvVisible={allowAdvanced && advVisible.includes(row.id)}
+						isHighlighted={row.id === highlightedId}
+						hasErrors={!!errors && (submitCount > 0 || touched.some((t) => t.startsWith(`${row.id}.`)))}
+						errorFor={showError}
+						status={
+							savedIndexes[index] === null
+								? undefined
+								: statusForRow(statuses, savedIndexes[index] as number, row.value)
+						}
+						scrollRef={(node) => {
+							if (node && scrollToId.current === row.id) {
+								scrollToId.current = null;
+								node.scrollIntoView?.({ block: "nearest" });
+							}
+						}}
+						onToggle={() => toggleExpanded(row.id)}
+						onToggleAdv={() => toggleAdvVisible(row.id)}
+						onRemove={() => handleRemove(row.id)}
+						onChanges={(changes) => handleChanges(row.id, changes)}
+						onTouched={(field) => markTouched(row.id, field)}
+						readOnly={readOnly}
+					/>
+				);
+			})}
 		</fieldset>
 	);
 }
 
 interface CardProps {
 	row: Row;
+	// Filtered out: only hidden, a card remembers the port and scheme it was loaded with
+	hidden: boolean;
 	index: number;
 	name: string;
 	isOpen: boolean;
@@ -429,6 +430,7 @@ interface CardProps {
 }
 function LocationCard({
 	row,
+	hidden,
 	index,
 	name,
 	isOpen,
@@ -472,6 +474,7 @@ function LocationCard({
 	return (
 		<div
 			ref={scrollRef}
+			hidden={hidden}
 			className={cn("card", "card-active", "mb-2", styles.locationCard, {
 				[styles.muted]: !isEnabled,
 				[styles.highlight]: isHighlighted,

@@ -310,6 +310,59 @@ describe("LocationsFields", () => {
 		expect(formValues()[0]).toMatchObject({ forwardHost: "svc", forwardPort: 8443 });
 	});
 
+	const dockerCandidates = (...items: { host: string; port: number }[]) => ({
+		providers: {},
+		items: items.map(({ host, port }) => ({
+			host,
+			kind: "container",
+			owner: null,
+			source: "docker",
+			ports: [port],
+			hintPort: null,
+			hintScheme: null,
+		})),
+		generatedAt: "2026-11-04T10:00:00Z",
+	});
+	const pickHost = (name: string) => {
+		const host = document.querySelector("[id^=location-forwardHost-]") as HTMLInputElement;
+		fireEvent.focus(host);
+		fireEvent.keyDown(host, { key: "ArrowDown", code: "ArrowDown" });
+		fireEvent.click(screen.getByText(name, { selector: ".react-select__option strong" }));
+	};
+
+	it("keeps the https of a container when it is picked again", () => {
+		checkState.candidates = dockerCandidates({ host: "tls", port: 8443 }, { host: "web", port: 3000 });
+		const { formValues } = renderFields([loc({ path: "/a" })]);
+		fireEvent.click(screen.getByText("/a"));
+		for (let i = 0; i < 3; i++) {
+			pickHost("tls");
+			expect(formValues()[0]).toMatchObject({ forwardHost: "tls", forwardPort: 8443, forwardScheme: "https" });
+		}
+		// another container still replaces it
+		pickHost("web");
+		expect(formValues()[0]).toMatchObject({ forwardHost: "web", forwardPort: 3000, forwardScheme: "http" });
+	});
+
+	it("keeps a port the user typed when the location was filtered out in between", () => {
+		checkState.candidates = dockerCandidates({ host: "svc", port: 3000 });
+		const { formValues } = renderFields(["/a", "/b", "/c", "/d", "/e"].map((path) => loc({ path })));
+		fireEvent.click(screen.getByText("/a"));
+		fireEvent.change(screen.getByPlaceholderText("eg: 8081"), { target: { value: "8443" } });
+
+		const filter = screen.getByLabelText("Filter by path or destination");
+		fireEvent.change(filter, { target: { value: "/b" } });
+		expect(screen.getByTestId("location-card-0")).not.toBeVisible();
+		expect(screen.getByTestId("location-card-1")).toBeVisible();
+		fireEvent.change(filter, { target: { value: "nothing" } });
+		expect(screen.getByTestId("location-card-1")).not.toBeVisible();
+		expect(screen.getByText("No results found")).toBeInTheDocument();
+		fireEvent.change(filter, { target: { value: "" } });
+		expect(screen.getByTestId("location-card-0")).toBeVisible();
+
+		pickHost("svc");
+		expect(formValues()[0]).toMatchObject({ forwardHost: "svc", forwardPort: 8443 });
+	});
+
 	it("saves the picked container's host with the port and scheme it fills in", async () => {
 		checkState.candidates = {
 			providers: {},
