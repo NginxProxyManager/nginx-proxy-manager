@@ -18,8 +18,11 @@ const nginxWithStream = () => {
 	return found.status === 0 && /--with-stream(\s|$)/.test(found.stdout) ? found.stdout.split("\n")[0] : null;
 };
 const NGINX = nginxWithStream();
+// docker/ is missing where only the backend folder is mounted
+const skip =
+	(!fs.existsSync(SCRIPT) && "needs docker/rootfs") || (!NGINX && "needs nginx with the stream module") || false;
 
-describe("Startup nginx check", { skip: NGINX ? false : "needs nginx with the stream module" }, () => {
+describe("Startup nginx check", { skip }, () => {
 	let root;
 
 	// /var/log/nginx/error.log is compiled into nginx
