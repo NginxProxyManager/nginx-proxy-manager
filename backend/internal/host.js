@@ -253,6 +253,12 @@ const internalHost = {
 		for (const relation of ["owner", "certificate", "access_list"]) {
 			delete values[relation];
 		}
+		if (values.meta) {
+			// Not the host's status, when it was written after the patch (which has none): nginx may have refused
+			// the previous config as well
+			const current = await model.query().where("id", before.id).first();
+			values.meta = _.assign({}, values.meta, _.pick(current?.meta, internalNginx.SERVER_META_KEYS));
+		}
 		if (Object.keys(values).length) {
 			await model.query().where("id", before.id).patch(values);
 		}

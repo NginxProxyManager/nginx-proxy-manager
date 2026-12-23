@@ -569,6 +569,11 @@ const internalNginx = {
 		// A config kept aside for inspection survives a failed attempt
 		const previousErr = readFileOrNull(`${filename}.err`);
 
+		const restorePrevious = () => {
+			internalNginx.restoreConfig(filename, previous);
+			internalNginx.restoreConfig(`${filename}.err`, previousErr);
+		};
+
 		let heals = 0;
 		// other hosts were repaired or set aside
 		let repaired = false;
@@ -603,7 +608,7 @@ const internalNginx = {
 		// not be written). This host's candidate config is on disk, also in a dry run. Put its previous files back
 		// first, so a later reload can't apply a candidate whose configure failed.
 		const abandon = async (err) => {
-			await internalNginx.restoreHost(model, host, filename, previous, previousErr, repaired);
+			restorePrevious();
 			await applyOtherRepairs();
 			if (filename === repair.saved) {
 				err.configureFailed = true;
@@ -626,7 +631,7 @@ const internalNginx = {
 						previous: repair.previous,
 					});
 				}
-				await internalNginx.restoreHost(model, host, filename, previous, previousErr, repaired);
+				restorePrevious();
 				await applyOtherRepairs();
 				const error =
 					err instanceof errs.ConfigurationError ? err : new errs.ConfigurationError(err.message, err);
@@ -759,7 +764,7 @@ const internalNginx = {
 					if (filename !== repair.saved) {
 						// This host is itself being regenerated and the conflict involves the host being saved, see
 						// healOtherHost(): pass it on, this host is not at fault
-						await internalNginx.restoreHost(model, host, filename, previous, previousErr, repaired);
+						restorePrevious();
 						throw err;
 					}
 					// Regenerating the other host failed because of this host's new config: this change conflicts
@@ -809,7 +814,7 @@ const internalNginx = {
 				(failure.parsed?.file === saved ||
 					opts.protect.length === 1 ||
 					errorGone(await internalNginx.testAside([saved]), failure.parsed));
-			await internalNginx.restoreHost(model, host, filename, previous, previousErr, repaired);
+			restorePrevious();
 			const abort = new Error(
 				involvesSaved
 					? `Regenerating ${hostLabel(hostType, host)} conflicts with the host being saved`
@@ -835,7 +840,7 @@ const internalNginx = {
 				logger.warn(`${hostLabel(hostType, host)} is offline: ${error.message}`);
 				return meta;
 			}
-			await internalNginx.restoreHost(model, host, filename, previous, previousErr, repaired);
+			restorePrevious();
 			await applyOtherRepairs();
 			throw error;
 		}
@@ -843,8 +848,7 @@ const internalNginx = {
 		const meta = internalNginx.buildOnlineMeta(host.meta);
 
 		if (opts.dryRun) {
-			internalNginx.restoreConfig(filename, previous);
-			internalNginx.restoreConfig(`${filename}.err`, previousErr);
+			restorePrevious();
 			await applyOtherRepairs();
 			return meta;
 		}
@@ -893,7 +897,7 @@ const internalNginx = {
 			if (outcome?.rejected) {
 				// nginx -t passed but the master rejected the files, eg. a listen port another process uses
 				// (-t doesn't bind ports): put the previous config back and have nginx apply it
-				await internalNginx.restoreHost(model, host, filename, previous, previousErr, repaired);
+				restorePrevious();
 				throw await internalNginx.rollbackRejectedReload(hostType, host, outcome, configText);
 			}
 		}
@@ -1581,35 +1585,6 @@ const internalNginx = {
 				hint_code: humanised.hint ? humanised.code : "conflict",
 			},
 		);
-	},
-
-	/**
-	 * Puts a host back the way it was before a configure attempt that did not apply: its config file,
-	 * the .err file kept for inspection and, when other hosts were repaired during the attempt, its meta.
-	 * Repairing another host runs a nested configure that can blame this host's new file and mark this host
-	 * offline, although its previous config stays active.
-	 *
-	 * @param   {Object}       model
-	 * @param   {Object}       host
-	 * @param   {String}       filename
-	 * @param   {String|null}  previous     previous content of the config file
-	 * @param   {String|null}  previousErr  previous content of the .err file
-	 * @param   {Boolean}      restoreMeta
-	 * @returns {Promise}
-	 */
-	restoreHost: async (model, host, filename, previous, previousErr, restoreMeta) => {
-		internalNginx.restoreConfig(filename, previous);
-		internalNginx.restoreConfig(`${filename}.err`, previousErr);
-		if (restoreMeta) {
-			try {
-				await model
-					.query()
-					.where("id", host.id)
-					.patch({ meta: host.meta || {} });
-			} catch (err) {
-				logger.warn(`Could not restore the meta of the host of ${filename}: ${err.message}`);
-			}
-		}
 	},
 
 	/**

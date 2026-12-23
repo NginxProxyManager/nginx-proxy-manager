@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { db, load, ts } from "./support/backend.js";
 
+const internalHost = await load("internal/host.js");
 const internalNginx = await load("internal/nginx.js");
 const proxyHostModel = await load("models/proxy_host.js");
 const streamModel = await load("models/stream.js");
@@ -392,6 +393,48 @@ describe("a name used by http hosts and by streams", () => {
 		assert.equal(tests, 3);
 		await assertOffline(named, "authentik");
 		assert.equal((await streamRow(id)).meta.nginx_online, false);
+	});
+});
+
+describe("a rejected save while names don't resolve", () => {
+	const update = async (id, patch) =>
+		internalHost.updateAndConfigure({
+			model: proxyHostModel,
+			hostType: "proxy_host",
+			id,
+			patch,
+			fetch: () => row(id),
+			audit: async () => {},
+		});
+
+	it("shows the host as offline when its previous config is set aside, and it comes back", async () => {
+		const first = await host(uses("app1"));
+		const saved = await host(uses("app2"));
+		await db("proxy_host")
+			.where("id", saved)
+			.update({ meta: JSON.stringify({ nginx_online: true, own: "before" }) });
+		down.add("app1").add("app2");
+		await assert.rejects(
+			update(saved, { forward_port: 81, meta: { own: "after" } }),
+			(err) => err.details?.scope === "host",
+		);
+		await assertOffline([first], "app1");
+		await assertOffline([saved], "app2");
+		const { forward_port, meta } = await row(saved);
+		assert.equal(forward_port, 80);
+		assert.equal(meta.own, "before");
+
+		down = new Set();
+		await internalNginx.checkUnresolved();
+		await assertServed([first, saved]);
+	});
+
+	it("keeps the status of a host that was offline before", async () => {
+		const saved = await host(uses("authentik"));
+		down.add("authentik");
+		await internalNginx.reload();
+		await assert.rejects(update(saved, { forward_port: 81, meta: { own: "after" } }));
+		await assertOffline([saved], "authentik");
 	});
 });
 
