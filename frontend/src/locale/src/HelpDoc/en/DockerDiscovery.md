@@ -20,7 +20,8 @@ networks instead. With Compose or in your container manager's web UI:
 3. Set the variables `CONTAINERS=1` and `NETWORKS=1`. Leave everything else at its default
    (denied).
 4. Publish no ports. NPM reaches the proxy over a Docker network.
-5. Put it on a network the NPM container is on (or create one and attach both).
+5. Create a network only for the proxy and NPM and attach both. Any other container on it could
+   read the environment variables (often passwords) of all your containers through the proxy.
 6. Optional: give it the label `npm.hide=true`, so it isn't suggested as a forward host.
 
 ```yaml

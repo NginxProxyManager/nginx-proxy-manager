@@ -62,7 +62,7 @@
 		},
 		"upstreams": {
 			"type": "array",
-			"description": "Reachability of the main forward target and every enabled custom location (proxy hosts) or the forwarding target (TCP streams)",
+			"description": "Reachability of the main forward target and every enabled custom location (proxy hosts) or the forwarding target (TCP streams). Only the first 20 targets are checked",
 			"example": [
 				{
 					"host": "app",

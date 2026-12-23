@@ -22,8 +22,8 @@ Container-Verwaltung:
 3. Die Variablen `CONTAINERS=1` und `NETWORKS=1` setzen. Alles andere auf dem Standard lassen
    (verboten).
 4. Keine Ports veröffentlichen. NPM erreicht den Proxy über ein Docker-Netzwerk.
-5. Ihn in ein Netzwerk hängen, in dem auch der NPM-Container ist (oder eines anlegen und beide
-   anhängen).
+5. Ein Netzwerk nur für den Proxy und NPM anlegen und beide anhängen. Jeder andere Container
+   darin könnte über den Proxy die Umgebungsvariablen (oft Passwörter) all deiner Container lesen.
 6. Optional: das Label `npm.hide=true` setzen, damit er nicht als Ziel-Host vorgeschlagen wird.
 
 ```yaml

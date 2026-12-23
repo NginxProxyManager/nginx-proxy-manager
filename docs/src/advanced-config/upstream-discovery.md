@@ -53,9 +53,10 @@ Disable it with `NPM_DNS_DISCOVERY=false`.
 
 ### Docker containers (Docker API)
 
-With Docker discovery switched on, NPM asks the Docker Engine API which containers share a network
-with it. You get their names, their Compose service names, their exposed (not only published) TCP
-ports and their state.
+With Docker discovery switched on, NPM asks the Docker Engine API which running containers share a
+network with it. You get their names, their Compose service names, their exposed (not only published)
+TCP ports and their state. Stopped containers are not listed: they have no address and Docker's DNS
+doesn't know their name, so nginx couldn't reach them.
 
 NPM only ever sends `GET` requests, and only to `/version`, `/containers/json`,
 `/containers/{id}/json` and `/networks/{id}`. From the answers it keeps only names, ports, state,
@@ -223,8 +224,9 @@ volumes, ports and networks plus the two variables (`docker run -e ...`), then c
 
 Most container managers with a web UI have the same settings under similar names:
 
-1. Create a network for the proxy (an "internal" one if the UI offers that), or use a custom
-   network NPM is already on.
+1. Create a network only for NPM and the proxy (an "internal" one if the UI offers that). Don't
+   reuse a network with other containers: each of them could query the Docker API through the proxy
+   and read, for example, the environment variables (often passwords) of all your containers.
 2. Add a container from the image `tecnativa/docker-socket-proxy`, named for example `socket-proxy`:
    - a volume or path mapping from `/var/run/docker.sock` on the host to `/var/run/docker.sock` in
      the container, read-only,
@@ -234,11 +236,11 @@ Most container managers with a web UI have the same settings under similar names
    - optionally the label `npm.hide=true`.
 3. Edit the NPM container: add the variables `NPM_DOCKER_DISCOVERY=true` and
    `DOCKER_HOST=tcp://socket-proxy:2375` (with the name from step 2), and add the network from step
-   1 as an additional network if NPM isn't on it yet.
+   1 as an additional network.
 4. Save or redeploy the NPM container, so it restarts with the new settings.
 
-If the UI only allows one network per container, put both containers on the same custom network
-instead.
+If the UI only allows one network per container, leave Docker discovery off: the proxy would have to
+join the network of your other containers. Discovery through Docker's DNS works without it.
 
 ##### Alternative image: linuxserver/socket-proxy
 
@@ -302,9 +304,9 @@ an English `message`.
 | DOCKER_HOST "..." is not supported / has an invalid port / must be an absolute unix socket path (`invalid_docker_host`) | `DOCKER_HOST` has a typo; use `tcp://<proxy-name>:2375` (TLS isn't supported) |
 | Unexpected error, followed by the error text, such as `connect EHOSTUNREACH ...` (`failed`) | The error as the system reports it, for example no route to the proxy's address |
 
-A container you expect is missing: check that it shares a network with NPM, that it doesn't have
-`npm.hide=true`, and use the refresh button (results are cached for 30 seconds). New or changed
-labels need a recreated container.
+A container you expect is missing: check that it is running, that it shares a network with NPM, that
+it doesn't have `npm.hide=true`, and use the refresh button (results are cached for 30 seconds). New
+or changed labels need a recreated container.
 
 ## Reachability check
 
