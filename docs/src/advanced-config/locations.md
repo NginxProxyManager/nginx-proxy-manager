@@ -85,8 +85,8 @@ fails together with the new config of the host being saved (for example both cla
 the save fails with scope `host` as a conflict and the other host keeps its file.
 
 At most 10 rounds of repairs run per save or reload (each one blocks other saves while it runs). After that the
-save fails with scope `global` and the message `Too many broken host configs to repair in one go`, and the hosts that
-were not repaired yet keep their files: regenerate all host configs (restart NPM, or run
+save fails with scope `global` and the message `Too many broken host configs to repair in one go`, and all other hosts
+keep the files and the status they had: regenerate all host configs (restart NPM, or run
 `/app/scripts/regenerate-config` in the container), then try again.
 
 Save the affected host again once the cause is fixed.

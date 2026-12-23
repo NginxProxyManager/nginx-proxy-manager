@@ -308,7 +308,13 @@ const describedError = (humanised) => ({
 const unsafeValueDetails = (err) =>
 	err.unsafeField ? { field: err.unsafeField, detail: err.unsafeValue } : { field: null, detail: err.message };
 
-const tooManyBrokenError = () => {
+/**
+ * @param   {Object} repair  see newRepair(). nginx can't load the hosts that were not repaired yet, so it doesn't
+ *                           reload and still serves all of them: what was done to the others is undone
+ * @returns {Promise<errs.NginxConfigError>}
+ */
+const tooManyBrokenError = async (repair) => {
+	await undoRepairs(repair);
 	logger.error(TOO_MANY_BROKEN_HOSTS);
 	return new errs.NginxConfigError(TOO_MANY_BROKEN_HOSTS, {
 		kind: "nginx_config",
@@ -325,12 +331,13 @@ const isTooManyBroken = (err) => err?.details?.reason === "too_many_broken_hosts
  *                                 eg. the startup / reload test, where every repaired host comes from its row
  * @param   {Set<String>} [unresolved]  see below, shared by the operations of a bulk regeneration
  * @returns {{tried: Set<String>, budget: Number, saved: String|null, absent: Set<String>,
- *          previous: Map<String, String>, unresolved: Set<String>, setAside: Set<String>}} the repair state of
+ *          previous: Map<String, String>, unresolved: Set<String>, setAside: Set<String>,
+ *          before: Map<String, Object>, retries: Array}} the repair state of
  *          one operation: the config files already regenerated, how many regenerations are left, the host being
  *          saved, the config files of other hosts that were not on disk before this operation wrote them, the text
  *          of the others before it did, the upstream names that don't resolve (see unresolvedKey(); each nginx -t
- *          waits for DNS again, so a config that uses one is not tested) and those of them healUnresolved() has
- *          handled
+ *          waits for DNS again, so a config that uses one is not tested), those of them healUnresolved() has
+ *          handled, and for undoRepairs() the other hosts as they were and the timers that try them again
  */
 const newRepair = (saved = null, unresolved = new Set()) => ({
 	tried: new Set(),
@@ -340,7 +347,50 @@ const newRepair = (saved = null, unresolved = new Set()) => ({
 	previous: new Map(),
 	unresolved,
 	setAside: new Set(),
+	before: new Map(),
+	retries: [],
 });
+
+/**
+ * Call it before another host's config or status is changed, see undoRepairs()
+ *
+ * @param   {Object} repair  see newRepair()
+ * @param   {String} file    the host's config file
+ * @param   {String} text    its content
+ * @param   {Object} model
+ * @param   {Object} [row]
+ */
+const rememberHost = (repair, file, text, model, row) => {
+	if (!repair.before.has(file)) {
+		repair.before.set(file, { text, previousErr: readFileOrNull(`${file}.err`), model, row });
+	}
+};
+
+/**
+ * Puts the config files and the status of all other hosts back the way they were before the operation
+ *
+ * @param   {Object} repair  see newRepair()
+ * @returns {Promise}
+ */
+const undoRepairs = async (repair) => {
+	repair.retries.forEach(clearTimeout);
+	for (const [file, { text, previousErr, model, row }] of repair.before) {
+		internalNginx.restoreConfig(file, text);
+		internalNginx.restoreConfig(`${file}.err`, previousErr);
+		if (!row) {
+			continue;
+		}
+		try {
+			await model
+				.query()
+				.where("id", row.id)
+				.patch({ meta: row.meta || {} });
+		} catch (err) {
+			logger.error(`Could not restore the status of the host of ${file}: ${err.message}`);
+		}
+	}
+	repair.before.clear();
+};
 
 /**
  * @param   {Object} repair    see newRepair()
@@ -599,6 +649,7 @@ const internalNginx = {
 					repairedFiles(repair, filename),
 					unservedRepairs(repair, filename),
 					repair.previous,
+					repair,
 				);
 			}
 		};
@@ -609,7 +660,9 @@ const internalNginx = {
 		// first, so a later reload can't apply a candidate whose configure failed.
 		const abandon = async (err) => {
 			restorePrevious();
-			await applyOtherRepairs();
+			if (!isTooManyBroken(err)) {
+				await applyOtherRepairs();
+			}
 			if (filename === repair.saved) {
 				err.configureFailed = true;
 			}
@@ -736,8 +789,7 @@ const internalNginx = {
 					break;
 				}
 				if (others.length && heals >= MAX_HEAL_ITERATIONS) {
-					failure = { scope: "global", tooMany: true, parsed: blame.parsed };
-					break;
+					throw await abandon(await tooManyBrokenError(repair));
 				}
 				let healed = false;
 				// a group counts once, see MAX_HEAL_ITERATIONS
@@ -796,8 +848,7 @@ const internalNginx = {
 
 		if (
 			failure &&
-			// no other host causes these
-			!failure.tooMany &&
+			// no other host causes it
 			!failure.unresolved &&
 			opts.protect?.length &&
 			(await causedByProtected({
@@ -834,11 +885,9 @@ const internalNginx = {
 		}
 
 		if (failure) {
-			const error = failure.tooMany
-				? tooManyBrokenError()
-				: failure.conflict
-					? internalNginx.buildConflictError(hostType, host, failure.parsed)
-					: internalNginx.buildConfigError(failure.scope, hostType, host, failure.parsed, configText);
+			const error = failure.conflict
+				? internalNginx.buildConflictError(hostType, host, failure.parsed)
+				: internalNginx.buildConfigError(failure.scope, hostType, host, failure.parsed, configText);
 			if (opts.offlineOnError && failure.scope === "host") {
 				// Bulk mode: don't fail the whole operation because of one host, take it offline instead
 				internalNginx.renameConfigAsErrorSync(filename);
@@ -999,9 +1048,10 @@ const internalNginx = {
 	 * @param   {String[]} [repaired]  the config files of the repaired hosts, see isolateRejectedReload()
 	 * @param   {String[]} [unserved]  those of `repaired` whose file was not on disk before
 	 * @param   {Map<String, String>} [previous]  the text of the others before they were repaired
+	 * @param   {Object}   [repair]    the operation's repair state, see newRepair()
 	 * @returns {Promise}
 	 */
-	applyRepairs: async (hostType, host, repaired = [], unserved = [], previous = new Map()) => {
+	applyRepairs: async (hostType, host, repaired = [], unserved = [], previous = new Map(), repair = newRepair()) => {
 		try {
 			const outcome = await internalNginx.reloadNginx();
 			if (
@@ -1014,6 +1064,9 @@ const internalNginx = {
 			}
 		} catch (err) {
 			logger.error(`${hostLabel(hostType, host)}: could not apply the repairs of other hosts: ${err.message}`);
+			if (isTooManyBroken(err)) {
+				await undoRepairs(repair);
+			}
 		}
 	},
 
@@ -1050,13 +1103,14 @@ const internalNginx = {
 	 *
 	 * @param   {Object}  only       {host_type: [ids]}
 	 * @param   {Number}  [attempt]  the retry attempt this schedules, 1 for the first
+	 * @returns {Object|undefined} the timer
 	 */
 	scheduleRetry: (only, attempt = 1) => {
 		if (attempt > RECONCILE_RETRY_DELAYS.length || !Object.values(only).some((ids) => ids.length)) {
 			return;
 		}
 		// Outside the lock context: the retry has to queue for the lock like any other caller
-		runOutsideLock(() => {
+		return runOutsideLock(() => {
 			const timer = setTimeout(
 				() => {
 					internalNginx.reconcile({ only, attempt });
@@ -1064,6 +1118,7 @@ const internalNginx = {
 				RECONCILE_RETRY_DELAYS[attempt - 1],
 			);
 			timer.unref?.();
+			return timer;
 		});
 	},
 
@@ -1632,12 +1687,14 @@ const internalNginx = {
 			logger.warn(`Could not load ${other.host_type} #${other.host_id}: ${err.message}`);
 		}
 
+		rememberHost(repair, filename, fileText, model, row);
+
 		// Every host gets one regeneration attempt per operation, also when it is found broken while another host
 		// is being regenerated. The protect list keeps the recursion from coming back to a host above it.
 		const mayRegenerate = !repair.tried.has(filename);
 		if (row?.enabled && mayRegenerate) {
 			if (repair.budget <= 0) {
-				throw tooManyBrokenError();
+				throw await tooManyBrokenError(repair);
 			}
 			repair.tried.add(filename);
 			repair.budget--;
@@ -1733,7 +1790,7 @@ const internalNginx = {
 					const meta = internalNginx.buildOfflineMeta(row.meta, error, "Disabled automatically: ");
 					await model.query().where("id", row.id).patch({ meta });
 					if (mayResolveLater(meta)) {
-						internalNginx.scheduleRetry(retryList([other]));
+						repair.retries.push(internalNginx.scheduleRetry(retryList([other])));
 					}
 				}
 				logger.warn(
@@ -1792,6 +1849,7 @@ const internalNginx = {
 				internalNginx.deleteFile(file);
 				continue;
 			}
+			rememberHost(repair, file, text, HOST_MODELS[type], row);
 			let current = text;
 			if (row?.enabled && !repair.tried.has(file)) {
 				repair.tried.add(file);
@@ -1825,7 +1883,9 @@ const internalNginx = {
 			return result;
 		}
 		repair.setAside.add(key);
-		internalNginx.scheduleRetry(retryList(hosts.filter(({ host, error }) => error && host.enabled)));
+		repair.retries.push(
+			internalNginx.scheduleRetry(retryList(hosts.filter(({ host, error }) => error && host.enabled))),
+		);
 		for (const { host_type: type, host, file, error } of hosts) {
 			if (error) {
 				logger.warn(`Disabled the nginx config of ${hostLabel(type, host)}: ${error.message}`);
@@ -2115,7 +2175,7 @@ const internalNginx = {
 				continue;
 			}
 			if (heals >= MAX_HEAL_ITERATIONS) {
-				throw tooManyBrokenError();
+				throw await tooManyBrokenError(repair);
 			}
 			const named = parseManagedFile(parsed.file);
 			let targets = named ? [{ other: named, parsed }] : [];

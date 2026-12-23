@@ -122,6 +122,7 @@ before(() => {
 		if (ids.length) {
 			retries.push({ ids, attempt });
 		}
+		return `retry ${retries.length}`;
 	};
 });
 
@@ -577,6 +578,42 @@ describe("more broken hosts than one operation repairs", () => {
 			);
 		});
 	}
+
+	for (const count of [13, 25]) {
+		it(`leaves ${count} hosts nginx rejects as they are, it still serves all of them`, async () => {
+			const saved = await host("");
+			const broken = await hosts(count, TAMPERED);
+			const files = broken.map(text);
+			for (const run of [() => save(saved, { forward_port: 81 }), () => internalNginx.reload()]) {
+				await assert.rejects(run(), (err) => err.details?.reason === "too_many_broken_hosts");
+				assert.equal(reloads, 0);
+				await assertServed([saved, ...broken]);
+				assert.deepEqual(broken.map(text), files);
+			}
+		});
+	}
+
+	it("puts the hosts it repaired before a rejected save back when the reload finds too many", async () => {
+		const first = await host(TAMPERED);
+		const saved = await host("");
+		const broken = await hosts(12, TAMPERED);
+		await assert.rejects(save(saved, { advanced_config: TAMPERED }), (err) => err.details?.host_id === saved);
+		assert.equal(reloads, 0);
+		await assertServed([first, saved, ...broken]);
+	});
+
+	it("puts hosts back that were set aside for a name, and doesn't try them again later", async (t) => {
+		const saved = await host("");
+		const named = await hosts(2, uses("authentik"));
+		for (let i = 0; i < 12; i++) {
+			await stream("tampered");
+		}
+		down.add("authentik");
+		const clear = t.mock.method(globalThis, "clearTimeout");
+		await assert.rejects(save(saved), (err) => err.details?.reason === "too_many_broken_hosts");
+		await assertServed([saved, ...named]);
+		assert.ok(clear.mock.calls.some(({ arguments: [timer] }) => timer === "retry 1"));
+	});
 
 	it("counts hosts that share a missing certificate once", async () => {
 		const healthy = await host("");

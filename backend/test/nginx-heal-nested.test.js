@@ -112,7 +112,7 @@ describe("healOtherHost repairs nested broken hosts", () => {
 		// B's regeneration finds C, C's finds B's file broken again (it can't be fixed by regenerating)
 		findsBroken[b] = [c];
 		findsBroken[c] = [b];
-		const repair = { tried: new Set(), budget: 10 };
+		const repair = { tried: new Set(), budget: 10, before: new Map(), retries: [] };
 
 		await heal(b, repair);
 
@@ -144,12 +144,14 @@ describe("healOtherHost repairs nested broken hosts", () => {
 
 		await assert.rejects(heal(chain[0]), (err) => err.details?.reason === "too_many_broken_hosts");
 
-		// MAX_HEAL_ITERATIONS (10) regenerations, the next host is left alone
+		// MAX_HEAL_ITERATIONS (10) regenerations, the next host is left alone and nothing of them stays
 		assert.deepEqual(
 			regenerated.map(([id]) => id),
 			chain.slice(0, 10),
 		);
-		assert.equal(fs.existsSync(`${file(chain[10])}.err`), false);
-		assert.equal(await isOffline(chain[10]), false);
+		for (const id of chain) {
+			assert.match(fs.readFileSync(file(id), "utf8"), /tampered/);
+			assert.equal(await isOffline(id), false);
+		}
 	});
 });
