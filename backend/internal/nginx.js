@@ -2462,6 +2462,10 @@ const internalNginx = {
 	 * Each host goes through configure without reloading, a host that nginx rejects is taken
 	 * offline instead of failing the whole operation. The caller reloads nginx afterwards.
 	 *
+	 * An error of one host doesn't stop the others, the first one is thrown at the end. When nginx rejects a
+	 * file that is not a host's (eg. custom/http.conf), the new config stays on disk untested: without it the
+	 * host would be gone, or keep its old access rules, once that file is fixed.
+	 *
 	 * @param   {String}  hostType
 	 * @param   {Array}   hosts
 	 * @returns {Promise}
@@ -2470,6 +2474,7 @@ const internalNginx = {
 		withLock(async () => {
 			const type = internalNginx.getFileFriendlyHostType(hostType);
 			const model = HOST_MODELS[type];
+			let firstError = null;
 			for (const staleHost of hosts || []) {
 				if (!staleHost?.id) {
 					continue;
@@ -2481,15 +2486,30 @@ const internalNginx = {
 				// The rows were loaded before the lock was taken, sometimes minutes before (a certificate
 				// request). Configure from the current row, or a concurrent edit (its locations, its meta)
 				// would be overwritten with the old values.
-				const host = await internalNginx.loadHostRow(type, staleHost.id);
-				if (!host?.enabled) {
-					continue;
+				let host = null;
+				try {
+					host = await internalNginx.loadHostRow(type, staleHost.id);
+					if (!host?.enabled) {
+						continue;
+					}
+					await internalNginx.configureHost(model, type, host, {
+						reload: false,
+						depth: 0,
+						offlineOnError: true,
+					});
+				} catch (err) {
+					firstError = firstError || err;
+					logger.error(`Could not regenerate ${hostLabel(type, host || staleHost)}: ${err.message}`);
+					// configureHost() put the previous file back: a test that still fails is not this host's fault
+					if (err.details?.scope === "global" && !(await internalNginx.runTest()).ok) {
+						await internalNginx.generateConfig(type, host).catch((writeErr) => {
+							logger.error(`Could not write ${hostLabel(type, host)}: ${writeErr.message}`);
+						});
+					}
 				}
-				await internalNginx.configureHost(model, type, host, {
-					reload: false,
-					depth: 0,
-					offlineOnError: true,
-				});
+			}
+			if (firstError) {
+				throw firstError;
 			}
 		}),
 

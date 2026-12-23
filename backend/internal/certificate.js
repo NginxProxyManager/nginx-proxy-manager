@@ -319,21 +319,27 @@ const internalCertificate = {
 				// 2. Disable them in nginx temporarily
 				await internalCertificate.disableInUseHosts(inUseResult);
 
+				// Once certbot has issued the certificate, a failing nginx config is no reason to drop it
+				let issued = false;
+
 				// With DNS challenge no config is needed, so skip 3 and 5.
 				if (certificate.meta?.dns_challenge) {
 					try {
 						await internalNginx.reload();
 						// 4. Request cert
 						await internalCertificate.requestLetsEncryptSslWithDnsChallenge(certificate, user.email);
+						issued = true;
 						await internalNginx.reload();
 						// 6. Re-instate previously disabled hosts
 						await internalCertificate.enableInUseHosts(inUseResult);
 						await internalNginx.reload();
 					} catch (err) {
 						// In the event of failure, revert things and throw err back
-						await internalCertificate.enableInUseHosts(inUseResult);
-						await internalNginx.reload();
-						throw err;
+						await internalCertificate.restoreInUseHosts(inUseResult);
+						if (!issued) {
+							throw err;
+						}
+						logger.error(`Certificate #${certificate.id} was issued, but nginx failed: ${err.message}`);
 					}
 				} else {
 					// 3. Generate the LE config
@@ -343,6 +349,7 @@ const internalCertificate = {
 						setTimeout(() => {}, 5000);
 						// 4. Request cert
 						await internalCertificate.requestLetsEncryptSsl(certificate, user.email);
+						issued = true;
 						// 5. Remove LE config
 						await internalNginx.deleteLetsEncryptRequestConfig(certificate);
 						await internalNginx.reload();
@@ -352,9 +359,11 @@ const internalCertificate = {
 					} catch (err) {
 						// In the event of failure, revert things and throw err back
 						await internalNginx.deleteLetsEncryptRequestConfig(certificate);
-						await internalCertificate.enableInUseHosts(inUseResult);
-						await internalNginx.reload();
-						throw err;
+						await internalCertificate.restoreInUseHosts(inUseResult);
+						if (!issued) {
+							throw err;
+						}
+						logger.error(`Certificate #${certificate.id} was issued, but nginx failed: ${err.message}`);
 					}
 				}
 
@@ -1475,11 +1484,36 @@ const internalCertificate = {
 			release();
 		}
 		if (inUseResult?.total_count) {
+			let firstError = null;
 			for (const hostType of IN_USE_HOST_TYPES) {
 				const hosts = inUseResult[`${hostType}s`];
 				if (hosts?.length) {
-					await internalNginx.bulkGenerateConfigs(hostType, hosts);
+					try {
+						await internalNginx.bulkGenerateConfigs(hostType, hosts);
+					} catch (err) {
+						firstError = firstError || err;
+					}
 				}
+			}
+			if (firstError) {
+				throw firstError;
+			}
+		}
+	},
+
+	/**
+	 * enableInUseHosts() and a reload after a failed request. Never throws, so the caller can report the error
+	 * that made the request fail.
+	 *
+	 * @param   {Object}  inUseResult
+	 * @returns {Promise}
+	 */
+	restoreInUseHosts: async (inUseResult) => {
+		for (const step of [() => internalCertificate.enableInUseHosts(inUseResult), () => internalNginx.reload()]) {
+			try {
+				await step();
+			} catch (err) {
+				logger.error(`Could not restore the hosts of a certificate request: ${err.message}`);
 			}
 		}
 	},

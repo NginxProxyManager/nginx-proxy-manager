@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, afterEach, before, it } from "node:test";
+import { after, afterEach, before, describe, it } from "node:test";
 import { access, db, load, ts } from "./support/backend.js";
 
 const internalNginx = await load("internal/nginx.js");
@@ -26,7 +26,9 @@ const STUBBED = [
 	"generateLetsEncryptRequestConfig",
 	"deleteLetsEncryptRequestConfig",
 ];
-const CERT_STUBBED = ["requestLetsEncryptSsl", "getCertificateInfoFromFile"];
+const CERT_STUBBED = ["requestLetsEncryptSsl", "requestLetsEncryptSslWithDnsChallenge", "getCertificateInfoFromFile"];
+// nginx -t fails for a file that belongs to no host
+let snippetBroken = false;
 
 before(() => {
 	for (const type of ["proxy_host", "redirection_host", "dead_host", "stream"]) {
@@ -47,13 +49,18 @@ before(() => {
 	}
 	real.audit = internalAuditLog.add;
 	internalAuditLog.add = async () => {};
-	internalNginx.test = async () => {};
-	internalNginx.generateConfig = async (_hostType, host) => {
+	internalNginx.test = async () => {
+		if (snippetBroken) {
+			throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
+		}
+	};
+	internalNginx.generateConfig = async (hostType, host) => {
 		const text = `server {\n  # host ${host.id}\n}\n`;
-		fs.writeFileSync(conf(host.id), text);
+		fs.writeFileSync(internalNginx.getConfigName(hostType, host.id), text);
 		return text;
 	};
 	internalNginx.reloadNginx = async () => {
+		await internalNginx.testAndHeal();
 		return { confirmed: true };
 	};
 	internalNginx.reload = () => internalNginx.withLock(() => internalNginx.reloadNginx());
@@ -78,10 +85,13 @@ after(async () => {
 });
 
 afterEach(async () => {
-	for (const name of real.readdirSync(join(root, "data/nginx/proxy_host"))) {
-		real.rmSync(join(root, "data/nginx/proxy_host", name));
+	snippetBroken = false;
+	for (const type of ["proxy_host", "redirection_host"]) {
+		for (const name of real.readdirSync(join(root, "data/nginx", type))) {
+			real.rmSync(join(root, "data/nginx", type, name));
+		}
+		await db(type).delete();
 	}
-	await db("proxy_host").delete();
 	await db("certificate").delete();
 	await db("user").where("id", 1).update({ email: "admin@example.com" });
 });
@@ -110,11 +120,11 @@ const host = async (domain) => {
 };
 const onDisk = (id) => fs.existsSync(conf(id));
 
-const createCertificate = (domain) =>
+const createCertificate = (domain, meta = {}) =>
 	internalCertificate.create(access, {
 		provider: "letsencrypt",
-		domain_names: [domain],
-		meta: {},
+		domain_names: [domain].flat(),
+		meta,
 	});
 
 it("the startup reconcile and a bulk regeneration leave a host alone while its certificate is requested", async () => {
@@ -178,4 +188,92 @@ it("keeps a host suspended until every request that suspended it is done", () =>
 	assert.equal(internalNginx.isSuspended("proxy_host", 99), true);
 	second();
 	assert.equal(internalNginx.isSuspended("proxy_host", 99), false);
+});
+
+describe("when nginx rejects the shared config", () => {
+	const DOMAINS = ["one.example.com", "two.example.com", "old.example.com"];
+	const REDIRECTION = "/data/nginx/redirection_host/1.conf";
+	const hosts = async () => {
+		const ids = [await host(DOMAINS[0]), await host(DOMAINS[1])];
+		await db("redirection_host").insert({
+			id: 1,
+			owner_user_id: 1,
+			enabled: 1,
+			meta: "{}",
+			domain_names: JSON.stringify([DOMAINS[2]]),
+			forward_domain_name: "new.example.com",
+			advanced_config: "",
+			...ts,
+		});
+		fs.writeFileSync(REDIRECTION, "server {\n}\n");
+		return ids;
+	};
+	const assertAllBack = (ids) => {
+		for (const id of ids) {
+			assert.equal(onDisk(id), true, `proxy host ${id} has its config`);
+			assert.equal(internalNginx.isSuspended("proxy_host", id), false);
+		}
+		assert.equal(fs.existsSync(REDIRECTION), true, "the redirection host has its config");
+		assert.equal(internalNginx.isSuspended("redirection_host", 1), false);
+	};
+	const certificates = () => db("certificate").select();
+
+	it("puts the hosts back and reports the certbot error when the config broke during the request", async () => {
+		const ids = await hosts();
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			snippetBroken = true;
+			throw new Error("certbot failed");
+		};
+		await assert.rejects(createCertificate(DOMAINS), /certbot failed/);
+		assertAllBack(ids);
+		assert.equal((await certificates()).length, 0);
+	});
+
+	it("puts the hosts back when the config was broken before the request", async () => {
+		const ids = await hosts();
+		snippetBroken = true;
+		let requested = false;
+		internalCertificate.requestLetsEncryptSsl = async () => {
+			requested = true;
+		};
+		await assert.rejects(createCertificate(DOMAINS), /custom\/http\.conf/);
+		assert.equal(requested, false);
+		assertAllBack(ids);
+		assert.equal((await certificates()).length, 0);
+	});
+
+	for (const [challenge, method, meta] of [
+		["HTTP", "requestLetsEncryptSsl", {}],
+		["DNS", "requestLetsEncryptSslWithDnsChallenge", { dns_challenge: true }],
+	]) {
+		it(`keeps a certificate that was issued with the ${challenge} challenge before the config broke`, async () => {
+			const ids = await hosts();
+			internalCertificate[method] = async () => {
+				snippetBroken = true;
+			};
+			const created = await createCertificate(DOMAINS, meta);
+			const rows = await certificates();
+			assert.deepEqual(
+				rows.map((row) => row.id),
+				[created.id],
+			);
+			assert.match(`${rows[0].expires_on}`, /^202[78]-/);
+			assertAllBack(ids);
+		});
+	}
+
+	it("a bulk regeneration writes every host and still reports the error", async () => {
+		const ids = await hosts();
+		snippetBroken = true;
+		await assert.rejects(
+			internalNginx.bulkGenerateConfigs(
+				"proxy_host",
+				ids.map((id) => ({ id })),
+			),
+			/custom\/http\.conf/,
+		);
+		for (const id of ids) {
+			assert.match(fs.readFileSync(conf(id), "utf8"), new RegExp(`# host ${id}\n`));
+		}
+	});
 });
