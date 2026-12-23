@@ -1922,7 +1922,8 @@ const internalNginx = {
 
 	/**
 	 * The states for a config that is written without asking nginx about each location: one that nginx rejected
-	 * before stays set aside.
+	 * before stays set aside, for a name as long as that doesn't resolve. DNS alone doesn't tell, nginx also knows
+	 * the names of `upstream` blocks: a location that isn't a placeholder (it has a mode) works.
 	 *
 	 * @param   {Object}   host          with its stored meta
 	 * @param   {Function} modeResolver
@@ -1930,9 +1931,12 @@ const internalNginx = {
 	 */
 	storedLocationStates: async (host, modeResolver) => {
 		const states = await internalNginx.computeLocationStates(host, modeResolver);
-		for (const { index, path, status, code, params, message } of host.meta?.nginx_locations || []) {
+		for (const { index, path, status, mode, code, params, message } of host.meta?.nginx_locations || []) {
 			const state = states?.[index];
-			if (status === "quarantined" && state?.mode && state.path === path) {
+			const aside =
+				status === "quarantined" ||
+				(status === "unresolved" && !mode && !(await modeResolver.resolves(params.host)));
+			if (aside && state?.mode && state.path === path) {
 				Object.assign(state, { status, mode: null, code, params, message, stub: code !== "omitted" });
 			}
 		}
@@ -2151,10 +2155,6 @@ const internalNginx = {
 				return internalNginx.loadHostRow(host_type, host_id);
 			}),
 		);
-		const gone = await notResolving(
-			rows.flatMap((row) => unresolvedNames(row?.meta)),
-			repair.modeResolver,
-		);
 		const hosts = [];
 		const restore = [];
 		for (const [i, { file, text }] of configs.entries()) {
@@ -2176,21 +2176,14 @@ const internalNginx = {
 				if (!repair.previous.has(file) && !repair.absent.has(file)) {
 					repair.previous.set(file, text);
 				}
-				// its placeholders for other names stay, otherwise nginx would have to find each of them again
-				const keys = new Set([
-					...repair.unresolved,
-					...unresolvedNames(row.meta)
-						.map((stored) => stored.toLowerCase())
-						.filter((stored) => gone.has(stored))
-						.map((stored) => upstreamKey(file, stored)),
-				]);
 				try {
+					// its placeholders for other names stay, otherwise nginx would have to find each of them again
 					states = await internalNginx.storedLocationStates(row, repair.modeResolver);
 					({ text: current, failed } = await internalNginx.generateResolvable(
 						type,
 						row,
 						states,
-						keys,
+						repair.unresolved,
 						repair.modeResolver,
 					));
 				} catch (err) {
@@ -3315,7 +3308,7 @@ const internalNginx = {
 						.filter((state) => state.mode === "static")
 						.map((state) => prepareLocation(host.locations[state.index]).forward_host)
 						.filter((name) => !isVariableHost(name));
-					const names = await notResolving([...unresolvedNames(host.meta), ...forwardHosts], modeResolver);
+					const names = await notResolving(forwardHosts, modeResolver);
 					const keys = [...names].map((name) => upstreamKey(filename, name));
 					await internalNginx.generateResolvable(type, host, states, keys, modeResolver);
 				}

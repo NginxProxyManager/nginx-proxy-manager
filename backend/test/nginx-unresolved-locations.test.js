@@ -373,6 +373,24 @@ describe("a location next to an upstream name that nginx knows in another place"
 			assert.deepEqual(await states(named), ["ok"]);
 		}
 	});
+
+	it("stays when DNS doesn't have the name of an http upstream block", async () => {
+		upstreams.add("pool");
+		down.add("pool");
+		const saved = await host();
+		// the first one is resolved per request, which finds the upstream block as well
+		const named = await host(
+			[location("/pool/", "pool", ""), location("/auth/", "authentik")],
+			"location /o/ { proxy_pass http://pool; }",
+		);
+		await save(named);
+		down.add("authentik");
+		await save(saved);
+		const { meta } = await row(named);
+		assert.equal(meta.nginx_online, true, meta.nginx_err);
+		assert.match(text(named), /proxy_pass http:\/\/pool;/);
+		assert.match(block(named, 1), /return 502;/);
+	});
 });
 
 describe("a rejected save of a host with a location on an upstream that doesn't resolve", () => {
