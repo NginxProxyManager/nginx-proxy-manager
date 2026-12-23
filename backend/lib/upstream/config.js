@@ -8,6 +8,8 @@
 const DEFAULT_DOCKER_HOST = "unix:///var/run/docker.sock";
 const DEFAULT_HEALTH_INTERVAL = 60;
 const MIN_HEALTH_INTERVAL = 10;
+// setTimeout fires right away for a delay above 2^31 - 1 ms
+const MAX_HEALTH_INTERVAL = Math.floor((2 ** 31 - 1) / 1000);
 
 const toBool = (v) => /^(1|true|yes|on)$/i.test(`${v ?? ""}`.trim());
 
@@ -69,7 +71,7 @@ const getHealthInterval = () => {
 	if (value === 0) {
 		return 0;
 	}
-	return Math.max(MIN_HEALTH_INTERVAL, value);
+	return Math.min(MAX_HEALTH_INTERVAL, Math.max(MIN_HEALTH_INTERVAL, value));
 };
 
 export {

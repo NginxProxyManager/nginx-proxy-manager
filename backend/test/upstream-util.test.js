@@ -228,4 +228,11 @@ describe("config", () => {
 		withEnv({ NPM_UPSTREAM_HEALTH_INTERVAL: "abc" }, () => assert.equal(getHealthInterval(), 60));
 		withEnv({ NPM_UPSTREAM_HEALTH_INTERVAL: "300" }, () => assert.equal(getHealthInterval(), 300));
 	});
+
+	it("keeps the interval within what setTimeout can wait", () => {
+		withEnv({ NPM_UPSTREAM_HEALTH_INTERVAL: "2592000" }, () => {
+			const ms = getHealthInterval() * 1000;
+			assert.ok(ms > 0 && ms <= 2 ** 31 - 1, `${ms} ms`);
+		});
+	});
 });
