@@ -168,6 +168,15 @@ By default, NPM fetches IP ranges from CloudFront and Cloudflare during applicat
       IP_RANGES_FETCH_ENABLED: 'false'
 ```
 
+## Backend memory limit
+
+The backend restarts itself when it uses more than 320 MB of memory, so that it can't take memory that nginx needs. Your proxy hosts keep working while it restarts. If you have a very large number of hosts and the backend log shows that the limit was reached, you can raise it, or use `0` to turn it off:
+
+```yml
+    environment:
+      BACKEND_MEMORY_LIMIT_MB: '512'
+```
+
 ## Custom Nginx Configurations
 
 If you are a more advanced user, you might be itching for extra Nginx customizability.

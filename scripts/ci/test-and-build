@@ -3,7 +3,7 @@
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$DIR/../.common.sh"
 
-TESTING_IMAGE=nginxproxymanager/nginx-full:certbot-node
+TESTING_IMAGE=oven/bun:1.5-slim
 docker pull "${TESTING_IMAGE}"
 
 # Test
@@ -12,7 +12,7 @@ docker run --rm \
 	-v "$(pwd)/backend:/app" \
 	-w /app \
 	"${TESTING_IMAGE}" \
-	sh -c 'yarn install && yarn lint . && yarn test && rm -rf node_modules'
+	sh -c 'bun install --frozen-lockfile && bun run lint . && bun run validate-schema && bun test test/ && rm -rf node_modules'
 echo -e "${BLUE}❯ ${GREEN}Testing Complete${RESET}"
 
 # Build

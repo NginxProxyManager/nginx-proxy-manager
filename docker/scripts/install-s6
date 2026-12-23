@@ -29,6 +29,6 @@ curl -L -o "/tmp/s6-overlay-${S6_ARCH}.tar.xz" "https://github.com/just-containe
 tar -C / -Jxpf '/tmp/s6-overlay-noarch.tar.xz'
 tar -C / -Jxpf "/tmp/s6-overlay-${S6_ARCH}.tar.xz"
 
-rm -rf "/tmp/s6-overlay-${S6_ARCH}.tar.xz"
+rm -rf '/tmp/s6-overlay-noarch.tar.xz' "/tmp/s6-overlay-${S6_ARCH}.tar.xz"
 
 echo -e "${BLUE}❯ ${GREEN}S6-overlay install Complete${RESET}"

@@ -1,4 +1,4 @@
-#!/usr/bin/node
+#!/usr/bin/env bun
 
 // Usage:
 //   Install all plugins defined in `../certbot/dns-plugins.json`:

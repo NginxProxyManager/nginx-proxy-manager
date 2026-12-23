@@ -8,10 +8,10 @@
 	"type": "module",
 	"scripts": {
 		"lint": "biome lint",
-		"test": "node --test test/",
+		"test": "bun test test/",
 		"prettier": "biome format --write .",
-		"validate-schema": "node validate-schema.js",
-		"regenerate-config": "node scripts/regenerate-config"
+		"validate-schema": "bun validate-schema.js",
+		"regenerate-config": "bun scripts/regenerate-config"
 	},
 	"dependencies": {
 		"@apidevtools/json-schema-ref-parser": "^16.1.8",
