@@ -5,26 +5,11 @@ import {
 	verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
 import errs from "../lib/error.js";
+import { getRP } from "../lib/webauthn-rp.js";
 import authModel from "../models/auth.js";
 import TokenModel from "../models/token.js";
 import userModel from "../models/user.js";
 import webauthnCredentialModel from "../models/webauthn_credential.js";
-
-/**
- * Derive WebAuthn relying party settings from the request.
- * Environment variables override auto-detection if set.
- *
- * @param   {Object}  req  Express request object
- * @returns {{ rpID: string, rpName: string, origin: string }}
- */
-const getRP = (req) => {
-	const rpID = process.env.WEBAUTHN_RP_ID || req.hostname;
-	const rpName = process.env.WEBAUTHN_RP_NAME || "Nginx Proxy Manager";
-	const origin = process.env.WEBAUTHN_ORIGIN
-		|| req.get("origin")
-		|| `${req.protocol}://${req.get("host")}`;
-	return { rpID, rpName, origin };
-};
 
 /**
  * Generate registration options, and the token that carries their challenge to the verify step
