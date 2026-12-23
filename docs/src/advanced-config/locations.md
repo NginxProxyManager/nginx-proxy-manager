@@ -288,18 +288,23 @@ Save the affected host again once the cause is fixed.
 
 nginx looks up every upstream name that is written out in a config (`proxy_pass http://authentik:9000;`) when it loads
 the config, and rejects all of it when one can't be resolved, for example because that container is stopped for a
-moment. The next save, delete or reload then takes every host whose own config names it offline
-(`host "authentik" could not be resolved`), in one go and without counting towards the 10 rounds of repairs, so that
-other hosts can still be changed. Saving a host that names it itself fails, and the other hosts are left alone.
+moment. The next save, delete or reload then handles all hosts that name it in one go, without counting towards the 10
+rounds of repairs, so that other hosts can still be changed:
 
-These hosts come back without a save: NPM looks up the name every 30 seconds for as long as it takes, and writes the
-hosts again when it resolves.
+- A custom location that uses the name answers `502`, the rest of its host stays online (status **unresolved**, see
+  [Location statuses](#location-statuses)).
+- A host whose own advanced configuration names it, or a stream to it, goes offline
+  (`host "authentik" could not be resolved`). Saving such a host fails, and the other hosts are left alone.
+
+Both come back without a save: NPM looks up the name every 30 seconds for as long as it takes, and writes the hosts
+again when it resolves.
 
 When a file that isn't a host's names the upstream, for example a snippet, no host is taken offline and the save fails
 with scope `global`.
 
-To keep a host online while its upstream is down, use a variable: nginx then looks the name up for each request, and
-only answers `502` for that location. Write no path after the port, nginx then passes the request's own path on.
+To keep a host online while an upstream in its advanced configuration is down, use a variable: nginx then looks the name
+up for each request, and only answers `502` for that location. Write no path after the port, nginx then passes the
+request's own path on.
 
 ```nginx
 location /outpost.goauthentik.io {

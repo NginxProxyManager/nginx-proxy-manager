@@ -32,8 +32,14 @@ const mentionsPath = (configText, path) =>
 		statement.tokens.some((token) => token.includes(path)),
 	);
 
-// nginx keeps the upstreams of the http and the stream block apart: an `upstream` block in one of them gives the
-// name a meaning there, the other one still has to look it up
+/**
+ * nginx keeps the upstreams of the http and the stream block apart: an `upstream` block in one of them gives the
+ * name a meaning there, the other one still has to look it up
+ *
+ * @param   {String} file  the config file that uses the name
+ * @param   {String} name  lower case
+ * @returns {String} eg. "http app"
+ */
 const upstreamKey = (file, name) => `${parseManagedFile(file)?.host_type === "stream" ? "stream" : "http"} ${name}`;
 
 /**
@@ -318,4 +324,5 @@ export {
 	regenerateOrDisable,
 	unresolvedIn,
 	unresolvedKey,
+	upstreamKey,
 };

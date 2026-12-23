@@ -17,6 +17,7 @@ import {
 	regenerateOrDisable,
 	unresolvedIn,
 	unresolvedKey,
+	upstreamKey,
 } from "../lib/nginx-blame.js";
 import {
 	capitalise,
@@ -353,16 +354,23 @@ const isTooManyBroken = (err) => err?.details?.reason === "too_many_broken_hosts
  *                                 eg. the startup / reload test, where every repaired host comes from its row
  * @param   {Set<String>} [unresolved]  see below, shared by the operations of a bulk regeneration
  * @param   {Number}      [limit]  how many repairs of other hosts it may take
+ * @param   {Function}    [modeResolver]  see createModeResolver(), shared like `unresolved`
  * @returns {{tried: Set<String>, limit: Number, budget: Number, saved: String|null, absent: Set<String>,
  *          previous: Map<String, String>, unresolved: Set<String>, setAside: Set<String>,
- *          before: Map<String, Object>, retries: Array}} the repair state of
- *          one operation: the config files already regenerated, how many regenerations are left, the host being
- *          saved, the config files of other hosts that were not on disk before this operation wrote them, the text
- *          of the others before it did, the upstream names that don't resolve (see unresolvedKey(); each nginx -t
- *          waits for DNS again, so a config that uses one is not tested), those of them healUnresolved() has
- *          handled, and for undoRepairs() the other hosts as they were and the timers that try them again
+ *          before: Map<String, Object>, retries: Array, modeResolver: Function}} the repair state of
+ *          one operation: the config files healOtherHost() has regenerated, how many regenerations are left, the
+ *          host being saved, the config files of other hosts that were not on disk before this operation wrote them,
+ *          the text of the others before it did, the upstream names that don't resolve (see unresolvedKey(); each
+ *          nginx -t waits for DNS again, so a config that uses one is not tested), those of them healUnresolved()
+ *          has handled, for undoRepairs() the other hosts as they were and the timers that try them again, and the
+ *          DNS cache
  */
-const newRepair = (saved = null, unresolved = new Set(), limit = MAX_HEAL_ITERATIONS) => ({
+const newRepair = (
+	saved = null,
+	unresolved = new Set(),
+	limit = MAX_HEAL_ITERATIONS,
+	modeResolver = createModeResolver(),
+) => ({
 	tried: new Set(),
 	limit,
 	budget: limit,
@@ -373,6 +381,7 @@ const newRepair = (saved = null, unresolved = new Set(), limit = MAX_HEAL_ITERAT
 	setAside: new Set(),
 	before: new Map(),
 	retries: [],
+	modeResolver,
 });
 
 /**
@@ -425,11 +434,22 @@ const includesFiles = (advancedConfig) =>
 	scanNginxConfig(advancedConfig).statements.some((statement) => statement.tokens[0] === "include");
 
 /**
+ * @param   {String[]} names
+ * @param   {Function} modeResolver  see createModeResolver()
+ * @returns {Promise<Set<String>>} those that don't resolve
+ */
+const notResolving = async (names, modeResolver) => {
+	const found = await Promise.all(names.map((name) => modeResolver.resolves(name)));
+	return new Set(names.filter((_name, i) => !found[i]).map((name) => name.toLowerCase()));
+};
+
+/**
  * @param   {Object} repair    see newRepair()
  * @param   {String} filename  config file of the host being configured
  * @returns {String[]} the config files of other hosts that this operation regenerated
  */
-const repairedFiles = (repair, filename) => [...repair.tried].filter((file) => file !== filename);
+const repairedFiles = (repair, filename) =>
+	[...repair.previous.keys(), ...repair.absent].filter((file) => file !== filename);
 
 /**
  * @param   {Object} repair    see newRepair()
@@ -660,17 +680,15 @@ const internalNginx = {
 		const previous = readFileOrNull(filename);
 		// A config kept aside for inspection survives a failed attempt
 		const previousErr = readFileOrNull(`${filename}.err`);
-		const modeResolver = opts.modeResolver || createModeResolver();
-
 		const restorePrevious = () => {
 			internalNginx.restoreConfig(filename, previous);
 			internalNginx.restoreConfig(`${filename}.err`, previousErr);
 		};
 
-		let states = null;
-		if (hostType === "proxy_host" && Array.isArray(host.locations) && host.locations.length) {
-			states = await internalNginx.computeLocationStates(host, modeResolver);
-		}
+		// Without a repair state this is the top of the operation: the host being saved
+		const repair = opts.repair || newRepair(filename, opts.unresolved, opts.repairLimit, opts.modeResolver);
+		const { modeResolver } = repair;
+		const states = await internalNginx.computeLocationStates(host, modeResolver);
 
 		// Each location can be replaced three times (unresolved, stub, then omitted)
 		const maxQuarantines = (host.locations?.length || 0) * 3 + EXTRA_CONFIGURE_ITERATIONS;
@@ -678,8 +696,6 @@ const internalNginx = {
 		let heals = 0;
 		// other hosts were repaired or set aside
 		let repaired = false;
-		// Without a repair state this is the top of the operation: the host being saved
-		const repair = opts.repair || newRepair(filename, opts.unresolved, opts.repairLimit);
 		if (previous === null && filename !== repair.saved) {
 			// Regenerated on behalf of another host: nginx can't run a config that was not on disk
 			repair.absent.add(filename);
@@ -768,8 +784,15 @@ const internalNginx = {
 				break;
 			}
 
+			let known = null;
 			try {
-				configText = await internalNginx.generateConfig(hostType, host, { locationStates: states, modeResolver });
+				({ text: configText, failed: known } = await internalNginx.generateResolvable(
+					hostType,
+					host,
+					states,
+					repair.unresolved,
+					modeResolver,
+				));
 			} catch (err) {
 				if (err.unsafeNginxValue && !opts.dryRun) {
 					// A stored value that could add nginx directives (saved before the API refused such values, see
@@ -792,7 +815,6 @@ const internalNginx = {
 			}
 
 			const own = { file: filename, text: configText };
-			const known = [...repair.unresolved].map((key) => unresolvedIn(own, key)).find(Boolean);
 			const result = known ? { ok: false, parsed: known } : tested || (await internalNginx.runTest(own));
 			tested = null;
 			if (result.ok) {
@@ -831,7 +853,7 @@ const internalNginx = {
 					opts.protect?.includes(repair.saved) &&
 					unresolvedIn({ file: repair.saved, text: readFileOrNull(repair.saved) }, unresolved);
 				if (saved) {
-					// The host being saved uses the name, that save must fail
+					// The host being saved uses the name: its own configureHost() goes on without it or fails the save
 					failure = { scope: "host", parsed: saved, namesProtected: true };
 					break;
 				}
@@ -914,6 +936,7 @@ const internalNginx = {
 				let healed = false;
 				// a group counts once, see MAX_HEAL_ITERATIONS
 				const { budget } = repair;
+				const tried = new Set(repair.tried);
 				try {
 					for (const other of others) {
 						repair.budget = budget;
@@ -948,11 +971,15 @@ const internalNginx = {
 					}
 					// Others may have been set aside before it failed, nginx still serves those until it is reloaded
 					repaired ||= [...repair.before].some(([file, { text }]) => readFileOrNull(file) !== text);
+					if (err.parsed?.file === filename && unresolvedUpstream(err.parsed.message)) {
+						// Not a conflict, this host itself uses a name that doesn't resolve. That is known now: go on
+						// without it (or fail for it), and repair the other host then.
+						Object.assign(repair, { budget, tried });
+						continue;
+					}
 					// Regenerating the other host failed because of this host's new config: this change conflicts
 					// with it. The other host keeps its file, nothing is disabled.
-					// Not a conflict when the saved host itself uses a name that doesn't resolve.
-					const ownName = err.parsed?.file === filename && unresolvedUpstream(err.parsed.message);
-					failure = { scope: "host", parsed: err.parsed, conflict: !ownName };
+					failure = { scope: "host", parsed: err.parsed, conflict: true };
 					break;
 				}
 				if (healed) {
@@ -1037,10 +1064,7 @@ const internalNginx = {
 			throw error;
 		}
 
-		const meta = internalNginx.buildOnlineMeta(host.meta);
-		if (hostType === "proxy_host") {
-			meta.nginx_locations = states ? states.map(publicLocationState) : [];
-		}
+		const meta = internalNginx.buildOnlineMeta(host.meta, hostType === "proxy_host" ? states || [] : null);
 		for (const key of unresolvedTried.keys()) {
 			const [type, id, name] = key.split(" ");
 			if (type === hostType && id === `${host.id}` && !unresolvedNames(meta).includes(name)) {
@@ -1813,9 +1837,12 @@ const internalNginx = {
 	/**
 	 * @param   {Object}   host
 	 * @param   {Function} modeResolver
-	 * @returns {Promise<Array>}
+	 * @returns {Promise<Array|null>}  null for a host without custom locations
 	 */
-	computeLocationStates: (host, modeResolver) => {
+	computeLocationStates: async (host, modeResolver) => {
+		if (!Array.isArray(host.locations) || !host.locations.length) {
+			return null;
+		}
 		// the files included by the advanced configs are read once per call
 		const includes = createIncludeReader();
 		return Promise.all(
@@ -1892,6 +1919,51 @@ const internalNginx = {
 		}
 
 		return false;
+	},
+
+	/**
+	 * The states for a config that is written without asking nginx about each location: one that nginx rejected
+	 * before stays set aside.
+	 *
+	 * @param   {Object}   host          with its stored meta
+	 * @param   {Function} modeResolver
+	 * @returns {Promise<Array|null>}
+	 */
+	storedLocationStates: async (host, modeResolver) => {
+		const states = await internalNginx.computeLocationStates(host, modeResolver);
+		for (const { index, path, status, code, params, message } of host.meta?.nginx_locations || []) {
+			const state = states?.[index];
+			if (status === "quarantined" && state?.mode && state.path === path) {
+				Object.assign(state, { status, mode: null, code, params, message, stub: code !== "omitted" });
+			}
+		}
+		return states;
+	},
+
+	/**
+	 * Writes a host's config with a placeholder for every location that uses one of the names nginx can't resolve.
+	 *
+	 * @param   {String}      hostType
+	 * @param   {Object}      host
+	 * @param   {Array|null}  states        from computeLocationStates(), changed in place
+	 * @param   {Iterable<String>} unresolved  the names, see unresolvedKey()
+	 * @param   {Function}    modeResolver
+	 * @returns {Promise<{text: String, failed: Object|null}>} the config, and the error nginx has for it when it
+	 *          uses one of the names outside of its locations, see unresolvedIn()
+	 */
+	generateResolvable: async (hostType, host, states, unresolved, modeResolver) => {
+		const file = internalNginx.getConfigName(hostType, host.id);
+		for (;;) {
+			const text = await internalNginx.generateConfig(hostType, host, { locationStates: states, modeResolver });
+			const errors = [...unresolved].map((key) => unresolvedIn({ file, text }, key)).filter(Boolean);
+			const inLocation = errors.filter((error) => {
+				const state = states?.[describeConfigLine(text, error.line).location_index];
+				return state?.mode && internalNginx.quarantineLocation(state, error);
+			});
+			if (!inLocation.length) {
+				return { text, failed: errors[0] || null };
+			}
+		}
 	},
 
 	/**
@@ -2049,8 +2121,9 @@ const internalNginx = {
 	/**
 	 * nginx can't resolve an upstream name, typically of a container that is stopped for a moment. Other than for
 	 * healOtherHost(), all hosts that use the name are handled at once and followed by a single test, which would
-	 * wait for DNS again as long as one of them is left: the enabled ones are regenerated from their rows, and
-	 * those that still use the name are set aside, offline until it resolves (see checkUnresolved()).
+	 * wait for DNS again as long as one of them is left: the enabled ones are regenerated from their rows, with a
+	 * placeholder for the custom locations that use the name. Those that still use it, eg. in their own advanced
+	 * config, are set aside, offline until it resolves (see checkUnresolved()).
 	 *
 	 * When a file that isn't a host's uses the name as well (eg. a snippet), nginx fails without these hosts too:
 	 * they keep their files, and the caller handles that error.
@@ -2067,6 +2140,7 @@ const internalNginx = {
 		if (!parseManagedFile(parsed.file) || repair.setAside.has(key)) {
 			return null;
 		}
+		repair.unresolved.add(key);
 		const configs = internalNginx
 			.listManagedFiles()
 			.filter((config) => config.file !== own?.file && unresolvedIn(config, key));
@@ -2081,6 +2155,10 @@ const internalNginx = {
 				return internalNginx.loadHostRow(host_type, host_id);
 			}),
 		);
+		const gone = await notResolving(
+			rows.flatMap((row) => unresolvedNames(row?.meta)),
+			repair.modeResolver,
+		);
 		const hosts = [];
 		const restore = [];
 		for (const [i, { file, text }] of configs.entries()) {
@@ -2089,18 +2167,36 @@ const internalNginx = {
 			const { host_type: type, host_id: id } = managed;
 			const previousErr = readFileOrNull(`${file}.err`);
 			if (protect.includes(file)) {
-				// It is being regenerated further up, which writes it again and takes it offline
+				// It is being regenerated further up, which writes it again without the name or takes it offline
 				restore.push({ file, text, previousErr });
 				internalNginx.deleteFile(file);
 				continue;
 			}
 			rememberHost(repair, file, text, HOST_MODELS[type], row);
+			let states = null;
 			let current = text;
-			if (row?.enabled && !repair.tried.has(file)) {
-				repair.tried.add(file);
-				repair.previous.set(file, text);
+			let failed = unresolvedIn({ file, text }, key);
+			if (row?.enabled) {
+				if (!repair.previous.has(file) && !repair.absent.has(file)) {
+					repair.previous.set(file, text);
+				}
+				// its placeholders for other names stay, otherwise nginx would have to find each of them again
+				const keys = new Set([
+					...repair.unresolved,
+					...unresolvedNames(row.meta)
+						.map((stored) => stored.toLowerCase())
+						.filter((stored) => gone.has(stored))
+						.map((stored) => upstreamKey(file, stored)),
+				]);
 				try {
-					current = await internalNginx.generateConfig(type, row);
+					states = await internalNginx.storedLocationStates(row, repair.modeResolver);
+					({ text: current, failed } = await internalNginx.generateResolvable(
+						type,
+						row,
+						states,
+						keys,
+						repair.modeResolver,
+					));
 				} catch (err) {
 					if (err.unsafeNginxValue) {
 						await internalNginx.takeUnsafeHostOffline(HOST_MODELS[type], type, row, file, err, {});
@@ -2110,10 +2206,9 @@ const internalNginx = {
 				}
 			}
 			restore.push({ file, text, previousErr });
-			const failed = unresolvedIn({ file, text: current }, key);
 			const host = row || { id };
 			const error = failed && internalNginx.buildConfigError("other_host", type, host, failed, current);
-			hosts.push({ ...managed, host, file, error });
+			hosts.push({ ...managed, host, file, error, states });
 			if (error) {
 				internalNginx.renameConfigAsErrorSync(file);
 			}
@@ -2131,7 +2226,7 @@ const internalNginx = {
 		repair.retries.push(
 			internalNginx.scheduleRetry(retryList(hosts.filter(({ host, error }) => error && host.enabled))),
 		);
-		for (const { host_type: type, host, file, error } of hosts) {
+		for (const { host_type: type, host, file, error, states } of hosts) {
 			if (error) {
 				logger.warn(`Disabled the nginx config of ${hostLabel(type, host)}: ${error.message}`);
 			} else {
@@ -2139,8 +2234,8 @@ const internalNginx = {
 				logger.warn(`Regenerated the nginx config of ${hostLabel(type, host)} because nginx rejected it`);
 			}
 			const meta = error
-				? internalNginx.buildOfflineMeta(host.meta, error, null, "Disabled automatically: ")
-				: internalNginx.buildOnlineMeta(host.meta);
+				? internalNginx.buildOfflineMeta(host.meta, error, states, "Disabled automatically: ")
+				: internalNginx.buildOnlineMeta(host.meta, states);
 			await HOST_MODELS[type].query().where("id", host.id).patch({ meta });
 		}
 		return result;
@@ -2148,15 +2243,21 @@ const internalNginx = {
 
 	/**
 	 * @param   {Object}  oldMeta
+	 * @param   {Array}   [states]
 	 * @returns {Object}
 	 */
-	buildOnlineMeta: (oldMeta) =>
-		_.assign({}, oldMeta, {
-			nginx_online: true,
-			nginx_err: null,
-			nginx_details: null,
-			nginx_checked_at: new Date().toISOString(),
-		}),
+	buildOnlineMeta: (oldMeta, states) =>
+		_.assign(
+			{},
+			oldMeta,
+			{
+				nginx_online: true,
+				nginx_err: null,
+				nginx_details: null,
+				nginx_checked_at: new Date().toISOString(),
+			},
+			states && { nginx_locations: states.map(publicLocationState) },
+		),
 
 	/**
 	 * @param   {Object}  oldMeta
