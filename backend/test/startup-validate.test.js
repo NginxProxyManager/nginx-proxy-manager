@@ -172,6 +172,24 @@ describe("Startup nginx check", { skip }, () => {
 		assert.deepEqual(disabled(), []);
 	});
 
+	for (const include of [
+		"/data/nginx/proxy_host/*.conf ;",
+		"/data/nginx/proxy_host/[0-9]*.conf;",
+		'"/data/nginx/proxy_host/*.conf";',
+	]) {
+		it(`finds the host when nginx.conf has include ${include}`, () => {
+			const conf = `${root}/etc/nginx/nginx.conf`;
+			const text = fs.readFileSync(conf, "utf8");
+			const changed = text.replace(`${root}/data/nginx/proxy_host/*.conf;`, () => inRoot(include));
+			assert.notEqual(changed, text);
+			fs.writeFileSync(conf, changed);
+			host("proxy_host", 2, "access_log /data/missing/a.log;");
+			const { output } = run();
+			assert.deepEqual(disabled(), ["proxy_host/2.conf.err"], output);
+			assert.equal(nginxTest().status, 0);
+		});
+	}
+
 	it("copes with any file name next to the host configs", () => {
 		for (const name of ["1 (copy)", "1 [old]", '1 "a" \\b; $c*?']) {
 			host("proxy_host", name);

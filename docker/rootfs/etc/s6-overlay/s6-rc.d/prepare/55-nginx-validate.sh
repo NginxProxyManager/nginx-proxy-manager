@@ -91,8 +91,12 @@ nginx_validate_test_only() {
 			hosts[dir] = hosts[dir] "include \"" file "\";\n"
 			next
 		}
-		$1 == "include" && $2 ~ "^/data/nginx/(proxy_host|redirection_host|dead_host|stream)/[*][.]conf;$" {
-			print hosts[substr($2, 1, length($2) - 7)]
+		$1 == "include" && $2 ~ "^[\"\047]?/data/nginx/(proxy_host|redirection_host|dead_host|stream)/[^/]*$" {
+			dir = $2
+			sub("^[\"\047]", "", dir)
+			sub("[^/]*$", "", dir)
+			print hosts[dir]
+			delete hosts[dir]
 			next
 		}
 		{ print }' - /etc/nginx/nginx.conf >/etc/nginx/nginx-validate.conf || true
