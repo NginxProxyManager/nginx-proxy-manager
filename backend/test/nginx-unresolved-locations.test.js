@@ -10,11 +10,14 @@ import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { db, load, ts } from "./support/backend.js";
 
+const internalHost = await load("internal/host.js");
 const internalNginx = await load("internal/nginx.js");
 const proxyHostModel = await load("models/proxy_host.js");
+const streamModel = await load("models/stream.js");
 
 const root = fs.mkdtempSync(join(tmpdir(), "npm-unresolved-loc-"));
 const dir = join(root, "data/nginx/proxy_host");
+const streamDir = join(root, "data/nginx/stream");
 const conf = (id) => `/data/nginx/proxy_host/${id}.conf`;
 const RESOLVERS_FILE = "/etc/nginx/conf.d/include/resolvers.conf";
 
@@ -26,6 +29,8 @@ const redirect = (path) =>
 
 // the names that don't resolve
 let down = new Set();
+// the names an `upstream` in custom/http_top.conf defines, nginx doesn't look them up in the http block
+let upstreams = new Set();
 let httpConfBroken = false;
 let tests = 0;
 let retries = 0;
@@ -37,33 +42,50 @@ const lookUp = async (name) => {
 	return ["10.0.0.2"];
 };
 
-// nginx resolves a literal name when it reads the proxy_pass, unless that has a variable
+// nginx resolves a literal name once it has read everything, unless the proxy_pass has a variable
 const fakeNginxTest = async () => {
 	tests++;
-	const files = real
-		.readdirSync(dir)
-		.filter((f) => /^\d+\.conf$/.test(f))
-		.sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10));
-	for (const file of files) {
-		const lines = real.readFileSync(join(dir, file), "utf8").split("\n");
-		for (const [i, line] of lines.entries()) {
-			const at = `in /data/nginx/proxy_host/${file}:${i + 1}`;
-			if (/^\s*nonsense /.test(line)) {
-				throw new Error(`nginx: [emerg] unknown directive "nonsense" ${at}`);
-			}
-			const name = /proxy_pass\s+https?:\/\/([a-z0-9]+)[^$;]*;/i.exec(line)?.[1].toLowerCase();
-			if (down.has(name)) {
-				throw new Error(`nginx: [emerg] host not found in upstream "${name}" ${at}`);
+	const unresolved = [];
+	let defaultServer = false;
+	for (const [type, path] of [
+		["proxy_host", dir],
+		["stream", streamDir],
+	]) {
+		const files = real
+			.readdirSync(path)
+			.filter((f) => /^\d+\.conf$/.test(f))
+			.sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10));
+		for (const file of files) {
+			const lines = real.readFileSync(join(path, file), "utf8").split("\n");
+			for (const [i, line] of lines.entries()) {
+				const at = `in /data/nginx/${type}/${file}:${i + 1}`;
+				if (/^\s*nonsense /.test(line)) {
+					throw new Error(`nginx: [emerg] unknown directive "nonsense" ${at}`);
+				}
+				if (/^\s*listen 81 default_server/.test(line)) {
+					if (defaultServer) {
+						throw new Error(`nginx: [emerg] a duplicate default server for 0.0.0.0:81 ${at}`);
+					}
+					defaultServer = true;
+				}
+				const name = /proxy_pass\s+(?:https?:\/\/)?([a-z0-9]+)[^$;]*;/i.exec(line)?.[1].toLowerCase();
+				if (down.has(name) && !(type === "proxy_host" && upstreams.has(name))) {
+					unresolved.push(`nginx: [emerg] host not found in upstream "${name}" ${at}`);
+				}
 			}
 		}
 	}
 	if (httpConfBroken) {
 		throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
 	}
+	if (unresolved.length) {
+		throw new Error(unresolved[0]);
+	}
 };
 
 before(() => {
 	fs.mkdirSync(dir, { recursive: true });
+	fs.mkdirSync(streamDir, { recursive: true });
 	fs.mkdirSync(join(root, "etc/nginx/conf.d/include"), { recursive: true });
 	for (const method of FS_METHODS) {
 		real[method] = fs[method];
@@ -94,14 +116,18 @@ before(() => {
 
 afterEach(async () => {
 	down = new Set();
+	upstreams = new Set();
 	httpConfBroken = false;
 	tests = 0;
 	retries = 0;
 	fs.writeFileSync(RESOLVERS_FILE, "resolver 127.0.0.11 valid=10s;\n");
-	for (const name of real.readdirSync(dir)) {
-		real.rmSync(join(dir, name));
+	for (const path of [dir, streamDir]) {
+		for (const name of real.readdirSync(path)) {
+			real.rmSync(join(path, name));
+		}
 	}
 	await db("proxy_host").delete();
+	await db("stream").delete();
 });
 
 after(async () => {
@@ -315,6 +341,111 @@ describe("locations on upstreams that don't resolve", () => {
 			assert.deepEqual(await states(id), ["unresolved authentik"]);
 		}
 		assert.equal(retries, 0);
+	});
+});
+
+describe("a location next to an upstream name that nginx knows in another place", () => {
+	it("stays when a stream can't resolve the name of an http upstream block", async () => {
+		upstreams.add("app");
+		const saved = await host();
+		const named = await host([location("/app/", "app")], "location /o/ { proxy_pass http://app; }");
+		const id = nextId++;
+		await db("stream").insert({
+			id,
+			owner_user_id: 1,
+			certificate_id: 0,
+			enabled: 1,
+			meta: "{}",
+			incoming_port: 3000 + id,
+			forwarding_host: "app",
+			forwarding_port: 9000,
+			tcp_forwarding: 1,
+			udp_forwarding: 0,
+			...ts,
+		});
+		const stream = () => streamModel.query().where("id", id).first();
+		await internalNginx.configure(streamModel, "stream", await stream());
+		down.add("app");
+
+		for (const run of [() => save(saved), () => internalNginx.bulkGenerateConfigs("proxy_host", [{ id: named }])]) {
+			await run();
+			assert.equal((await stream()).meta.nginx_details.unresolved_host, "app");
+			assert.deepEqual(await states(named), ["ok"]);
+		}
+	});
+});
+
+describe("a rejected save of a host with a location on an upstream that doesn't resolve", () => {
+	const update = async (id, patch) =>
+		internalHost.updateAndConfigure({
+			model: proxyHostModel,
+			hostType: "proxy_host",
+			id,
+			patch: { meta: { own: "after" }, ...patch },
+			fetch: () => row(id),
+			audit: async () => {},
+		});
+
+	it("leaves the host online with the state of its location, which comes back", async () => {
+		const saved = await host([location("/auth/", "authentik")]);
+		down.add("authentik");
+		await save(saved);
+		await assert.rejects(update(saved, { advanced_config: "nonsense on;" }), /nonsense/);
+		assert.deepEqual(await states(saved), ["unresolved authentik"]);
+		down = new Set();
+		await internalNginx.checkUnresolved();
+		assert.deepEqual(await states(saved), ["ok"]);
+	});
+
+	it("does the same when the name is found during the save, and the change names another one", async () => {
+		const [other, saved] = await hosts(2, [location("/auth/", "authentik")]);
+		down.add("authentik").add("typo");
+		await assert.rejects(
+			update(saved, { advanced_config: "location /o/ { proxy_pass http://typo; }" }),
+			/host "typo" could not be resolved/,
+		);
+		assert.deepEqual(await states(saved), ["unresolved authentik"]);
+		assert.deepEqual(await states(other), ["unresolved authentik"]);
+		assert.doesNotMatch(text(saved), /typo/);
+		down.delete("authentik");
+		await internalNginx.checkUnresolved();
+		assert.deepEqual(await states(saved), ["ok"]);
+		assert.deepEqual(await states(other), ["ok"]);
+	});
+
+	it("reports a conflict with another host, however many locations use the name", async () => {
+		const saved = await host([location("/auth/", "authentik")]);
+		const other = await host([], "listen 81 default_server;");
+		const named = await hosts(12, [location("/auth/", "authentik")]);
+		down.add("authentik");
+		await assert.rejects(
+			update(saved, { advanced_config: "listen 81 default_server;" }),
+			(err) => err.details?.reason === "conflict" && /duplicate default server/.test(err.message),
+		);
+		assert.ok(tests <= 8, `${tests} tests`);
+		assert.deepEqual(await states(other), []);
+		for (const id of [saved, ...named]) {
+			assert.deepEqual(await states(id), ["unresolved authentik"]);
+		}
+	});
+
+	it("leaves all locations as they were when there are too many broken hosts", async () => {
+		const saved = await host();
+		const named = await hosts(2, [location("/bad/", "app", "nonsense on;"), location("/auth/", "authentik")]);
+		const broken = await hosts(13);
+		await db("proxy_host").whereIn("id", broken).update({ advanced_config: "nonsense on;" });
+		for (const id of broken) {
+			fs.writeFileSync(conf(id), "nonsense on;\n");
+		}
+		down.add("authentik");
+		const files = [...named, ...broken].map(text);
+		for (const run of [() => update(saved, { forward_port: 81 }), () => internalNginx.reload()]) {
+			await assert.rejects(run(), (err) => err.details?.reason === "too_many_broken_hosts");
+			assert.deepEqual([...named, ...broken].map(text), files);
+			for (const id of named) {
+				assert.deepEqual(await states(id), ["quarantined", "ok"]);
+			}
+		}
 	});
 });
 
