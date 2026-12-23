@@ -86,8 +86,12 @@ export default function Table({
 			}),
 			columnHelper.accessor((row: any) => row.accessList, {
 				id: "accessList",
-				enableSorting: false,
 				header: intl.formatMessage({ id: "column.access" }),
+				sortFn: (a, b) => {
+					const aVal = a.original.accessList?.name ?? "";
+					const bVal = b.original.accessList?.name ?? "";
+					return aVal.localeCompare(bVal);
+				},
 				cell: (info: any) => {
 					return <AccessListFormatter access={info.getValue()} />;
 				},
