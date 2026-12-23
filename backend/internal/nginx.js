@@ -836,6 +836,8 @@ const internalNginx = {
 						restorePrevious();
 						throw err;
 					}
+					// Others may have been set aside before it failed, nginx still serves those until it is reloaded
+					repaired ||= [...repair.before].some(([file, { text }]) => readFileOrNull(file) !== text);
 					// Regenerating the other host failed because of this host's new config: this change conflicts
 					// with it. The other host keeps its file, nothing is disabled.
 					// Not a conflict when the saved host itself uses a name that doesn't resolve.

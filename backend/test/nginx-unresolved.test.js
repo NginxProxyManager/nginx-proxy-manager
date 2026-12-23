@@ -464,6 +464,26 @@ describe("a rejected save while names don't resolve", () => {
 		await assertServed([saved, other]);
 		await assertOffline(named, "authentik");
 	});
+
+	it("reloads nginx when a host was set aside while another one was repaired", async () => {
+		const tampered = await host("", TAMPERED);
+		const named = await host(uses("authentik"));
+		const saved = await host("");
+		await host("listen 80 default_server;");
+		down.add("authentik").add("typo");
+		for (const [advanced_config, message] of [
+			[uses("typo"), /"typo" could not be resolved/],
+			["listen 80 default_server;", /conflicts with the configuration of another host/],
+		]) {
+			fs.writeFileSync(conf(tampered), `server {\n${TAMPERED}\n}\n`);
+			await internalNginx.generateConfig("proxy_host", await row(named));
+			await db("proxy_host").where("id", named).update({ meta: "{}" });
+			resetCounters();
+			await assert.rejects(update(saved, { advanced_config }), message);
+			await assertOffline([named], "authentik");
+			assert.equal(reloads, 1, "nginx no longer serves the host that is shown offline");
+		}
+	});
 });
 
 describe("a host whose certificate is missing", () => {
