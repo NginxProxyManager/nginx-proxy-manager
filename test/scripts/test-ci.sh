@@ -36,50 +36,83 @@ get_container_ip () {
 	echo "$ip"
 }
 
-# Bring up a stack, in steps so we can inject IPs everywhere
-docker compose up -d pdns pdns-db
-PDNS_IP=$(get_container_ip "pdns")
-echo -e "${BLUE}❯ ${YELLOW}PDNS IP is ${PDNS_IP}${RESET}"
+# $1: container id, $2: timeout in seconds (default 90)
+wait_healthy () {
+	local service=$1
+	local limit=${2:-90}
+	local loopcount=0
+	local healthy=
 
-# adjust the dnsrouter config
-LOCAL_DNSROUTER_CONFIG="$DIR/../../docker/dev/dnsrouter-config.json"
-rm -rf "$LOCAL_DNSROUTER_CONFIG.tmp"
-# IMPORTANT: changes to dnsrouter-config.json will affect this line:
-jq --arg a "$PDNS_IP" '.servers[0].upstreams[1].upstream = $a' "$LOCAL_DNSROUTER_CONFIG" > "$LOCAL_DNSROUTER_CONFIG.tmp"
+	echo -e "${BLUE}❯ ${CYAN}Waiting for healthy: ${YELLOW}${service}${RESET}"
 
-docker compose up -d dnsrouter
-DNSROUTER_IP=$(get_container_ip "dnsrouter")
-echo -e "${BLUE}❯ ${YELLOW}DNS Router IP is ${DNSROUTER_IP}${RESET}"
+	until [ "${healthy}" = "healthy" ]; do
+		echo -n "."
+		sleep 1
+		healthy="$(docker inspect -f '{{.State.Health.Status}}' "$service" || true)"
+		loopcount=$((loopcount + 1))
 
-if [ "${DNSROUTER_IP:-}" = "" ]; then
-	echo -e "${RED}❯ ERROR: DNS Router IP is not set${RESET}"
-	exit 1
-fi
+		if [ "$loopcount" -ge "$limit" ]; then
+			echo -e "${BLUE}❯ ${RED}Timed out waiting for healthy${RESET}"
+			docker logs --tail 50 "$service"
+			exit 1
+		fi
+	done
 
-# mount the resolver
-LOCAL_RESOLVE="$DIR/../../docker/dev/resolv.conf"
-rm -rf "${LOCAL_RESOLVE}"
-printf "nameserver %s\noptions ndots:0" "${DNSROUTER_IP}" > "${LOCAL_RESOLVE}"
+	echo ""
+	echo -e "${BLUE}❯ ${GREEN}Healthy!${RESET}"
+}
 
-# bring up all remaining containers, except cypress!
-docker compose build examplesite
-docker compose up -d --remove-orphans --no-build stepca squid examplesite
-docker compose pull db-mysql || true # ok to fail
-docker compose pull db-postgres || true # ok to fail
-docker compose pull authentik authentik-redis authentik-ldap || true # ok to fail
-docker compose up -d --remove-orphans --pull=never fullstack
+up_deps () {
+	# Bring up a stack, in steps so we can inject IPs everywhere
+	docker compose up -d pdns pdns-db
+	PDNS_IP=$(get_container_ip "pdns")
+	echo -e "${BLUE}❯ ${YELLOW}PDNS IP is ${PDNS_IP}${RESET}"
 
-# wait for main container to be healthy
-bash "$DIR/../wait-healthy" "$(docker compose ps --all -q fullstack)" 120
+	# adjust the dnsrouter config
+	LOCAL_DNSROUTER_CONFIG="$DIR/../../docker/dev/dnsrouter-config.json"
+	rm -rf "$LOCAL_DNSROUTER_CONFIG.tmp"
+	# IMPORTANT: changes to dnsrouter-config.json will affect this line:
+	jq --arg a "$PDNS_IP" '.servers[0].upstreams[1].upstream = $a' "$LOCAL_DNSROUTER_CONFIG" > "$LOCAL_DNSROUTER_CONFIG.tmp"
 
-# Run tests
-rm -rf "$DIR/../../test/results"
-docker compose build cypress
-docker compose up cypress
+	docker compose up -d dnsrouter
+	DNSROUTER_IP=$(get_container_ip "dnsrouter")
+	echo -e "${BLUE}❯ ${YELLOW}DNS Router IP is ${DNSROUTER_IP}${RESET}"
 
-# Get results
-docker cp -L "$(docker compose ps --all -q cypress):/test/results" "$DIR/../../test/"
-docker cp -L "$(docker compose ps --all -q fullstack):/data/logs" "$DIR/../../test/results/"
+	if [ "${DNSROUTER_IP:-}" = "" ]; then
+		echo -e "${RED}❯ ERROR: DNS Router IP is not set${RESET}"
+		exit 1
+	fi
+
+	# mount the resolver
+	LOCAL_RESOLVE="$DIR/../../docker/dev/resolv.conf"
+	rm -rf "${LOCAL_RESOLVE}"
+	printf "nameserver %s\noptions ndots:0" "${DNSROUTER_IP}" > "${LOCAL_RESOLVE}"
+
+	# bring up all remaining containers, except cypress!
+	docker compose build examplesite
+	docker compose up -d --remove-orphans --no-build stepca squid examplesite
+	docker compose pull db-mysql || true # ok to fail
+	docker compose pull db-postgres || true # ok to fail
+	docker compose pull authentik authentik-redis authentik-ldap || true # ok to fail
+}
+
+run () {
+	docker compose up -d --remove-orphans --pull=never fullstack
+	# wait for main container to be healthy
+	wait_healthy "$(docker compose ps --all -q fullstack)" 120
+	rm -rf "$DIR/../../test/results"
+	docker compose build cypress
+	docker compose up cypress
+}
+
+results() {
+	docker cp -L "$(docker compose ps --all -q cypress):/test/results" "$DIR/../../test/"
+	docker cp -L "$(docker compose ps --all -q fullstack):/data/logs" "$DIR/../../test/results/"
+}
+
+up_deps
+run
+results
 
 if [ "$2" = "cleanup" ]; then
 	echo -e "${BLUE}❯ ${CYAN}Cleaning up containers ...${RESET}"
