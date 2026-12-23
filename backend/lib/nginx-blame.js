@@ -9,7 +9,7 @@
  * This module has no database imports so it can be unit tested.
  */
 
-import { parseManagedFile, stripPort } from "./nginx-errors.js";
+import { parseManagedFile, stripPort, unresolvedUpstream } from "./nginx-errors.js";
 import { scanNginxConfig } from "./nginx-tokenize.js";
 
 /**
@@ -32,28 +32,41 @@ const mentionsPath = (configText, path) =>
 		statement.tokens.some((token) => token.includes(path)),
 	);
 
+// nginx keeps the upstreams of the http and the stream block apart: an `upstream` block in one of them gives the
+// name a meaning there, the other one still has to look it up
+const upstreamKey = (file, name) => `${parseManagedFile(file)?.host_type === "stream" ? "stream" : "http"} ${name}`;
+
+/**
+ * @param   {Object} parsed  parsed nginx -t output
+ * @returns {String|null} the upstream name nginx could not resolve and where, eg. "http app", for unresolvedIn()
+ */
+const unresolvedKey = ({ file, message }) => {
+	const name = unresolvedUpstream(message);
+	return name && upstreamKey(file, name);
+};
+
 /**
  * nginx resolves every literal upstream name when it reads the config, but reports only the first config that
  * uses a name that doesn't resolve. This finds the others.
  *
  * @param   {{file: String, text: String}} config
- * @param   {String} name  see unresolvedUpstream()
+ * @param   {String} key  see unresolvedKey()
  * @returns {Object|null} the error nginx has for this config, like parseNginxTestOutput(); null when the config
  *          doesn't pass requests to that name (a value with a variable is resolved per request, not here)
  */
-const unresolvedIn = ({ file, text }, name) => {
+const unresolvedIn = ({ file, text }, key) => {
 	const statement = scanNginxConfig(text || "").statements.find(
 		({ tokens: [directive, value], end }) =>
 			end === ";" &&
 			/^(server|\w+_pass)$/.test(directive) &&
 			value &&
 			!value.includes("$") &&
-			stripPort(value.replace(/^\w+:\/\//, "").replace(/\/.*/s, "")).toLowerCase() === name,
+			upstreamKey(file, stripPort(value.replace(/^\w+:\/\//, "").replace(/\/.*/s, "")).toLowerCase()) === key,
 	);
 	if (!statement) {
 		return null;
 	}
-	const message = `host not found in upstream "${name}"`;
+	const message = `host not found in upstream "${key.split(" ")[1]}"`;
 	const { line } = statement;
 	return { file, line, message, output: `nginx: [emerg] ${message} in ${file}:${line}` };
 };
@@ -301,4 +314,5 @@ export {
 	mentionsPath,
 	regenerateOrDisable,
 	unresolvedIn,
+	unresolvedKey,
 };

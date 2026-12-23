@@ -11,10 +11,13 @@ import { db, load, ts } from "./support/backend.js";
 
 const internalNginx = await load("internal/nginx.js");
 const proxyHostModel = await load("models/proxy_host.js");
+const streamModel = await load("models/stream.js");
 
 const root = fs.mkdtempSync(join(tmpdir(), "npm-unresolved-"));
 const dir = join(root, "data/nginx/proxy_host");
+const streamDir = join(root, "data/nginx/stream");
 const conf = (id) => `/data/nginx/proxy_host/${id}.conf`;
+const streamConf = (id) => `/data/nginx/stream/${id}.conf`;
 const SNIPPET = "/snippets/auth.conf";
 
 const real = {};
@@ -24,46 +27,68 @@ const redirect = (path) => (typeof path === "string" && path.startsWith("/data/n
 
 // the names that don't resolve
 let down = new Set();
+// a mistake in custom/http.conf
+let customBroken = false;
+// what nginx answers to the next reloads, it applies the ones after that
+let outcomes = [];
 let tests = 0;
 let reloads = 0;
 let retries = [];
 
-const configs = () =>
+const configs = (path, name) =>
 	real
-		.readdirSync(dir)
+		.readdirSync(path)
 		.filter((f) => /^\d+\.conf$/.test(f))
 		.sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
-		.map((name) => [conf(Number.parseInt(name, 10)), real.readFileSync(join(dir, name), "utf8").split("\n")]);
+		.map((f) => [name(Number.parseInt(f, 10)), real.readFileSync(join(path, f), "utf8").split("\n")]);
 
-// syntax errors first, nginx resolves the names once it has read everything
-const fakeNginxTest = async () => {
-	tests++;
-	for (const [file, lines] of configs()) {
-		const at = lines.findIndex((line) => line.includes("tampered"));
-		if (at > -1) {
-			throw new Error(`nginx: [emerg] unknown directive "tampered" in ${file}:${at + 1}`);
+// First the http block, then the stream block. In each, syntax errors come first: nginx resolves the names once it
+// has read the block, but not the ones an `upstream` of that block defines
+const testBlock = (files) => {
+	let defaultServer = false;
+	for (const [file, lines] of files) {
+		for (const [i, line] of lines.entries()) {
+			if (line.includes("tampered")) {
+				throw new Error(`nginx: [emerg] unknown directive "tampered" in ${file}:${i + 1}`);
+			}
+			if (line.includes("default_server")) {
+				if (defaultServer) {
+					throw new Error(`nginx: [emerg] a duplicate default server for 0.0.0.0:80 in ${file}:${i + 1}`);
+				}
+				defaultServer = true;
+			}
 		}
 	}
-	if (configs().some(([, lines]) => lines.some((line) => line.includes("npm-1/fullchain.pem")))) {
+	if (files.some(([, lines]) => lines.some((line) => line.includes("npm-1/fullchain.pem")))) {
 		throw new Error(
 			'nginx: [emerg] cannot load certificate "/etc/letsencrypt/live/npm-1/fullchain.pem": no such file',
 		);
 	}
-	for (const [file, lines] of configs()) {
+	const defined = files.flatMap(([, lines]) => [...lines.join("\n").matchAll(/upstream (\w+) {/g)].map((m) => m[1]));
+	for (const [file, lines] of files) {
 		for (const [i, line] of lines.entries()) {
 			if (line.includes(`include ${SNIPPET}`) && down.has("auth")) {
 				throw new Error(`nginx: [emerg] host not found in upstream "auth" in ${SNIPPET}:1`);
 			}
-			const name = /proxy_pass http:\/\/([a-z0-9]+)/.exec(line)?.[1];
-			if (down.has(name)) {
+			const name = /proxy_pass (?:http:\/\/)?([a-z0-9]+)/.exec(line)?.[1];
+			if (down.has(name) && !defined.includes(name)) {
 				throw new Error(`nginx: [emerg] host not found in upstream "${name}" in ${file}:${i + 1}`);
 			}
 		}
 	}
 };
+const fakeNginxTest = async () => {
+	tests++;
+	if (customBroken) {
+		throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
+	}
+	testBlock(configs(dir, conf));
+	testBlock(configs(streamDir, streamConf));
+};
 
 before(() => {
 	fs.mkdirSync(dir, { recursive: true });
+	fs.mkdirSync(streamDir, { recursive: true });
 	for (const method of FS_METHODS) {
 		real[method] = fs[method];
 		fs[method] =
@@ -75,7 +100,12 @@ before(() => {
 		real[name] = internalNginx[name];
 	}
 	internalNginx.test = fakeNginxTest;
-	internalNginx.generateConfig = async (_hostType, host) => {
+	internalNginx.generateConfig = async (hostType, host) => {
+		if (hostType === "stream") {
+			const text = `server {\nproxy_pass ${host.forwarding_host}:${host.forwarding_port};\n}\n`;
+			fs.writeFileSync(streamConf(host.id), text);
+			return text;
+		}
 		const text = `server {\n# npm-advanced-config-begin\n${host.advanced_config}\n# npm-advanced-config-end\n}\n`;
 		fs.writeFileSync(conf(host.id), text);
 		return text;
@@ -83,7 +113,7 @@ before(() => {
 	internalNginx.reloadWaiter = {
 		reloadAndWait: async () => {
 			reloads++;
-			return { confirmed: true };
+			return outcomes.shift() || { confirmed: true };
 		},
 	};
 	internalNginx.scheduleRetry = (only, attempt = 1) => {
@@ -102,11 +132,16 @@ const resetCounters = () => {
 
 afterEach(async () => {
 	down = new Set();
+	customBroken = false;
+	outcomes = [];
 	resetCounters();
-	for (const name of real.readdirSync(dir)) {
-		real.rmSync(join(dir, name));
+	for (const path of [dir, streamDir]) {
+		for (const name of real.readdirSync(path)) {
+			real.rmSync(join(path, name));
+		}
 	}
 	await db("proxy_host").delete();
+	await db("stream").delete();
 });
 
 after(async () => {
@@ -151,6 +186,25 @@ const hosts = async (count, advanced, file) => {
 	}
 	return ids;
 };
+const stream = async (forwardingHost) => {
+	const id = nextId++;
+	const forwarding = { forwarding_host: forwardingHost, forwarding_port: 9000 };
+	await db("stream").insert({
+		id,
+		owner_user_id: 1,
+		certificate_id: 0,
+		enabled: 1,
+		meta: "{}",
+		incoming_port: 3000 + id,
+		tcp_forwarding: 1,
+		udp_forwarding: 0,
+		...forwarding,
+		...ts,
+	});
+	await internalNginx.generateConfig("stream", { id, ...forwarding });
+	return id;
+};
+const streamRow = (id) => streamModel.query().where("id", id).first();
 const row = (id) => proxyHostModel.query().where("id", id).first();
 const save = async (id, changes = {}) =>
 	internalNginx.configure(proxyHostModel, "proxy_host", Object.assign(await row(id), changes));
@@ -306,6 +360,38 @@ describe("an upstream name of other hosts that doesn't resolve", () => {
 		assert.ok(tests <= 3, `${tests} tests`);
 		await assertOffline(named, "authentik");
 		await assertServed([healthy]);
+	});
+});
+
+describe("a name used by http hosts and by streams", () => {
+	it("leaves a host online that has it from an upstream block, streams don't see that", async () => {
+		const saved = await host("");
+		const named = await host(
+			"upstream nextcloud { server 127.0.0.1:9000; }\nlocation /x { proxy_pass http://nextcloud; }",
+		);
+		const streams = [await stream("nextcloud"), await stream("nextcloud")];
+		down.add("nextcloud");
+		await save(saved);
+		assert.equal(tests, 2);
+		await assertServed([saved, named]);
+		for (const id of streams) {
+			assert.equal((await streamRow(id)).meta.nginx_online, false);
+		}
+
+		// known not to resolve from the stream, when the host is regenerated in the same operation
+		await internalNginx.reconcile({ only: { stream: streams, proxy_host: [named] } });
+		await assertServed([named]);
+	});
+
+	it("takes both offline when both have to look it up", async () => {
+		const saved = await host("");
+		const named = await hosts(3, uses("authentik"));
+		const id = await stream("authentik");
+		down.add("authentik");
+		await save(saved);
+		assert.equal(tests, 3);
+		await assertOffline(named, "authentik");
+		assert.equal((await streamRow(id)).meta.nginx_online, false);
 	});
 });
 

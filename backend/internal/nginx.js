@@ -16,6 +16,7 @@ import {
 	mentionsPath,
 	regenerateOrDisable,
 	unresolvedIn,
+	unresolvedKey,
 } from "../lib/nginx-blame.js";
 import {
 	capitalise,
@@ -327,8 +328,9 @@ const isTooManyBroken = (err) => err?.details?.reason === "too_many_broken_hosts
  *          previous: Map<String, String>, unresolved: Set<String>, setAside: Set<String>}} the repair state of
  *          one operation: the config files already regenerated, how many regenerations are left, the host being
  *          saved, the config files of other hosts that were not on disk before this operation wrote them, the text
- *          of the others before it did, the upstream names that don't resolve (each nginx -t waits for DNS again,
- *          so a config that uses one is not tested) and those of them healUnresolved() has handled
+ *          of the others before it did, the upstream names that don't resolve (see unresolvedKey(); each nginx -t
+ *          waits for DNS again, so a config that uses one is not tested) and those of them healUnresolved() has
+ *          handled
  */
 const newRepair = (saved = null, unresolved = new Set()) => ({
 	tried: new Set(),
@@ -634,7 +636,7 @@ const internalNginx = {
 			}
 
 			const own = { file: filename, text: configText };
-			const known = [...repair.unresolved].map((name) => unresolvedIn(own, name)).find(Boolean);
+			const known = [...repair.unresolved].map((key) => unresolvedIn(own, key)).find(Boolean);
 			const result = known ? { ok: false, parsed: known } : tested || (await internalNginx.runTest(own));
 			tested = null;
 			if (result.ok) {
@@ -642,7 +644,7 @@ const internalNginx = {
 				break;
 			}
 
-			const unresolved = unresolvedUpstream(result.parsed.message);
+			const unresolved = unresolvedKey(result.parsed);
 			// nginx may name another host's config first
 			const parsed = (unresolved && unresolvedIn(own, unresolved)) || result.parsed;
 			if (unresolved) {
@@ -1770,20 +1772,20 @@ const internalNginx = {
 	 * they keep their files, and the caller handles that error.
 	 *
 	 * @param   {Object}   parsed      parsed nginx -t output
-	 * @param   {String}   name        the upstream name it is about
+	 * @param   {String}   key         the upstream name it is about, see unresolvedKey()
 	 * @param   {Object}   repair      the operation's repair state, see newRepair(). Its budget is left alone, a
 	 *                                 name costs one test however many hosts use it
 	 * @param   {Object}   [own]       {file, text} of the host being configured, which doesn't use the name
 	 * @param   {String[]} [protect]   config files of the hosts above it
 	 * @returns {Promise<Object|null>} the result of that test, see runTest(); null when nothing was done
 	 */
-	healUnresolved: async (parsed, name, repair, own, protect = []) => {
-		if (!parseManagedFile(parsed.file) || repair.setAside.has(name)) {
+	healUnresolved: async (parsed, key, repair, own, protect = []) => {
+		if (!parseManagedFile(parsed.file) || repair.setAside.has(key)) {
 			return null;
 		}
 		const configs = internalNginx
 			.listManagedFiles()
-			.filter((config) => config.file !== own?.file && unresolvedIn(config, name));
+			.filter((config) => config.file !== own?.file && unresolvedIn(config, key));
 		if (!configs.length) {
 			return null;
 		}
@@ -1822,7 +1824,7 @@ const internalNginx = {
 				}
 			}
 			restore.push({ file, text, previousErr });
-			const failed = unresolvedIn({ file, text: current }, name);
+			const failed = unresolvedIn({ file, text: current }, key);
 			const host = row || { id };
 			const error = failed && internalNginx.buildConfigError("other_host", type, host, failed, current);
 			hosts.push({ ...managed, host, file, error });
@@ -1832,14 +1834,14 @@ const internalNginx = {
 		}
 
 		const result = await internalNginx.runTest(own);
-		if (!result.ok && unresolvedUpstream(result.parsed.message) === name && !parseManagedFile(result.parsed.file)) {
+		if (!result.ok && unresolvedKey(result.parsed) === key && !parseManagedFile(result.parsed.file)) {
 			for (const { file, text, previousErr } of restore) {
 				internalNginx.restoreConfig(file, text);
 				internalNginx.restoreConfig(`${file}.err`, previousErr);
 			}
 			return result;
 		}
-		repair.setAside.add(name);
+		repair.setAside.add(key);
 		internalNginx.scheduleRetry(retryList(hosts.filter(({ host, error }) => error && host.enabled)));
 		for (const { host_type: type, host, file, error } of hosts) {
 			if (error) {
@@ -2117,7 +2119,7 @@ const internalNginx = {
 		let result = await internalNginx.runTest();
 		while (!result.ok) {
 			const parsed = result.parsed;
-			const unresolved = unresolvedUpstream(parsed.message);
+			const unresolved = unresolvedKey(parsed);
 			const tested = unresolved && (await internalNginx.healUnresolved(parsed, unresolved, repair));
 			if (tested) {
 				result = tested;

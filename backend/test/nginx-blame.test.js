@@ -28,7 +28,7 @@ const LOG_ERROR = {
 };
 
 describe("unresolvedIn", () => {
-	const found = (text) => unresolvedIn({ file: "/data/nginx/proxy_host/3.conf", text }, "app");
+	const found = (text) => unresolvedIn({ file: "/data/nginx/proxy_host/3.conf", text }, "http app");
 
 	it("finds the line that passes requests to the name, as nginx reports it", () => {
 		assert.deepEqual(found("server {\n  # proxy_pass http://app;\n  proxy_pass http://app:80/x;\n}"), {
