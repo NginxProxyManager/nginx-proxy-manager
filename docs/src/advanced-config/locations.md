@@ -50,20 +50,27 @@ empty file, as it does for nginx. When an included file can't be read (also a FI
 With a forward path, the dynamic mode replaces the location's path with the forward path through
 `rewrite ... break`, so `$uri` and `$document_uri` hold the **rewritten** path (`/x/hello` instead of `/u/hello` for
 location `/u/` with forward path `/x/`) in everything that runs after it: `proxy_set_header`, `add_header`,
-`try_files`, `proxy_cache_key`, log formats, and so on. `$request_uri` is not affected.
+`try_files`, `proxy_cache_key`, log formats, Lua code (`ngx.var.uri`), and so on. The rewrite also replaces the
+captures (`$1`) of an `if` or `rewrite` before it. `$request_uri` is not affected.
 
-To keep the old value, a location whose advanced configuration reads `$uri` or `$document_uri`, also in a file it
-includes, is rendered static
-as long as its upstream name resolves. When the name doesn't resolve, the location has to be dynamic (a literal
-unknown name makes nginx reject the whole configuration), and `$uri` then holds the rewritten path. Variables read
-outside the location's advanced configuration, for example in the host's advanced configuration or a custom log
-format, are not detected: use `$request_uri` there, or set `NPM_LOCATION_DYNAMIC_DNS=false`.
+To keep the old value, a location whose advanced configuration reads `$uri` or `$document_uri`, uses a capture outside
+of `set`, `if`, `rewrite` and `return`, or has a Lua handler such as `access_by_lua_block`, also in a file it
+includes, is rendered static as long as its upstream name resolves. When the name doesn't resolve, the location has to
+be dynamic (a literal unknown name makes nginx reject the whole configuration). It stays dynamic until the host is
+written again, also after the name resolves. Until then a check of `$uri` or `ngx.var.uri`, for example a Lua handler
+that denies `/u/private/`, sees the rewritten path. To be independent of the mode, copy the path in the advanced
+configuration with `set $my_path $uri;`, which runs before the rewrite, and check `$my_path` (`ngx.var.my_path`).
+
+Variables read outside the location's advanced configuration, for example in the host's advanced configuration or a
+custom log format, are not detected: use `$request_uri` there, or set `NPM_LOCATION_DYNAMIC_DNS=false`.
 
 With **Cache Assets**, the nested location for assets always runs that rewrite (in both modes: nginx doesn't allow
-a path in `proxy_pass` there). Its copy of the advanced configuration reads `$uri` and `$document_uri` from a
-variable set before the rewrite, so it sees the same path as the location. Two cases still see the forwarded path:
-a `proxy_set_header` (or other setting) inherited from a file included at the top level of the advanced
-configuration, and Lua code reading `ngx.var.uri`.
+a path in `proxy_pass` there). Its copy of the advanced configuration reads `$uri` and `$document_uri` (in Lua code
+`ngx.var.uri` and `ngx.var.document_uri`) from a variable set before the rewrite, so it sees the same path as the
+location. These still see the forwarded path: a `proxy_set_header`, Lua handler or other setting inherited from a file
+included at the top level of the advanced configuration, a `*_by_lua_file`, and Lua code that reads the path in
+another way (`local v = ngx.var`). Captures used outside of `set`, `if`, `rewrite` and `return` are replaced there too:
+put them in a variable first (`set $id $1;` inside the `if`).
 :::
 
 A forward path with an nginx variable is written into the config exactly as before too

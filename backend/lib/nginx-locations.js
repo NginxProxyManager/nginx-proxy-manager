@@ -21,7 +21,7 @@ import fs from "node:fs";
 import net from "node:net";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createIncludeReader, URI_VARIABLES } from "./nginx-includes.js";
+import { createIncludeReader, dependsOnRewrite } from "./nginx-includes.js";
 import { scanNginxConfig, unescapeToken } from "./nginx-tokenize.js";
 import { isTokenSafe, isValid, unsafeValueError, unsafeValueField } from "./nginx-values.js";
 
@@ -375,10 +375,11 @@ const rewritesUri = (loc) => {
  *   `nginx -t`). The rewrite of the dynamic rendering would append the rest of the path and the query string.
  *   A host that doesn't resolve keeps the status "unresolved" (502 until it resolves).
  * - with a forward path the dynamic rendering replaces the location prefix through `rewrite ... break`,
- *   which changes $uri and $document_uri for everything that runs later (proxy_set_header, add_header,
- *   try_files, ...). A location whose advanced config (or a file it includes) reads one of them stays static
- *   while its host resolves, so it sees the same value as before. When the host does not resolve it has to be dynamic
- *   (a literal unknown host fails `nginx -t` for every host), see docs/src/advanced-config/locations.md.
+ *   which changes $uri, $document_uri and the regex captures ($1) for everything that runs later (proxy_set_header,
+ *   add_header, try_files, Lua, ...). A location whose advanced config (or a file it includes) may read one of them
+ *   (dependsOnRewrite() in lib/nginx-includes.js) stays static while its host resolves, so it sees the same value as
+ *   before. When the host does not resolve it has to be dynamic (a literal unknown host fails `nginx -t` for every
+ *   host), see docs/src/advanced-config/locations.md.
  * - the dynamic rendering writes a proxy_redirect line unless the location sets one itself, also in a file it
  *   includes (`proxy_redirect off;` next to it fails `nginx -t`, "is duplicate"), see buildLocationContext(). A
  *   location with an include that can't be read (missing file, no permission, a glob in a directory that can't be
@@ -400,7 +401,8 @@ const chooseLocationMode = (loc, resolved, includes = createIncludeReader()) => 
 		resolved.mode === "dynamic" &&
 		resolved.status === "ok" &&
 		rewritesUri(loc) &&
-		(URI_VARIABLES.test(`${loc.advanced_config || ""}`) || includes.scan(loc.advanced_config).usesUriVariable)
+		(scanNginxConfig(loc.advanced_config).statements.some(dependsOnRewrite) ||
+			includes.scan(loc.advanced_config).dependsOnRewrite)
 	) {
 		return { mode: "static", status: "ok" };
 	}
@@ -558,8 +560,8 @@ const assetAdvancedConfig = (advancedConfig, includes = createIncludeReader()) =
  * have a URI part in proxy_pass), which changes $uri and $document_uri for everything after it. So that the
  * repeated advanced config sees the URI the location sees, the asset location keeps the value it was asked
  * for in `name` (`set $<name> $uri;` first, see templates/_location_body.conf) and the copy reads that instead:
- * every $uri, ${uri}, $document_uri and ${document_uri} of an nginx statement is replaced, not in comments and
- * not in *_by_lua_block bodies (Lua reads ngx.var.uri, which still has the rewritten value).
+ * every $uri, ${uri}, $document_uri and ${document_uri} of an nginx statement is replaced, not in comments, and
+ * ngx.var.uri / ngx.var.document_uri in the Lua code of a handler.
  *
  * Rewrite-phase statements (set, if, rewrite, return, break and set-misc's set_*) are not replaced: they run in
  * order before the generated rewrite, so they read $uri as it is right then, after the user's own rewrites. A
@@ -573,12 +575,18 @@ const assetAdvancedConfig = (advancedConfig, includes = createIncludeReader()) =
  */
 // statements of the rewrite phase that keepUriVariables() leaves as they are
 const REWRITE_PHASE = /^(?:set|if|rewrite|return|break|set_[a-z0-9_]+)$/;
+const LUA_CODE = /_by_lua(?:_block)?$/;
 
 const keepUriVariables = (text, name) => {
 	const { statements } = scanNginxConfig(text);
 	const ranges = [];
 	statements.forEach((statement, i) => {
-		if (statement.lua || REWRITE_PHASE.test(statement.tokens[0] || "")) {
+		const directive = statement.tokens[0] || "";
+		if (REWRITE_PHASE.test(directive)) {
+			return;
+		}
+		if (LUA_CODE.test(directive)) {
+			ranges.push([statement.start, statement.close ?? statement.stop ?? text.length, true]);
 			return;
 		}
 		if (statement.end === "{") {
@@ -592,13 +600,17 @@ const keepUriVariables = (text, name) => {
 	});
 	let out = text;
 	let replaced = 0;
-	for (const [from, to] of ranges.reverse()) {
-		const part = out
-			.slice(from, to)
-			.replace(/\$\{(?:uri|document_uri)\}|\$(?:uri|document_uri)(?![A-Za-z0-9_])/g, (m) => {
-				replaced++;
-				return m.startsWith("${") ? `\${${name}}` : `$${name}`;
-			});
+	for (const [from, to, lua] of ranges.reverse()) {
+		const variable = lua
+			? /\bngx\.var(?:\.(?:uri|document_uri)\b|\[(["'])(?:uri|document_uri)\1\])/g
+			: /\$\{(?:uri|document_uri)\}|\$(?:uri|document_uri)(?![A-Za-z0-9_])/g;
+		const part = out.slice(from, to).replace(variable, (m) => {
+			replaced++;
+			if (lua) {
+				return `ngx.var.${name}`;
+			}
+			return m.startsWith("${") ? `\${${name}}` : `$${name}`;
+		});
 		out = out.slice(0, from) + part + out.slice(to);
 	}
 	return { text: out, replaced };

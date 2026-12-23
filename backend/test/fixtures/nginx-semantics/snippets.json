@@ -35,6 +35,11 @@
 	"ref.conf": [
 		"valid_referers none server_names;"
 	],
+	"lua.conf": [
+		"access_by_lua_block {",
+		"  if ngx.var.uri:find(\"^/lugi/private/\") then return ngx.exit(403) end",
+		"}"
+	],
 	"guard.conf": [
 		"if ($http_x_token != secret) { return 403; }"
 	]

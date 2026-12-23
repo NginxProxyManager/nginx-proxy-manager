@@ -1083,8 +1083,22 @@ describe("the nested asset location of a location with a forward path", () => {
 		assert.ok(refresh < asset.indexOf("rewrite \"(?s)"));
 	});
 
-	it("leaves Lua code, other variables and locations without the rewrite alone", async () => {
-		const lua = "access_by_lua_block { local u = ngx.var.uri -- $uri\n }\nadd_header X $uri_x;";
+	it("keeps ngx.var.uri of Lua handlers at the URI the location got", async () => {
+		const adv =
+			'set_by_lua_block $s { return ngx.var.uri }\naccess_by_lua_block { -- $uri\n' +
+			'  local a, b, c = ngx.var.uri, ngx.var["document_uri"], ngx.var.uri_x\n}\n' +
+			"if ($http_x) { access_by_lua 'return ngx.var.uri'; }";
+		const asset = assetBlock(await render({ ...loc, advanced_config: adv }, { mode: "static" }));
+		// runs in order with set, before the generated rewrite
+		assert.ok(asset.includes("set_by_lua_block $s { return ngx.var.uri }"));
+		assert.ok(asset.includes("access_by_lua_block { -- $uri\n"));
+		assert.ok(asset.includes("local a, b, c = ngx.var.npm_loc_0_uri, ngx.var.npm_loc_0_uri, ngx.var.uri_x\n"));
+		assert.ok(asset.includes("access_by_lua 'return ngx.var.npm_loc_0_uri';"));
+		assert.match(asset, /set \$npm_loc_0_uri \$uri;/);
+	});
+
+	it("leaves other variables and locations without the rewrite alone", async () => {
+		const lua = "access_by_lua_block { return ngx.var.host -- $uri\n }\nadd_header X $uri_x;";
 		const out = await render({ ...loc, advanced_config: lua }, { mode: "static" });
 		assert.doesNotMatch(out, /npm_loc_0_uri/);
 		// no forward path: the asset location doesn't rewrite
@@ -1118,9 +1132,35 @@ describe("chooseLocationMode", () => {
 		);
 	});
 
+	it("stays static for Lua handlers, they may read ngx.var.uri", () => {
+		for (const adv of [
+			"access_by_lua_block { if ngx.var.uri == '/u/private' then ngx.exit(403) end }",
+			"access_by_lua_file /snippets/guard.lua;",
+			"if ($http_x) { content_by_lua 'ngx.say(ngx.var.uri)'; }",
+		]) {
+			assert.equal(chooseLocationMode(loc({ advanced_config: adv }), dynamicOk).mode, "static", adv);
+			assert.deepEqual(chooseLocationMode(loc({ forward_path: "", advanced_config: adv }), dynamicOk), dynamicOk, adv);
+		}
+		// runs in order with set, before the generated rewrite
+		const set = "set_by_lua_block $x { return ngx.var.uri }";
+		assert.deepEqual(chooseLocationMode(loc({ advanced_config: set }), dynamicOk), dynamicOk);
+	});
+
+	it("stays static when a later directive reads a regex capture, which the dynamic rewrite replaces", () => {
+		const guard = 'if ($http_x_in ~ "^id-(.*)$") { set $t $1; }';
+		for (const adv of [`${guard} proxy_set_header X-Tag $1;`, `${guard} add_header X-Tag "a-$2";`]) {
+			assert.equal(chooseLocationMode(loc({ advanced_config: adv }), dynamicOk).mode, "static", adv);
+		}
+		for (const adv of [`${guard} proxy_set_header X-Tag $t;`, "rewrite ^/u/old/(.*)$ /u/new/$1;"]) {
+			assert.deepEqual(chooseLocationMode(loc({ advanced_config: adv }), dynamicOk), dynamicOk, adv);
+		}
+	});
+
 	it("stays dynamic when the host does not resolve, a literal unknown host fails nginx -t", () => {
 		const unresolved = { mode: "dynamic", status: "unresolved" };
-		assert.deepEqual(chooseLocationMode(loc({ advanced_config: "add_header X $uri;" }), unresolved), unresolved);
+		for (const adv of ["add_header X $uri;", "add_header X $1;", "access_by_lua_file /snippets/guard.lua;"]) {
+			assert.deepEqual(chooseLocationMode(loc({ advanced_config: adv }), unresolved), unresolved, adv);
+		}
 	});
 
 	it("renders a forward path with an nginx variable literally, nginx sends that URI as it is", () => {

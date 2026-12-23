@@ -249,6 +249,8 @@ describe("locations with an included file that reads $uri", () => {
 		"/snippets/inner.conf": "if ($http_x) {\n  add_header X-Doc ${document_uri};\n}",
 		"/snippets/plain.conf": "proxy_set_header X-A a; # $uri in a comment",
 		"/snippets/request.conf": "proxy_set_header X-R $request_uri; proxy_set_header X-U $uri_x;",
+		"/snippets/lua.conf": "access_by_lua_block { if ngx.var.uri == '/api/x' then ngx.exit(403) end }",
+		"/snippets/capture.conf": "proxy_set_header X-Tag $1;",
 	});
 	const loc = (adv) =>
 		prepareLocation({
@@ -277,6 +279,12 @@ describe("locations with an included file that reads $uri", () => {
 		);
 	});
 
+	it("stays static for an included Lua handler or regex capture too", () => {
+		for (const adv of ["include /snippets/lua.conf;", "include /snippets/capture.conf;"]) {
+			assert.deepEqual(chooseLocationMode(loc(adv), dynamicOk, createIncludeReader(io)), staticOk, adv);
+		}
+	});
+
 	it("stays dynamic for included files without $uri or $document_uri, and while the host doesn't resolve", () => {
 		for (const adv of ["include /snippets/plain.conf;", "include /snippets/request.conf;"]) {
 			assert.deepEqual(chooseLocationMode(loc(adv), dynamicOk, createIncludeReader(io)), dynamicOk, adv);
@@ -289,10 +297,10 @@ describe("locations with an included file that reads $uri", () => {
 	});
 
 	it("reports the variable from the include reader", () => {
-		assert.equal(createIncludeReader(io).scan("include /snippets/outer.conf;").usesUriVariable, true);
-		assert.equal(createIncludeReader(io).scan("include /snippets/plain.conf;").usesUriVariable, false);
+		assert.equal(createIncludeReader(io).scan("include /snippets/outer.conf;").dependsOnRewrite, true);
+		assert.equal(createIncludeReader(io).scan("include /snippets/plain.conf;").dependsOnRewrite, false);
 		// the advanced config itself is checked by chooseLocationMode()
-		assert.equal(createIncludeReader(io).scan("add_header X $uri;").usesUriVariable, false);
+		assert.equal(createIncludeReader(io).scan("add_header X $uri;").dependsOnRewrite, false);
 	});
 });
 

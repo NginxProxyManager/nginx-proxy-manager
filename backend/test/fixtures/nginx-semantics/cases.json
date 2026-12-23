@@ -72,5 +72,9 @@
  {"path":"\"/qe\\\"x/\"","fp":"/x/"},
  {"path":"^~ /pe\\;x/","fp":"/x/"},
  {"path":"\"^~/qm/\"","fp":"/x/"},
- {"path":"\"=/qme\"","fp":"/x"}
+ {"path":"\"=/qme\"","fp":"/x"},
+ {"path":"/lug/","fp":"/x/","adv":"access_by_lua_block { if ngx.var.uri:find(\"^/lug/private/\") then return ngx.exit(403) end }"},
+ {"path":"/lugi/","fp":"/x/","adv":"include /tmp/nginx-sem/snip/lua.conf;"},
+ {"path":"/clug/","fp":"/x/","cache":true,"adv":"access_by_lua_block { if ngx.var.uri:find(\"^/clug/private/\") then return ngx.exit(403) end }"},
+ {"path":"/cap/","fp":"/x/","adv":"if ($http_x_in ~ \"^id-(.*)$\") { set $semcap 1; } proxy_set_header X-Sem-In $1;"}
 ]

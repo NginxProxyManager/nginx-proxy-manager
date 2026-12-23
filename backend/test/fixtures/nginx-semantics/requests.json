@@ -1,5 +1,5 @@
 {
-"cachedHost":["cache","cacheroot","qc%20p","avc","cachere","cro","cvt","api","cvar","cvarfp","nolocation","private","crw","crwg","cif","cnest","cacl","cinc","cincg","clua","csm","cstore","cstorei","cluab","cluabi","credi","cref","crdoi","curi"],
+"cachedHost":["cache","cacheroot","qc%20p","avc","cachere","cro","cvt","api","cvar","cvarfp","nolocation","private","crw","crwg","cif","cnest","cacl","cinc","cincg","clua","csm","cstore","cstorei","cluab","cluabi","credi","cref","crdoi","curi","clug"],
 "skipLegacy":["acl"],
 "requests":[
  {"path":"/a"},
@@ -239,6 +239,13 @@
  {"path":"/pe%5C;x/foo","expect":"\"url\":\"/x/foo\""},
  {"path":"/qm/foo","expect":"\"url\":\"/x/foo\""},
  {"path":"/qm/r?redir=abs"},
- {"path":"/qme?a=1","expect":"\"url\":\"/x?a=1\""}
+ {"path":"/qme?a=1","expect":"\"url\":\"/x?a=1\""},
+ {"path":"/lug/private/x","expect":"403"},
+ {"path":"/lug/x","expect":"\"url\":\"/x/x\""},
+ {"path":"/lugi/private/x","expect":"403"},
+ {"path":"/clug/private/x","expect":"403"},
+ {"path":"/clug/private/x.css","expect":"403"},
+ {"path":"/clug/x.css","expect":"\"url\":\"/x/x.css\""},
+ {"path":"/cap/foo","expect":"\"in\":\"42\"","header":"X-In: id-42"}
 ]
 }
