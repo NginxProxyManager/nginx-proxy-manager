@@ -89,4 +89,14 @@ describe('Users endpoints', () => {
 		});
 	});
 
+	it('Should only register passkeys that sign-in can find', () => {
+		cy.task('backendApiPost', {
+			token: token,
+			path:  '/api/users/me/passkeys/register/options',
+		}).then((data) => {
+			cy.validateSwaggerSchema('post', 200, '/users/{userID}/passkeys/register/options', data);
+			expect(data.options.authenticatorSelection.residentKey).to.equal('required');
+		});
+	});
+
 });

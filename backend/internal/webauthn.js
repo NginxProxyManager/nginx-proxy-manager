@@ -65,7 +65,9 @@ const internalWebauthn = {
 				transports: cred.transports || [],
 			})),
 			authenticatorSelection: {
-				residentKey: "preferred",
+				// Sign-in never names an account, so only a passkey the authenticator stores can be offered.
+				// Any other would register and then never work, locking out an account without a password.
+				residentKey: "required",
 				userVerification: "preferred",
 			},
 		});
