@@ -71,8 +71,8 @@ const MAX_HEAL_ITERATIONS = 10;
 // Subject of the conflict error of a host whose regenerated config conflicts, see buildConflictError()
 const REGENERATED_SUBJECT = "The regenerated configuration";
 const TOO_MANY_BROKEN_HOSTS = `Too many broken host configs to repair in one go (more than ${MAX_HEAL_ITERATIONS}). Regenerate all host configs (Settings > Nginx Configuration, or restart NPM), then try again.`;
-// While regenerateAll() runs (it holds the lock): the hosts healOtherHost() repaired or took offline,
-// {host_type, id}. Their state after the final reload is reported, see summariseFinal().
+// While regenerateAll() runs (it holds the lock): the hosts healOtherHost() and healUnresolved() repaired or
+// took offline, {host_type, id}. Their state after the final reload is reported, see summariseFinal().
 let healRecorder = null;
 // When the startup reconcile tries hosts again whose upstream names did not resolve yet
 const RECONCILE_RETRY_DELAYS = [30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
@@ -1880,6 +1880,7 @@ const internalNginx = {
 				} catch (err) {
 					if (err.unsafeNginxValue) {
 						await internalNginx.takeUnsafeHostOffline(HOST_MODELS[type], type, row, file, err, {});
+						healRecorder?.push({ host_type: type, id, file, previous: text });
 						continue;
 					}
 					logger.error(`Could not regenerate ${hostLabel(type, row)}: ${err.message}`);
@@ -1889,7 +1890,7 @@ const internalNginx = {
 			const failed = unresolvedIn({ file, text: current }, key);
 			const host = row || { id };
 			const error = failed && internalNginx.buildConfigError("other_host", type, host, failed, current);
-			hosts.push({ ...managed, host, file, error });
+			hosts.push({ ...managed, host, file, text, error });
 			if (error) {
 				internalNginx.renameConfigAsErrorSync(file);
 			}
@@ -1907,7 +1908,8 @@ const internalNginx = {
 		repair.retries.push(
 			internalNginx.scheduleRetry(retryList(hosts.filter(({ host, error }) => error && host.enabled))),
 		);
-		for (const { host_type: type, host, file, error } of hosts) {
+		for (const { host_type: type, host, file, text, error } of hosts) {
+			healRecorder?.push({ host_type: type, id: host.id, file, previous: text });
 			if (error) {
 				logger.warn(`Disabled the nginx config of ${hostLabel(type, host)}: ${error.message}`);
 			} else {
@@ -3113,8 +3115,9 @@ const internalNginx = {
 
 	/**
 	 * Rewrites the config files of every enabled host of the given types from the database, then reloads
-	 * nginx once. Hosts that nginx rejects are taken offline, as on save. Used by POST /api/nginx/regenerate
-	 * and backend/scripts/regenerate-config.
+	 * nginx once. Hosts that nginx rejects are taken offline, as on save; those with an upstream name that doesn't
+	 * resolve are tried again later, see checkUnresolved(). Used by POST /api/nginx/regenerate and
+	 * backend/scripts/regenerate-config.
 	 *
 	 * nginx can reject the reload although `nginx -t` passed (eg. a stream's port is used by another process):
 	 * the hosts whose regenerated configs it rejects (they listen on an address nginx could not bind) are then
@@ -3163,6 +3166,14 @@ const internalNginx = {
 						return true;
 					},
 				});
+				// the hosts taken offline on the way are tried again already
+				const retry = results
+					.filter(({ meta }) => mayResolveLater(meta))
+					.map(({ hostType, row }) => ({ host_type: hostType, host_id: row.id }))
+					.filter((r) => !healed.some((h) => h.host_type === r.host_type && h.id === r.host_id));
+				if (retry.length) {
+					internalNginx.scheduleRetry(retryList(retry));
+				}
 				let failure = null;
 				try {
 					// Also when no host was configured: restored aside files have to be loaded

@@ -696,6 +696,52 @@ describe("more broken hosts than one operation repairs", () => {
 });
 
 describe("regenerating all host configs", () => {
+	it("handles the hosts that name a dead upstream at once, reports them and tries them again", async () => {
+		const healthy = await host("");
+		const named = await hosts(13, uses("authentik"));
+		down.add("authentik");
+
+		const summary = await internalNginx.regenerateAll();
+
+		// the first host finds the name, the final test before the reload
+		assert.equal(tests, 3);
+		assert.equal(reloads, 1);
+		assert.equal(summary.regenerated, 1);
+		assert.deepEqual(summary.failed, []);
+		assert.deepEqual(
+			summary.offline.map(({ id }) => id),
+			named,
+		);
+		await assertServed([healthy]);
+		await assertOffline(named, "authentik");
+		assert.deepEqual(retries, [{ ids: named, attempt: 1 }]);
+
+		down.delete("authentik");
+		await internalNginx.checkUnresolved();
+		await assertServed(named);
+	});
+
+	it("tries a host again that it takes offline itself", async () => {
+		// its file doesn't name the upstream yet, so only its own regeneration finds the name
+		const named = await host(uses("authentik"), "");
+		down.add("authentik");
+		await internalNginx.regenerateAll();
+		await assertOffline([named], "authentik");
+		assert.deepEqual(retries, [{ ids: [named], attempt: 1 }]);
+	});
+
+	it("reports the hosts of other types that it takes offline on the way", async () => {
+		const named = await hosts(2, uses("authentik"));
+		down.add("authentik");
+		const summary = await internalNginx.regenerateAll({ hostTypes: ["dead_host"] });
+		assert.equal(summary.checked, 0);
+		assert.deepEqual(
+			summary.offline.map(({ host_type, id }) => [host_type, id]),
+			named.map((id) => ["proxy_host", id]),
+		);
+		assert.match(summary.offline[0].error, /host "authentik" could not be resolved/);
+	});
+
 	it("repairs more broken files than a save does", async () => {
 		const ids = await hosts(12, "", TAMPERED);
 		const summary = await internalNginx.regenerateAll();

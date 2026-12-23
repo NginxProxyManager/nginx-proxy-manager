@@ -205,7 +205,8 @@ that could not be regenerated (they keep their previous config, eg. because a ce
 hosts that are online but reported a warning. A host that could not be regenerated and has no previous config, eg.
 because its file was lost, is listed as offline. Click a host to open it. Hosts whose Let's Encrypt certificate is being
 requested right now are skipped and listed as such: the request takes them out of nginx for the HTTP challenge and puts
-them back itself once it is done.
+them back itself once it is done. A host that is offline because an upstream name in its config doesn't resolve is
+tried again by itself, see [Upstreams that don't resolve](/advanced-config/locations#upstreams-that-don-t-resolve).
 
 NPM only rewrites a host's config file when the host is saved. Fixes to the config templates in a newer NPM version,
 for example the per-host HSTS sub-domains setting, therefore reach hosts that were saved with an older version only
