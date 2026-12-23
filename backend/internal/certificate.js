@@ -576,37 +576,42 @@ const internalCertificate = {
 	 */
 	delete: async (access, data) => {
 		await access.can("certificates:delete", data.id);
-		const hostRelations = ["proxy_hosts", "redirection_hosts", "dead_hosts", "streams"];
-		const row = await internalCertificate.get(access, { id: data.id, expand: hostRelations });
+		// Under the nginx lock, like the updates that assign a certificate (see internalHost.updateAndConfigure()): no
+		// host can take the certificate up between the check and the delete. Certbot runs after it, it may take long.
+		const row = await internalNginx.withLock(async () => {
+			const hostRelations = ["proxy_hosts", "redirection_hosts", "dead_hosts", "streams"];
+			const row = await internalCertificate.get(access, { id: data.id, expand: hostRelations });
 
-		if (!row?.id) {
-			throw new error.ItemNotFoundError(data.id);
-		}
+			if (!row?.id) {
+				throw new error.ItemNotFoundError(data.id);
+			}
 
-		// A certificate that hosts still use can't be deleted: their rendered configs include its
-		// files, and revoking it would leave them serving a revoked certificate. Hosts may belong
-		// to other users, so only counts are reported.
-		const labels = {
-			proxy_hosts: "proxy host",
-			redirection_hosts: "redirection host",
-			dead_hosts: "404 host",
-			streams: "stream",
-		};
-		const usage = hostRelations
-			.map((rel) => ({ rel, count: row[rel]?.length || 0 }))
-			.filter((u) => u.count > 0)
-			.map((u) => `${u.count} ${labels[u.rel]}${u.count === 1 ? "" : "s"}`);
-		if (usage.length) {
-			throw new error.ValidationError(
-				`Certificate is in use by ${usage.join(", ")}. Remove it from them before deleting it.`,
-			);
-		}
-		for (const rel of hostRelations) {
-			delete row[rel];
-		}
+			// A certificate that hosts still use can't be deleted: their rendered configs include its
+			// files, and revoking it would leave them serving a revoked certificate. Hosts may belong
+			// to other users, so only counts are reported.
+			const labels = {
+				proxy_hosts: "proxy host",
+				redirection_hosts: "redirection host",
+				dead_hosts: "404 host",
+				streams: "stream",
+			};
+			const usage = hostRelations
+				.map((rel) => ({ rel, count: row[rel]?.length || 0 }))
+				.filter((u) => u.count > 0)
+				.map((u) => `${u.count} ${labels[u.rel]}${u.count === 1 ? "" : "s"}`);
+			if (usage.length) {
+				throw new error.ValidationError(
+					`Certificate is in use by ${usage.join(", ")}. Remove it from them before deleting it.`,
+				);
+			}
+			for (const rel of hostRelations) {
+				delete row[rel];
+			}
 
-		await certificateModel.query().where("id", row.id).patch({
-			is_deleted: 1,
+			await certificateModel.query().where("id", row.id).patch({
+				is_deleted: 1,
+			});
+			return row;
 		});
 
 		// Add to audit log

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { access, db, load, ts, userAccess } from "./support/backend.js";
+import { access, db, load, tick, ts, userAccess } from "./support/backend.js";
 
 const errs = await load("lib/error.js");
 const internalNginx = await load("internal/nginx.js");
@@ -427,33 +427,82 @@ for (const type of types) {
 	});
 }
 
-describe("discarding an unused certificate", () => {
-	it("holds the nginx lock from the usage check to the removal, so no update can take the certificate up in between", async () => {
-		const internalHost = await load("internal/host.js");
-		const order = [];
-		let release;
-		const removing = new Promise((resolve) => {
-			release = resolve;
+describe("deleting a certificate", () => {
+	const stubbed = {};
+	let internalHost;
+	let revoke;
+	before(async () => {
+		internalHost = await load("internal/host.js");
+		for (const name of ["revokeLetsEncryptSsl", "removeLetsEncryptFiles"]) {
+			stubbed[name] = internalCertificate[name];
+		}
+		internalCertificate.revokeLetsEncryptSsl = () => revoke();
+		internalCertificate.removeLetsEncryptFiles = () => [];
+	});
+	after(() => {
+		Object.assign(internalCertificate, stubbed);
+	});
+	const insertCertificate = async () => {
+		const [id] = await db("certificate").insert({
+			owner_user_id: 1,
+			provider: "letsencrypt",
+			nice_name: "test",
+			domain_names: "[]",
+			meta: "{}",
+			expires_on: "2027-01-01 00:00:00",
+			...ts,
 		});
-		let started;
-		const inRemove = new Promise((resolve) => {
-			started = resolve;
+		return id;
+	};
+	const remove = (id) => original.delete(access, { id });
+
+	for (const [name, run] of [
+		["a delete", remove],
+		["discarding an unused certificate", (id) => internalHost.discardUnusedCertificate(id, () => remove(id))],
+	]) {
+		it(`${name} doesn't hold the nginx lock while certbot revokes it`, { timeout: 5000 }, async () => {
+			const id = await insertCertificate();
+			let finish;
+			const revoking = new Promise((started) => {
+				revoke = () =>
+					new Promise((resolve) => {
+						finish = resolve;
+						started();
+					});
+			});
+			const deleting = run(id);
+			await revoking;
+			const locked = await Promise.race([internalNginx.withLock(async () => false), tick(200).then(() => true)]);
+			finish();
+			assert.equal(await deleting, true);
+			assert.equal(locked, false);
+			assert.deepEqual(await liveCertificates(), []);
 		});
-		const discard = internalHost.discardUnusedCertificate(999, async () => {
-			order.push("remove started");
-			started();
-			await removing;
-			order.push("remove done");
+	}
+
+	it("refuses when an update that holds the nginx lock assigns the certificate", async () => {
+		revoke = async () => assert.fail("revoked a certificate in use");
+		const id = await insertCertificate();
+		const [host] = await db("dead_host").insert({
+			owner_user_id: 1,
+			certificate_id: 0,
+			enabled: 1,
+			meta: "{}",
+			domain_names: JSON.stringify(["assign.example.com"]),
+			advanced_config: "",
+			...ts,
 		});
-		await inRemove;
-		// eg. updateAndConfigure() patching certificate_id
 		const update = internalNginx.withLock(async () => {
-			order.push("update");
+			await tick(20);
+			await db("dead_host").where("id", host).update({ certificate_id: id });
 		});
-		await new Promise((resolve) => setTimeout(resolve, 20));
-		release();
-		assert.equal(await discard, true);
-		await update;
-		assert.deepEqual(order, ["remove started", "remove done", "update"]);
+		const results = await Promise.allSettled([
+			remove(id),
+			internalHost.discardUnusedCertificate(id, () => remove(id)),
+			update,
+		]);
+		assert.ok(results[0].reason instanceof errs.ValidationError);
+		assert.equal(results[1].value, false);
+		assert.deepEqual(await liveCertificates(), [id]);
 	});
 });
