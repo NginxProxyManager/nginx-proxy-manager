@@ -6,12 +6,19 @@ export interface AuthOptions {
 	secret: string;
 }
 
+export interface PasskeyOptions {
+	challengeToken: string;
+	credential: string;
+	friendlyName?: string;
+}
+
 export interface NewUser {
 	name: string;
 	nickname: string;
 	email: string;
 	isDisabled?: boolean;
 	auth?: AuthOptions;
+	passkey?: PasskeyOptions;
 	roles?: string[];
 }
 

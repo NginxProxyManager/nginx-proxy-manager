@@ -26,6 +26,111 @@ const getRP = (req) => {
 	return { rpID, rpName, origin };
 };
 
+/**
+ * Generate registration options, and the token that carries their challenge to the verify step
+ *
+ * @param   {Object}  req            Express request object
+ * @param   {Object}  user           Names shown by the browser: { userName, userDisplayName }
+ * @param   {Array}   existingCreds  Credentials that must not be registered again
+ * @param   {string}  scope          Scope of the challenge token
+ * @param   {Object}  [attrs]        Extra attributes for the challenge token
+ * @returns {Promise<{options: Object, challenge_token: string}>}
+ */
+const createRegistration = async (req, user, existingCreds, scope, attrs = {}) => {
+	const { rpID, rpName } = getRP(req);
+
+	const options = await generateRegistrationOptions({
+		rpName,
+		rpID,
+		...user,
+		excludeCredentials: existingCreds.map((cred) => ({
+			id: cred.credential_id,
+			transports: cred.transports || [],
+		})),
+		authenticatorSelection: {
+			// Sign-in never names an account, so only a passkey the authenticator stores can be offered.
+			// Any other would register and then never work, locking out an account without a password.
+			residentKey: "required",
+			userVerification: "preferred",
+		},
+	});
+
+	const Token = TokenModel();
+	const challengeToken = await Token.create({
+		iss: "api",
+		attrs: { ...attrs, challenge: options.challenge },
+		scope: [scope],
+		expiresIn: "5m",
+	});
+
+	return {
+		options,
+		challenge_token: challengeToken.token,
+	};
+};
+
+/**
+ * Verify a registration response against its challenge token
+ *
+ * @param   {Object}  req             Express request object
+ * @param   {string}  challengeToken
+ * @param   {Object}  credential
+ * @param   {string}  scope           Scope the challenge token must have
+ * @param   {number}  [userId]        User the challenge token must belong to
+ * @returns {Promise<Object>}  The webauthn_credential columns to store
+ */
+const verifyRegistrationCredential = async (req, challengeToken, credential, scope, userId) => {
+	const Token = TokenModel();
+	let tokenData;
+	try {
+		tokenData = await Token.load(challengeToken);
+	} catch {
+		throw new errs.AuthError("Invalid or expired challenge token");
+	}
+
+	if (!tokenData.scope || tokenData.scope[0] !== scope) {
+		throw new errs.AuthError("Invalid challenge token");
+	}
+
+	if (tokenData.attrs?.userId !== userId) {
+		throw new errs.AuthError("Challenge token does not match user");
+	}
+
+	const expectedChallenge = tokenData.attrs?.challenge;
+	if (!expectedChallenge) {
+		throw new errs.AuthError("Invalid challenge token");
+	}
+
+	const { rpID, origin } = getRP(req);
+
+	let verification;
+	try {
+		verification = await verifyRegistrationResponse({
+			response: credential,
+			expectedChallenge,
+			expectedOrigin: origin,
+			expectedRPID: rpID,
+		});
+	} catch (err) {
+		throw new errs.AuthError(`Registration verification failed: ${err.message}`);
+	}
+
+	if (!verification.verified || !verification.registrationInfo) {
+		throw new errs.AuthError("Registration verification failed");
+	}
+
+	const { credential: regCredential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
+
+	return {
+		credential_id: regCredential.id,
+		public_key: Buffer.from(regCredential.publicKey).toString("base64url"),
+		counter: regCredential.counter,
+		transports: credential.response?.transports || [],
+		device_type: credentialDeviceType,
+		backed_up: credentialBackedUp ? 1 : 0,
+	};
+};
+
 const internalWebauthn = {
 	/**
 	 * Generate registration options for a user
@@ -53,40 +158,59 @@ const internalWebauthn = {
 			.where("user_id", userId)
 			.andWhere("is_deleted", 0);
 
-		const { rpID, rpName } = getRP(req);
+		return createRegistration(
+			req,
+			{ userName: user.email, userDisplayName: user.name || user.nickname || user.email },
+			existingCreds,
+			"webauthn-reg-challenge",
+			{ userId },
+		);
+	},
 
-		const options = await generateRegistrationOptions({
-			rpName,
-			rpID,
-			userName: user.email,
-			userDisplayName: user.name || user.nickname || user.email,
-			excludeCredentials: existingCreds.map((cred) => ({
-				id: cred.credential_id,
-				transports: cred.transports || [],
-			})),
-			authenticatorSelection: {
-				// Sign-in never names an account, so only a passkey the authenticator stores can be offered.
-				// Any other would register and then never work, locking out an account without a password.
-				residentKey: "required",
-				userVerification: "preferred",
-			},
+	/**
+	 * Generate registration options for the first user, who doesn't exist yet
+	 *
+	 * @param   {Object}  data
+	 * @param   {string}  data.name
+	 * @param   {string}  data.email
+	 * @param   {Object}  req  Express request object
+	 * @returns {Promise<{options: Object, challenge_token: string}>}
+	 */
+	generateSetupOptions: (data, req) => {
+		return createRegistration(
+			req,
+			{ userName: data.email, userDisplayName: data.name },
+			[],
+			"webauthn-setup-challenge",
+		);
+	},
+
+	/**
+	 * Verify the passkey for the first user, before that user is created
+	 *
+	 * @param   {string}  challengeToken
+	 * @param   {Object}  credential
+	 * @param   {Object}  req  Express request object
+	 * @returns {Promise<Object>}  The verified passkey, for store()
+	 */
+	verifySetup: (challengeToken, credential, req) => {
+		return verifyRegistrationCredential(req, challengeToken, credential, "webauthn-setup-challenge");
+	},
+
+	/**
+	 * Store a verified passkey against a user
+	 *
+	 * @param   {number}  userId
+	 * @param   {Object}  passkey
+	 * @param   {string}  [friendlyName]
+	 * @returns {Promise<Object>}
+	 */
+	store: (userId, passkey, friendlyName) => {
+		return webauthnCredentialModel.query().insertAndFetch({
+			...passkey,
+			user_id: userId,
+			friendly_name: friendlyName || "",
 		});
-
-		const Token = TokenModel();
-		const challengeToken = await Token.create({
-			iss: "api",
-			attrs: {
-				challenge: options.challenge,
-				userId: userId,
-			},
-			scope: ["webauthn-reg-challenge"],
-			expiresIn: "5m",
-		});
-
-		return {
-			options,
-			challenge_token: challengeToken.token,
-		};
 	},
 
 	/**
@@ -103,57 +227,14 @@ const internalWebauthn = {
 	verifyRegistration: async (access, userId, challengeToken, credential, friendlyName, req) => {
 		await access.can("users:password", userId);
 
-		const Token = TokenModel();
-		let tokenData;
-		try {
-			tokenData = await Token.load(challengeToken);
-		} catch {
-			throw new errs.AuthError("Invalid or expired challenge token");
-		}
-
-		if (!tokenData.scope || tokenData.scope[0] !== "webauthn-reg-challenge") {
-			throw new errs.AuthError("Invalid challenge token");
-		}
-
-		if (tokenData.attrs?.userId !== userId) {
-			throw new errs.AuthError("Challenge token does not match user");
-		}
-
-		const expectedChallenge = tokenData.attrs?.challenge;
-		if (!expectedChallenge) {
-			throw new errs.AuthError("Invalid challenge token");
-		}
-
-		const { rpID, origin } = getRP(req);
-
-		let verification;
-		try {
-			verification = await verifyRegistrationResponse({
-				response: credential,
-				expectedChallenge,
-				expectedOrigin: origin,
-				expectedRPID: rpID,
-			});
-		} catch (err) {
-			throw new errs.AuthError(`Registration verification failed: ${err.message}`);
-		}
-
-		if (!verification.verified || !verification.registrationInfo) {
-			throw new errs.AuthError("Registration verification failed");
-		}
-
-		const { credential: regCredential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
-
-		const record = await webauthnCredentialModel.query().insertAndFetch({
-			user_id: userId,
-			credential_id: regCredential.id,
-			public_key: Buffer.from(regCredential.publicKey).toString("base64url"),
-			counter: regCredential.counter,
-			transports: credential.response?.transports || [],
-			device_type: credentialDeviceType,
-			backed_up: credentialBackedUp ? 1 : 0,
-			friendly_name: friendlyName || "",
-		});
+		const passkey = await verifyRegistrationCredential(
+			req,
+			challengeToken,
+			credential,
+			"webauthn-reg-challenge",
+			userId,
+		);
+		const record = await internalWebauthn.store(userId, passkey, friendlyName);
 
 		return {
 			id: record.id,

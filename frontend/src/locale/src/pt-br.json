@@ -809,6 +809,9 @@
 	"setup.next": {
 		"defaultMessage": "Avançar"
 	},
+	"setup.passkey-not-created": {
+		"defaultMessage": "Sua chave de acesso não foi criada. Tente novamente ou configure com uma senha."
+	},
 	"setup.preamble": {
 		"defaultMessage": "Para começar, crie sua conta de administrador."
 	},

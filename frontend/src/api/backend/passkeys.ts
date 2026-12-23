@@ -26,6 +26,16 @@ export async function verifyPasskeyAuth(
 	});
 }
 
+// === Registration (first user, setup only) ===
+
+export async function getPasskeySetupOptions(name: string, email: string): Promise<PasskeyRegOptionsResponse> {
+	return await api.post({
+		url: "/users/setup/passkey/options",
+		data: { name, email },
+		noAuth: true,
+	});
+}
+
 // === Registration (management, requires auth) ===
 
 export async function getPasskeyRegOptions(

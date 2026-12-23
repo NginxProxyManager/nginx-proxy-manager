@@ -4,11 +4,7 @@ import cn from "classnames";
 import { Field, Form, Formik } from "formik";
 import { useState } from "react";
 import { Alert } from "react-bootstrap";
-import {
-	createUser,
-	getPasskeyRegOptions,
-	verifyPasskeyRegistration,
-} from "src/api/backend";
+import { createUser, getPasskeySetupOptions } from "src/api/backend";
 import { Button, LocalePicker, Page, ThemeSwitcher } from "src/components";
 import { useAuthState } from "src/context";
 import { intl, T } from "src/locale";
@@ -77,39 +73,35 @@ export default function Setup() {
 		const nickname = userInfo.name.split(" ")[0];
 
 		try {
+			const { options, challengeToken } = await getPasskeySetupOptions(userInfo.name, userInfo.email);
+			const credential = await startRegistration({ optionsJSON: options });
+
+			// The user is created with the passkey, not before it. Otherwise cancelling the browser's prompt
+			// would complete setup with an admin that has no way to sign in.
 			const result = await createUser(
-				{ name: userInfo.name, email: userInfo.email, nickname },
+				{
+					name: userInfo.name,
+					email: userInfo.email,
+					nickname,
+					passkey: {
+						challengeToken,
+						credential: JSON.stringify(credential),
+						friendlyName: "Setup passkey",
+					},
+				},
 				true,
 			);
-
-			if (!result?.id) {
+			if (result?.id) {
+				authenticateWithToken({ token: (result as any).token, expires: (result as any).expires });
+				await queryClient.refetchQueries({ queryKey: ["health"] });
+			} else {
 				setErrorMsg("cannot_create_user");
-				setPasskeyLoading(false);
-				return;
 			}
-
-			// Store the token so passkey registration API calls are authenticated
-			authenticateWithToken({ token: (result as any).token, expires: (result as any).expires });
-
-			// Now register a passkey
-			try {
-				const regOptions = await getPasskeyRegOptions(result.id);
-				const credential = await startRegistration({ optionsJSON: regOptions.options });
-				await verifyPasskeyRegistration(
-					result.id,
-					regOptions.challengeToken,
-					JSON.stringify(credential),
-					"Setup passkey",
-				);
-			} catch {
-				// If passkey registration fails (user cancels, device error, etc.),
-				// the user is already created and authenticated. They can configure
-				// auth from the settings menu.
-			}
-
-			await queryClient.refetchQueries({ queryKey: ["health"] });
 		} catch (err: any) {
-			setErrorMsg(err.message);
+			// Browsers give this same error when the prompt is cancelled, times out or no device can be used
+			setErrorMsg(
+				err.name === "NotAllowedError" ? intl.formatMessage({ id: "setup.passkey-not-created" }) : err.message,
+			);
 		}
 		setPasskeyLoading(false);
 	};

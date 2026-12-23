@@ -336,6 +336,12 @@
 				"$ref": "./paths/users/post.json"
 			}
 		},
+		"/users/setup/passkey/options": {
+			"x-lint-ignore": ["no-http-verbs-in-path"],
+			"post": {
+				"$ref": "./paths/users/setup/passkey/options/post.json"
+			}
+		},
 		"/users/{userID}": {
 			"get": {
 				"$ref": "./paths/users/userID/get.json"

@@ -809,6 +809,9 @@
 	"setup.next": {
 		"defaultMessage": "Next"
 	},
+	"setup.passkey-not-created": {
+		"defaultMessage": "Your passkey was not created. Try again, or set up with a password instead."
+	},
 	"setup.preamble": {
 		"defaultMessage": "Get started by creating your admin account."
 	},

@@ -90,8 +90,27 @@ router
 				}
 			}
 
-			const payload = await apiValidator(getValidationSchema("/users", "post"), body);
+			const { passkey, ...payload } = await apiValidator(getValidationSchema("/users", "post"), body);
+
+			// Verified before the user is created: a passkey that fails must not leave behind an admin
+			// that nobody can sign in as, with setup already complete.
+			let verifiedPasskey = null;
+			if (passkey) {
+				if (setup) {
+					throw new errs.ValidationError("A passkey can only be supplied when creating the first user");
+				}
+				verifiedPasskey = await internalWebauthn.verifySetup(
+					passkey.challenge_token,
+					JSON.parse(passkey.credential),
+					req,
+				);
+			}
+
 			const user = await internalUser.create(res.locals.access, payload);
+
+			if (verifiedPasskey) {
+				await internalWebauthn.store(user.id, verifiedPasskey, passkey.friendly_name);
+			}
 
 			if (!setup) {
 				// In setup mode, include a token so the frontend can authenticate immediately
@@ -131,6 +150,36 @@ router
 		}
 
 		next(new errs.ItemNotFoundError());
+	});
+
+/**
+ * Passkey options for the first user
+ *
+ * /api/users/setup/passkey/options
+ */
+router
+	.route("/setup/passkey/options")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+
+	/**
+	 * POST /api/users/setup/passkey/options
+	 *
+	 * Generate passkey registration options for the first user. Only available in setup mode.
+	 */
+	.post(async (req, res, next) => {
+		try {
+			if (await isSetup()) {
+				throw new errs.PermissionError();
+			}
+			const data = await apiValidator(getValidationSchema("/users/setup/passkey/options", "post"), req.body);
+			const result = await internalWebauthn.generateSetupOptions(data, req);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
 	});
 
 /**

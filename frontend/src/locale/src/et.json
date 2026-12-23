@@ -809,6 +809,9 @@
 	"setup.next": {
 		"defaultMessage": "Edasi"
 	},
+	"setup.passkey-not-created": {
+		"defaultMessage": "Pääsuvõtit ei loodud. Proovi uuesti või seadista hoopis parooliga."
+	},
 	"setup.preamble": {
 		"defaultMessage": "Alustuseks loo endale administraatori konto."
 	},
