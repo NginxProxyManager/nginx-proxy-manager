@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createProxyHost, getProxyHost, type ProxyHost, updateProxyHost } from "src/api/backend";
+import { invalidateHosts } from "./invalidateHosts";
 
 const fetchProxyHost = (id: number | "new") => {
 	if (id === "new") {
@@ -55,13 +56,13 @@ const useSetProxyHost = () => {
 			return () => queryClient.setQueryData(["proxy-host", values.id], previousObject);
 		},
 		onError: (_, __, rollback: any) => rollback(),
-		onSuccess: async ({ id }: ProxyHost) => {
-			queryClient.invalidateQueries({ queryKey: ["proxy-host", id] });
-			queryClient.invalidateQueries({ queryKey: ["proxy-hosts"] });
+		onSuccess: async () => {
 			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
 			queryClient.invalidateQueries({ queryKey: ["host-report"] });
 			queryClient.invalidateQueries({ queryKey: ["certificates"] });
 		},
+		// Also after a failure: the status of any host may have changed
+		onSettled: () => invalidateHosts(queryClient),
 	});
 };
 

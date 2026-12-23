@@ -4,11 +4,12 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteRedirectionHost, toggleRedirectionHost } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useRedirectionHosts } from "src/hooks";
+import { HOST_QUERY_KEYS, invalidateHosts, useRedirectionHosts } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showRedirectionHostModal } from "src/modals";
 import { MANAGE, REDIRECTION_HOSTS } from "src/modules/Permissions";
-import { showObjectSuccess } from "src/notifications";
+import { formatApiError } from "src/modules/HostStatus";
+import { showError, showObjectSuccess } from "src/notifications";
 import Table from "./Table";
 
 export default function TableWrapper() {
@@ -30,10 +31,15 @@ export default function TableWrapper() {
 	};
 
 	const handleDisableToggle = async (id: number, enabled: boolean) => {
-		await toggleRedirectionHost(id, enabled);
-		queryClient.invalidateQueries({ queryKey: ["redirection-hosts"] });
-		queryClient.invalidateQueries({ queryKey: ["redirection-host", id] });
-		showObjectSuccess("redirection-host", enabled ? "enabled" : "disabled");
+		try {
+			await toggleRedirectionHost(id, enabled);
+			showObjectSuccess("redirection-host", enabled ? "enabled" : "disabled");
+		} catch (err) {
+			showError(formatApiError(err));
+		} finally {
+			// Also after a failure: the status of any host may have changed
+			invalidateHosts(queryClient);
+		}
 	};
 
 	let filtered = null;
@@ -103,7 +109,7 @@ export default function TableWrapper() {
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "redirection-host" }} />,
 							onConfirm: () => handleDelete(id),
-							invalidations: [["redirection-hosts"], ["redirection-host", id]],
+							invalidations: HOST_QUERY_KEYS,
 							children: <T id="object.delete.content" tData={{ object: "redirection-host" }} />,
 						})
 					}
