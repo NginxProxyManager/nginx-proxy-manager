@@ -1,0 +1,38 @@
+#!/usr/bin/env bun
+
+// Usage:
+//   Write the Nginx config for a host, without testing it or reloading Nginx:
+//    ./render-config proxy_host < host.json
+//
+
+import internalNginx from "../internal/nginx.js";
+
+const HOST_TYPES = ["proxy_host", "redirection_host", "dead_host", "stream", "default"];
+
+const [hostType] = process.argv.slice(2);
+if (!HOST_TYPES.includes(hostType)) {
+	console.error(`Usage: ./render-config <${HOST_TYPES.join("|")}> < host.json`);
+	process.exit(1);
+}
+
+const fail = (message) => {
+	console.error(message);
+	process.exit(1);
+};
+
+let host;
+try {
+	host = await Bun.stdin.json();
+} catch (err) {
+	fail(`Could not parse the host from stdin: ${err.message}`);
+}
+if (host === null || typeof host !== "object" || Array.isArray(host)) {
+	fail("The host must be a JSON object");
+}
+// The id is part of the path that the config is written to
+if (hostType !== "default" && !(Number.isInteger(host.id) && host.id >= 1)) {
+	fail("The id of the host must be a positive integer");
+}
+
+await internalNginx.generateConfig(hostType, host);
+process.exit(0);

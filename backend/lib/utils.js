@@ -86,6 +86,8 @@ const omitRows = (omissions) => {
 const getRenderEngine = () => {
 	const renderEngine = new Liquid({
 		root: `${__dirname}/../templates/`,
+		// Without it, Liquid asks Intl, which the production binary doesn't have
+		locale: "en-US",
 	});
 
 	/**

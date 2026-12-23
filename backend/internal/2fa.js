@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
-import bcrypt from "bcrypt";
 import { createGuardrails, generateSecret, generateURI, verify } from "otplib";
 import errs from "../lib/error.js";
+import { hashPassword, verifyPassword } from "../lib/password.js";
 import authModel from "../models/auth.js";
 import internalUser from "./user.js";
 
@@ -19,7 +19,7 @@ const generateBackupCodes = async () => {
 	for (let i = 0; i < BACKUP_CODE_COUNT; i++) {
 		const code = crypto.randomBytes(4).toString("hex").toUpperCase();
 		plain.push(code);
-		const hash = await bcrypt.hash(code, 10);
+		const hash = await hashPassword(code, 10);
 		hashed.push(hash);
 	}
 
@@ -224,7 +224,7 @@ const internal2fa = {
 		// Try backup codes
 		const backupCodes = auth?.meta?.backup_codes || [];
 		for (let i = 0; i < backupCodes.length; i++) {
-			const match = await bcrypt.compare(token.toUpperCase(), backupCodes[i]);
+			const match = await verifyPassword(token.toUpperCase(), backupCodes[i]);
 			if (match) {
 				// Remove used backup code
 				const updatedCodes = [...backupCodes];

@@ -1,5 +1,3 @@
-import https from "node:https";
-import { ProxyAgent } from "proxy-agent";
 import { debug, remoteVersion as logger } from "../logger.js";
 import pjson from "../package.json" with { type: "json" };
 
@@ -38,29 +36,18 @@ const internalRemoteVersion = {
 		};
 	},
 
-	fetchUrl: (url) => {
-		const agent = new ProxyAgent();
-		const headers = {
-			"User-Agent": `NginxProxyManager v${pjson.version}`,
-		};
-
-		return new Promise((resolve, reject) => {
-			logger.info(`Fetching ${url}`);
-			return https
-				.get(url, { agent, headers }, (res) => {
-					res.setEncoding("utf8");
-					let raw_data = "";
-					res.on("data", (chunk) => {
-						raw_data += chunk;
-					});
-					res.on("end", () => {
-						resolve(raw_data);
-					});
-				})
-				.on("error", (err) => {
-					reject(err);
-				});
+	fetchUrl: async (url, timeout = 30000) => {
+		logger.info(`Fetching ${url}`);
+		const res = await fetch(url, {
+			headers: {
+				"User-Agent": `NginxProxyManager v${pjson.version}`,
+			},
+			signal: AbortSignal.timeout(timeout),
 		});
+		if (!res.ok) {
+			throw new Error(`HTTP ${res.status} fetching ${url}`);
+		}
+		return await res.text();
 	},
 
 	compareVersions: (current, latest) => {

@@ -1,11 +1,10 @@
 import fs from "node:fs";
-import batchflow from "batchflow";
 import _ from "lodash";
+import db from "../db.js";
+import { isMysql, isPostgres } from "../lib/config.js";
 import errs from "../lib/error.js";
 import { isValid, unsafeValueError } from "../lib/nginx-values.js";
-import { isMysql, isPostgres } from "../lib/config.js";
 import utils from "../lib/utils.js";
-import db from "../db.js";
 import { access as logger } from "../logger.js";
 import accessListModel from "../models/access_list.js";
 import accessListAuthModel from "../models/access_list_auth.js";
@@ -496,45 +495,26 @@ const internalAccessList = {
 
 		// 3. generate password for each user
 		if (list.items.length) {
-			await new Promise((resolve, reject) => {
-				batchflow(list.items)
-					.sequential()
-					.each((_i, item, next) => {
-						if (item.password?.length) {
-							// One "user:hash" line each; a ":" or line break in the name would corrupt the file
-							if (!isValid("accessUsername", item.username)) {
-								reject(unsafeValueError(`Access List #${list.id}: user name is not allowed`));
-								return;
-							}
-							logger.info(`Adding: ${item.username}`);
+			for (const item of list.items) {
+				if (item.password?.length) {
+					// One "user:hash" line each; a ":" or line break in the name would corrupt the file
+					if (!isValid("accessUsername", item.username)) {
+						throw unsafeValueError(`Access List #${list.id}: user name is not allowed`);
+					}
+					logger.info(`Adding: ${item.username}`);
 
-							utils
-								.execFile("openssl", ["passwd", "-apr1", item.password])
-								.then((res) => {
-									try {
-										fs.appendFileSync(htpasswdFile, `${item.username}:${res}\n`, {
-											encoding: "utf8",
-										});
-									} catch (err) {
-										reject(err);
-									}
-									next();
-								})
-								.catch((err) => {
-									logger.error(err);
-									next(err);
-								});
-						}
-					})
-					.error((err) => {
+					try {
+						const res = await utils.execFile("openssl", ["passwd", "-apr1", item.password]);
+						fs.appendFileSync(htpasswdFile, `${item.username}:${res}\n`, {
+							encoding: "utf8",
+						});
+					} catch (err) {
 						logger.error(err);
-						reject(err);
-					})
-					.end((results) => {
-						logger.success(`Built Access file #${list.id} for: ${list.name}`);
-						resolve(results);
-					});
-			});
+						throw err;
+					}
+				}
+			}
+			logger.success(`Built Access file #${list.id} for: ${list.name}`);
 		}
 	},
 };

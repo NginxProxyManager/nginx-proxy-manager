@@ -1,21 +1,21 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
-import NodeRSA from "node-rsa";
 import { global as logger } from "../logger.js";
+import { isSqliteClient } from "./knex-bun-sqlite.js";
 
 const keysFile = "/data/keys.json";
 const mysqlEngine = "mysql2";
 const postgresEngine = "pg";
-const sqliteClientName = "better-sqlite3";
-
-// Not used for new setups anymore but may exist in legacy setups
-const legacySqliteClientName = "sqlite3";
+const sqliteClientName = "bun:sqlite";
 
 let instance = null;
 
 // 1. Load from config file first (not recommended anymore)
 // 2. Use config env variables next
 const configure = () => {
-	const filename = `${process.env.NODE_CONFIG_DIR || "./config"}/${process.env.NODE_ENV || "default"}.json`;
+	// Destructured because the build of the production binary replaces `process.env.NODE_ENV` with a constant
+	const { NODE_CONFIG_DIR, NODE_ENV } = process.env;
+	const filename = `${NODE_CONFIG_DIR || "./config"}/${NODE_ENV || "default"}.json`;
 	if (fs.existsSync(filename)) {
 		let configData;
 		try {
@@ -132,16 +132,29 @@ const getKeys = () => {
 	}
 };
 
+const createJwtKeyPair = () => {
+	const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
+		modulusLength: 2048,
+		publicKeyEncoding: {
+			type: "spki",
+			format: "pem",
+		},
+		privateKeyEncoding: {
+			type: "pkcs1",
+			format: "pem",
+		},
+	});
+
+	return {
+		key: privateKey,
+		pub: publicKey,
+	};
+};
+
 const generateKeys = () => {
 	logger.info("Creating a new JWT key pair...");
 	// Now create the keys and save them in the config.
-	const key = new NodeRSA({ b: 2048 });
-	key.generateKeyPair();
-
-	const keys = {
-		key: key.exportKey("private").toString(),
-		pub: key.exportKey("public").toString(),
-	};
+	const keys = createJwtKeyPair();
 
 	// Write keys config
 	try {
@@ -195,7 +208,7 @@ const configGet = (key) => {
  */
 const isSqlite = () => {
 	instance === null && configure();
-	return instance.database.knex && [sqliteClientName, legacySqliteClientName].includes(instance.database.knex.client);
+	return Boolean(instance.database.knex && isSqliteClient(instance.database.knex.client));
 };
 
 /**
@@ -268,15 +281,16 @@ const useLetsencryptServer = () => {
 };
 
 export {
-	isCI,
-	configHas,
 	configGet,
-	isSqlite,
-	isMysql,
-	isPostgres,
-	isDebugMode,
+	configHas,
+	createJwtKeyPair,
 	getPrivateKey,
 	getPublicKey,
-	useLetsencryptStaging,
+	isCI,
+	isDebugMode,
+	isMysql,
+	isPostgres,
+	isSqlite,
 	useLetsencryptServer,
+	useLetsencryptStaging,
 };
