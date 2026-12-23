@@ -19,6 +19,9 @@ const real = {};
 const FS_METHODS = ["readFileSync", "writeFileSync", "existsSync", "renameSync", "rmSync", "unlinkSync", "readdirSync"];
 const redirect = (path) => (typeof path === "string" && path.startsWith("/data/nginx/") ? join(root, path) : path);
 
+// a mistake in custom/http.conf, which nginx reads after the hosts
+let snippetBroken = false;
+
 // nginx -t over the managed files, in the order nginx reads them
 const fakeNginxTest = async () => {
 	const files = real
@@ -35,6 +38,9 @@ const fakeNginxTest = async () => {
 					`nginx: [emerg] unknown directive "tampered" in ${at}\nnginx: configuration file test failed`,
 				);
 			}
+			if (lines[i].includes("include own_snippet")) {
+				throw new Error('nginx: [emerg] unknown directive "bar" in /data/nginx/custom/own.conf:1');
+			}
 			if (lines[i].includes("listen 80 default_server")) {
 				if (defaultServer) {
 					throw new Error(
@@ -44,6 +50,9 @@ const fakeNginxTest = async () => {
 				defaultServer = true;
 			}
 		}
+	}
+	if (snippetBroken) {
+		throw new Error('nginx: [emerg] unknown directive "foo" in /data/nginx/custom/http.conf:1');
 	}
 };
 
@@ -211,5 +220,70 @@ describe("a regenerated host that conflicts with another regenerated host", () =
 			assert.notEqual((await meta(id)).nginx_online, false);
 			assert.equal(onDisk(id), TAMPERED, "the file is put back as it was");
 		}
+	});
+
+	it("saving A: B's regenerated config conflicts with A's change while C is broken as well", async () => {
+		const a = await host(DEFAULT_SERVER);
+		const b = await host(DEFAULT_SERVER, TAMPERED);
+		const c = await host("", TAMPERED);
+
+		await assert.rejects(
+			internalNginx.configure(proxyHostModel, "proxy_host", await row(a), { reload: false }),
+			/conflicts with the configuration of another host/,
+		);
+
+		assert.equal(onDisk(a), null);
+		for (const id of [b, c]) {
+			assert.equal(onDisk(id), TAMPERED);
+			assert.notEqual((await meta(id)).nginx_online, false);
+		}
+	});
+
+	it("saving A: the same conflict one level deeper, while D is broken as well", async () => {
+		const a = await host(DEFAULT_SERVER);
+		const b = await host("", TAMPERED);
+		const c = await host(DEFAULT_SERVER, TAMPERED);
+		const d = await host("", TAMPERED);
+
+		await assert.rejects(
+			internalNginx.configure(proxyHostModel, "proxy_host", await row(a), { reload: false }),
+			/conflicts with the configuration of another host/,
+		);
+
+		for (const id of [b, c, d]) {
+			assert.equal(onDisk(id), TAMPERED);
+			assert.notEqual((await meta(id)).nginx_online, false);
+		}
+	});
+
+	it("saving A: B stays when its regenerated config only fails for a file every host shares", async () => {
+		const a = await host("");
+		const b = await host("", TAMPERED);
+		snippetBroken = true;
+		try {
+			await assert.rejects(
+				internalNginx.configure(proxyHostModel, "proxy_host", await row(a), { reload: false }),
+				/custom\/http\.conf/,
+			);
+		} finally {
+			snippetBroken = false;
+		}
+		assert.equal(onDisk(b), TAMPERED);
+		assert.notEqual((await meta(b)).nginx_online, false);
+
+		await internalNginx.configure(proxyHostModel, "proxy_host", await row(a), { reload: false });
+		assert.match(onDisk(b), /# ok/, "the next save repairs it");
+		assert.equal((await meta(b)).nginx_online, true);
+	});
+
+	it("saving A: B goes offline when the broken file is one that only B includes", async () => {
+		const a = await host("");
+		const b = await host("include own_snippet;", TAMPERED);
+
+		await internalNginx.configure(proxyHostModel, "proxy_host", await row(a), { reload: false });
+
+		assert.equal((await meta(a)).nginx_online, true);
+		assert.equal(aside(b), true);
+		assert.equal((await meta(b)).nginx_online, false);
 	});
 });

@@ -204,6 +204,109 @@ describe("a reload that nginx rejects", () => {
 	});
 });
 
+describe("a save that repairs other hosts and is then not applied", () => {
+	const TAMPERED = "server {\n  tampered on;\n}\n";
+	let fakeTest;
+	beforeEach(() => {
+		outcomes = [];
+		reloads = [];
+		retries = [];
+		fakeTest = internalNginx.test;
+		internalNginx.test = async () => {
+			for (const name of real.readdirSync(dir).filter((f) => f.endsWith(".conf"))) {
+				if (real.readFileSync(join(dir, name), "utf8").includes("tampered")) {
+					throw new Error(`nginx: [emerg] unknown directive "tampered" in /data/nginx/stream/${name}:2`);
+				}
+			}
+		};
+	});
+	afterEach(async () => {
+		internalNginx.test = fakeTest;
+		for (const name of real.readdirSync(dir)) {
+			real.rmSync(join(dir, name));
+		}
+		await db("stream").delete();
+	});
+	const broken = async (port) => {
+		const id = await stream(port, false);
+		fs.writeFileSync(conf(id), TAMPERED);
+		return id;
+	};
+
+	it("takes the repaired stream offline whose config nginx rejects, the save goes through", async () => {
+		const saved = await stream(2222, true);
+		const other = await broken(3333);
+		outcomes = [rejected(), confirmed()];
+		const meta = await internalNginx.configure(streamModel, "stream", await proposed(saved, 2223));
+		assert.equal(meta.nginx_online, true);
+		assert.equal((await row(saved)).meta.nginx_online, true);
+		assert.match(onDisk(saved), /listen 2223/);
+		assert.equal(reloads.length, 2);
+		assert.match(reloads[1], /listen 2223/);
+		assert.equal(onDisk(other), null);
+		assert.equal((await row(other)).meta.nginx_online, false);
+		assert.equal((await row(other)).meta.nginx_err, "The address 0.0.0.0:3333 is already in use.");
+	});
+
+	it("fails the save and keeps the repaired stream when nginx rejects the saved one", async () => {
+		const saved = await stream(2222, true);
+		const other = await broken(4444);
+		outcomes = [rejected(), confirmed()];
+		await assert.rejects(
+			internalNginx.configure(streamModel, "stream", await proposed(saved, 3333)),
+			(err) => err.details?.scope === "host" && /0\.0\.0\.0:3333 is already in use/.test(err.message),
+		);
+		assert.equal(reloads.length, 2);
+		assert.match(onDisk(saved), /listen 2222/);
+		assert.match(onDisk(other), /listen 4444/);
+		assert.equal((await row(other)).meta.nginx_online, true);
+	});
+
+	it("reports the saved stream's own error when nginx rejects it and the repaired one", async () => {
+		const saved = await stream(2222, true);
+		const other = await broken(4444);
+		const theirs = "bind() to 0.0.0.0:4444 failed (98: Address already in use)";
+		// both, the saved one alone, neither
+		outcomes = [rejected(theirs), rejected(), confirmed()];
+		await assert.rejects(
+			internalNginx.configure(streamModel, "stream", await proposed(saved, 3333)),
+			(err) => err.details?.scope === "host" && /0\.0\.0\.0:3333 is already in use/.test(err.message),
+		);
+		assert.match(reloads[2], /listen 2222/);
+		assert.match(onDisk(saved), /listen 2222/);
+		assert.equal((await row(other)).meta.nginx_online, false);
+	});
+
+	it("applies the repairs done before a later repair fails unexpectedly", async () => {
+		const saved = await stream(2222, true);
+		const first = await broken(4001);
+		const second = await stream(4002, false);
+		const healOtherHost = internalNginx.healOtherHost;
+		internalNginx.healOtherHost = async (other, ...args) => {
+			if (other.host_id === first) {
+				const healed = await healOtherHost(other, ...args);
+				fs.writeFileSync(conf(second), TAMPERED);
+				return healed;
+			}
+			// its file is aside already when its status can't be written
+			fs.renameSync(conf(second), `${conf(second)}.err`);
+			throw new Error("database is locked");
+		};
+		try {
+			await assert.rejects(
+				internalNginx.configure(streamModel, "stream", await proposed(saved, 2223)),
+				/database is locked/,
+			);
+		} finally {
+			internalNginx.healOtherHost = healOtherHost;
+		}
+		assert.match(onDisk(saved), /listen 2222/);
+		assert.equal((await row(first)).meta.nginx_online, true);
+		assert.equal(reloads.length, 1);
+		assert.match(reloads[0], /listen 4001/);
+	});
+});
+
 describe("a reload that nginx rejects after configs were written without reloading", () => {
 	beforeEach(() => {
 		outcomes = [];

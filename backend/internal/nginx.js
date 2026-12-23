@@ -11,6 +11,7 @@ import {
 	blameTests,
 	blameUnattributed,
 	causedByProtected,
+	errorGone,
 	errorPaths,
 	mentionsPath,
 	regenerateOrDisable,
@@ -534,6 +535,18 @@ const internalNginx = {
 		}
 		let configText = "";
 		let failure = null;
+		// nginx has to run the repaired files also when this host's own change is not applied
+		const applyOtherRepairs = async () => {
+			if (opts.applyRepairs && heals > 0) {
+				await internalNginx.applyRepairs(
+					hostType,
+					host,
+					repairedFiles(repair, filename),
+					unservedRepairs(repair, filename),
+					repair.previous,
+				);
+			}
+		};
 
 		for (;;) {
 			try {
@@ -551,15 +564,7 @@ const internalNginx = {
 					});
 				}
 				await internalNginx.restoreHost(model, host, filename, previous, previousErr, heals > 0);
-				if (opts.applyRepairs && heals > 0) {
-					await internalNginx.applyRepairs(
-						hostType,
-						host,
-						repairedFiles(repair, filename),
-						unservedRepairs(repair, filename),
-						repair.previous,
-					);
-				}
+				await applyOtherRepairs();
 				const error =
 					err instanceof errs.ConfigurationError ? err : new errs.ConfigurationError(err.message, err);
 				// the change was not applied, see isHostLevelError()
@@ -656,10 +661,15 @@ const internalNginx = {
 					}
 				} catch (err) {
 					if (!err.protectedConflict) {
-						// Unexpected (eg. the other host's offline status could not be written): this host's candidate
-						// config is on disk, also in a dry run. Put its previous files back first, so a later reload
-						// can't apply a candidate whose configure failed.
+						// A file that isn't a host's is broken (see healOtherHost()), or unexpected (eg. the other host's
+						// offline status could not be written): this host's candidate config is on disk, also in a dry
+						// run. Put its previous files back first, so a later reload can't apply a candidate whose
+						// configure failed.
+						if (healed) {
+							heals++;
+						}
 						await internalNginx.restoreHost(model, host, filename, previous, previousErr, heals > 0);
+						await applyOtherRepairs();
 						throw err;
 					}
 					if (filename !== repair.saved) {
@@ -697,7 +707,7 @@ const internalNginx = {
 		) {
 			// A nested configure (regenerating this host while repairing on behalf of the hosts above it) failed
 			// because of a host above it.
-			// involvesSaved: the host being saved is part of the cause (the test passes with only its file moved
+			// involvesSaved: the host being saved is part of the cause (the error goes away with only its file moved
 			// aside). That save must fail as a conflict, this host must not be disabled for it. Otherwise the
 			// conflict is with hosts above it that are themselves regenerated from their database rows (any of
 			// them, also in the startup / reload test, where no host is saved): this host, which was broken
@@ -708,7 +718,7 @@ const internalNginx = {
 				opts.protect.includes(saved) &&
 				(failure.parsed?.file === saved ||
 					opts.protect.length === 1 ||
-					(await internalNginx.testAside([saved])).ok === true);
+					errorGone(await internalNginx.testAside([saved]), failure.parsed));
 			await internalNginx.restoreHost(model, host, filename, previous, previousErr, heals > 0);
 			const abort = new Error(
 				involvesSaved
@@ -736,15 +746,7 @@ const internalNginx = {
 				return meta;
 			}
 			await internalNginx.restoreHost(model, host, filename, previous, previousErr, heals > 0);
-			if (opts.applyRepairs && heals > 0) {
-				await internalNginx.applyRepairs(
-					hostType,
-					host,
-					repairedFiles(repair, filename),
-					unservedRepairs(repair, filename),
-					repair.previous,
-				);
-			}
+			await applyOtherRepairs();
 			throw error;
 		}
 
@@ -758,15 +760,7 @@ const internalNginx = {
 		if (opts.dryRun) {
 			internalNginx.restoreConfig(filename, previous);
 			internalNginx.restoreConfig(`${filename}.err`, previousErr);
-			if (opts.applyRepairs && heals > 0) {
-				await internalNginx.applyRepairs(
-					hostType,
-					host,
-					repairedFiles(repair, filename),
-					unservedRepairs(repair, filename),
-					repair.previous,
-				);
-			}
+			await applyOtherRepairs();
 			return meta;
 		}
 
@@ -795,6 +789,19 @@ const internalNginx = {
 					.patch({ meta: internalNginx.buildOfflineMeta(meta, error) });
 				internalNginx.scheduleRetry(retryList([{ host_type: hostType, host_id: host.id }]));
 				throw err;
+			}
+			if (outcome?.rejected && heals > 0) {
+				// The cause can be a host repaired for this save: only that one goes offline then. Not one nginx
+				// doesn't name (no opts.unserved), this change may be what it rejects.
+				const isolated = await internalNginx.isolateRejectedReload(repairedFiles(repair, filename), {
+					outcome,
+					previous: repair.previous,
+				});
+				if (isolated.applied) {
+					outcome = null;
+				} else if (isolated.global?.rejected) {
+					outcome = isolated.global;
+				}
 			}
 			if (outcome?.rejected) {
 				// nginx -t passed but the master rejected the files, eg. a listen port another process uses
@@ -1522,9 +1529,20 @@ const internalNginx = {
 			enabled: !!row?.enabled,
 			mayRegenerate,
 			// The host being saved caused the failure: no disabling, configureHost() turns it into a conflict.
+			// Neither when a file that isn't a host's (eg. custom/http.conf) is broken: this host is not at fault,
+			// unless the error goes away without it (a file only its own config includes).
 			// A conflict only with hosts above it that are themselves regenerated (their config comes from their
 			// database rows) takes this host, which was broken already, offline instead, see configureHost().
-			isAbort: (err) => err?.protectedConflict === true && err.involvesSaved === true,
+			isAbort: async (err) => {
+				if (err?.protectedConflict === true) {
+					return err.involvesSaved === true;
+				}
+				if (err?.details?.scope !== "global" || !err.details.file) {
+					return false;
+				}
+				const without = await internalNginx.testAside([filename, ...protect]);
+				return !without.ok && without.parsed?.file === err.details.file;
+			},
 			regenerate: async () => {
 				const meta = await internalNginx.configureHost(model, other.host_type, row, {
 					reload: false,

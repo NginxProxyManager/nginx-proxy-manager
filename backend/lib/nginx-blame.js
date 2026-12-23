@@ -173,18 +173,29 @@ const blameUnattributed = async (
 };
 
 /**
+ * nginx only reports the first error it finds: when the test still fails without some files, but for something
+ * else, the error came from those files and another one was hidden behind it.
+ *
+ * @param   {{ok: boolean, parsed?: Object}} result  nginx -t without the files
+ * @param   {Object} parsed                          the failure with them
+ * @returns {boolean}
+ */
+const errorGone = (result, parsed) =>
+	result.ok === true || result.parsed?.file !== parsed?.file || result.parsed?.message !== parsed?.message;
+
+/**
  * A nested configure (regenerating another host while a host is being saved, see healOtherHost() in
  * internal/nginx.js) failed. When the host being saved (the protected files) is part of the cause, the other
  * host must not be disabled: the save is a conflict instead. That is the case when
  * - the failure names a protected file, or
- * - the test passes with the protected files moved aside (eg. both hosts claim `listen ... default_server`,
+ * - the error goes away with the protected files moved aside (eg. both hosts claim `listen ... default_server`,
  *   reported in either file, or the other host's regenerated config only fails together with the new one).
  *
  * @param   {Object}   opts
  * @param   {Object}   opts.parsed               parsed nginx -t output of the failure
  * @param   {String[]} opts.protect              config files of the host(s) being saved
  * @param   {boolean}  [opts.namesProtected]     the blame step already found a protected file at fault
- * @param   {Function} opts.testWithoutProtected async () => {ok}: nginx -t with the protected files moved aside
+ * @param   {Function} opts.testWithoutProtected async () => {ok, parsed}: nginx -t without the protected files
  * @returns {Promise<boolean>} true when the host being saved is (part of) the cause
  */
 const causedByProtected = async ({ parsed, protect, namesProtected, testWithoutProtected }) => {
@@ -194,7 +205,7 @@ const causedByProtected = async ({ parsed, protect, namesProtected, testWithoutP
 	if (namesProtected || (parsed?.file && protect.includes(parsed.file))) {
 		return true;
 	}
-	return (await testWithoutProtected()).ok === true;
+	return errorGone(await testWithoutProtected(), parsed);
 };
 
 /**
@@ -208,8 +219,8 @@ const causedByProtected = async ({ parsed, protect, namesProtected, testWithoutP
  *                                      repair budget is used up (see newRepair() in internal/nginx.js)
  * @param   {Function} opts.regenerate  async (): configure the host again, throws when that fails
  * @param   {Function} opts.disable     async (regenerateError?): move the file aside, mark the host offline
- * @param   {Function} [opts.isAbort]   (err) => boolean: a regenerate error that must not disable the host
- *                                      (the host being saved caused it, see causedByProtected()), rethrown
+ * @param   {Function} [opts.isAbort]   async (err) => boolean: a regenerate error that must not disable the
+ *                                      host (it is not the cause, see healOtherHost()), rethrown
  * @returns {Promise<"regenerated"|"disabled">}
  */
 const regenerateOrDisable = async ({ enabled, mayRegenerate = true, regenerate, disable, isAbort }) => {
@@ -219,7 +230,7 @@ const regenerateOrDisable = async ({ enabled, mayRegenerate = true, regenerate, 
 			await regenerate();
 			return "regenerated";
 		} catch (err) {
-			if (isAbort?.(err)) {
+			if (await isAbort?.(err)) {
 				throw err;
 			}
 			regenerateError = err;
@@ -259,6 +270,7 @@ export {
 	blameTests,
 	blameUnattributed,
 	causedByProtected,
+	errorGone,
 	errorPaths,
 	mentionsPath,
 	regenerateOrDisable,
