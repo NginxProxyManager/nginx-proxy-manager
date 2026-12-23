@@ -449,6 +449,23 @@ describe("a rejected save of a host with a location on an upstream that doesn't 
 	});
 });
 
+describe("a location that nginx rejects", () => {
+	for (const [how, run] of [
+		["saved", save],
+		["regenerated", (id) => internalNginx.bulkGenerateConfigs("proxy_host", [{ id }])],
+	]) {
+		it(`is set aside alone when its host is ${how} while another host's file is damaged`, async () => {
+			const damaged = await host();
+			const id = await host([location("/bad/", "app", "nonsense on;"), location("/ok/", "app")]);
+			fs.writeFileSync(conf(damaged), "nonsense on;\n");
+			await run(id);
+			assert.deepEqual(await states(id), ["quarantined", "ok"]);
+			assert.deepEqual(await states(damaged), []);
+			assert.doesNotMatch(text(damaged), /nonsense/);
+		});
+	}
+});
+
 describe("a config that is written while another file is broken", () => {
 	it("keeps the locations that were set aside and has none on a name that doesn't resolve", async () => {
 		const id = await host([

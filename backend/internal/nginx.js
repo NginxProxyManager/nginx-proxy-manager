@@ -967,9 +967,14 @@ const internalNginx = {
 					}
 					// Others may have been set aside before it failed, nginx still serves those until it is reloaded
 					repaired ||= [...repair.before].some(([file, { text }]) => readFileOrNull(file) !== text);
-					if (err.parsed?.file === filename && unresolvedUpstream(err.parsed.message)) {
-						// Not a conflict, this host itself uses a name that doesn't resolve. That is known now: go on
-						// without it (or fail for it), and repair the other host then.
+					const ownError = err.parsed?.file === filename ? err.parsed : null;
+					const faulty = ownError && states?.[describeConfigLine(configText, ownError.line).location_index];
+					if (
+						(faulty && internalNginx.quarantineLocation(faulty, ownError)) ||
+						unresolvedUpstream(ownError?.message)
+					) {
+						// Not a conflict, nginx rejects a location of this host or a name it uses doesn't resolve: go on
+						// without that (or fail for the name), and repair the other host then.
 						Object.assign(repair, { budget, tried });
 						continue;
 					}
