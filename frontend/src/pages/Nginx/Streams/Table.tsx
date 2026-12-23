@@ -13,7 +13,7 @@ import {
 import { type Features, features } from "src/components/Table/features";
 import { TableLayout } from "src/components/Table/TableLayout";
 import { intl, T } from "src/locale";
-import { sortByHostStatus } from "src/modules/HostStatus";
+import { sortByHostStatusWithHealth } from "src/modules/HostStatus";
 import { MANAGE, STREAMS } from "src/modules/Permissions";
 
 interface Props {
@@ -106,7 +106,7 @@ export default function Table({
 			columnHelper.accessor((row: any) => row.enabled, {
 				id: "enabled",
 				header: intl.formatMessage({ id: "column.status" }),
-				sortFn: sortByHostStatus,
+				sortFn: sortByHostStatusWithHealth(health),
 				cell: (info: any) => {
 					const row: Stream = info.row.original;
 					return (
@@ -184,11 +184,14 @@ export default function Table({
 	);
 
 	const [sorting, setSorting] = useState<SortingState>([]);
+	// The table only sorts again when the rows or the sorting change, not for a new sortFn
+	// biome-ignore lint/correctness/useExhaustiveDependencies: new health needs a new array
+	const rows = useMemo(() => [...data], [data, health]);
 
 	const tableInstance = useTable({
 		features,
 		columns,
-		data,
+		data: rows,
 		state: { sorting },
 		onSortingChange: setSorting,
 		meta: {

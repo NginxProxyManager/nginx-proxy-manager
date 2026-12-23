@@ -295,7 +295,7 @@ interface HostRow {
 export const sortByHostStatus = (a: HostRow, b: HostRow): number =>
 	hostStatusRank(a.original.enabled, a.original.meta) - hostStatusRank(b.original.enabled, b.original.meta);
 
-/** sortByHostStatus() with the upstream health of each host (by id), which the proxy hosts' status shows too */
+/** sortByHostStatus() with the upstream health of each host (by id), which proxy hosts and streams show too */
 export const sortByHostStatusWithHealth =
 	(health?: Record<string, UpstreamHostHealth> | null) =>
 	(a: HostRow, b: HostRow): number => {

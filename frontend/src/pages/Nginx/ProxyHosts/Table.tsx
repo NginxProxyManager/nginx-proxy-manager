@@ -221,11 +221,14 @@ export default function Table({
 	);
 
 	const [sorting, setSorting] = useState<SortingState>([]);
+	// The table only sorts again when the rows or the sorting change, not for a new sortFn
+	// biome-ignore lint/correctness/useExhaustiveDependencies: new health needs a new array
+	const rows = useMemo(() => [...data], [data, health]);
 
 	const tableInstance = useTable({
 		features,
 		columns,
-		data,
+		data: rows,
 		state: { sorting },
 		onSortingChange: setSorting,
 		meta: {
