@@ -694,3 +694,27 @@ describe("more broken hosts than one operation repairs", () => {
 		await assertServed([saved, ...broken]);
 	});
 });
+
+describe("regenerating all host configs", () => {
+	it("repairs more broken files than a save does", async () => {
+		const ids = await hosts(12, "", TAMPERED);
+		const summary = await internalNginx.regenerateAll();
+		assert.deepEqual(summary.failed, []);
+		assert.equal(summary.regenerated, 12);
+		await assertServed(ids);
+		assert.doesNotMatch(ids.map(text).join(), /tampered/);
+	});
+
+	it("takes only the hosts offline that nginx rejects, however many there are", async () => {
+		const healthy = await host("");
+		const broken = await hosts(12, TAMPERED);
+		const summary = await internalNginx.regenerateAll();
+		assert.deepEqual(summary.failed, []);
+		assert.deepEqual(
+			summary.offline.map(({ id }) => id),
+			broken,
+		);
+		await assertServed([healthy]);
+		assert.equal(reloads, 1);
+	});
+});

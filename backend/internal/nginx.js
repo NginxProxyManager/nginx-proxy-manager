@@ -3040,6 +3040,7 @@ const internalNginx = {
 	 * @param   {Array}     [opts.hostTypes]     file friendly host types, default all
 	 * @param   {Object}    [opts.only]          {host_type: [ids]}, only these hosts
 	 * @param   {Function}  [opts.needsWork]     (hostType, row) => boolean, false skips the host
+	 * @param   {Number}    [opts.repairLimit]   see newRepair()
 	 * @param   {String}    opts.logPrefix
 	 * @returns {Promise<{results: Array<{hostType, row, meta?, error?, skipped?, suspended?}>, loadErrors: Array}>}
 	 */
@@ -3087,6 +3088,7 @@ const internalNginx = {
 						depth: 0,
 						offlineOnError: true,
 						unresolved,
+						repairLimit: opts.repairLimit,
 					});
 					results.push({ hostType, row, meta });
 				} catch (err) {
@@ -3148,6 +3150,8 @@ const internalNginx = {
 				const { results, loadErrors } = await internalNginx.configureEnabledHosts({
 					hostTypes: opts.hostTypes,
 					logPrefix: "Regenerate",
+					// it rewrites every host anyway, and is what the error for too many broken hosts asks for
+					repairLimit: Number.POSITIVE_INFINITY,
 					needsWork: (hostType, row) => {
 						const filename = internalNginx.getConfigName(hostType, row.id);
 						const text = readFileOrNull(filename);
