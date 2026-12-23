@@ -148,6 +148,64 @@ describe("Startup nginx check", { skip }, () => {
 		assert.deepEqual(disabled(), ["dead_host/4.conf.err", "proxy_host/1.conf.err"], output);
 	});
 
+	it("disables all hosts that name the same unresolved upstream at once", () => {
+		host("proxy_host", 1, "location /a {\n  proxy_pass http://down.invalid:80;\n }");
+		host("proxy_host", 2, "location /a { proxy_pass 'http://down.invalid/b/'; }");
+		host("proxy_host", 10, "location /a { grpc_pass down.invalid:80; }");
+		host("dead_host", 4, "location /a { proxy_pass http://down.invalid; }");
+		for (const id of [5, 6]) {
+			write(`/data/nginx/stream/${id}.conf`, `server {\n listen ${id};\n proxy_pass down.invalid:80;\n}\n`);
+		}
+		const healthy = {
+			20: "# proxy_pass http://down.invalid;",
+			21: "location /a { # proxy_pass http://down.invalid;\n }",
+			22: "location /a { proxy_pass http://down.invalid:80$request_uri; }",
+			23: 'add_header x "; proxy_pass http://down.invalid;";',
+			24: "location /a { proxy_pass http://127.0.0.1/down.invalid; }",
+			25: "server_name down.invalid;",
+		};
+		for (const [id, config] of Object.entries(healthy)) {
+			host("proxy_host", id, config);
+		}
+		const { output, tests } = run();
+		assert.deepEqual(
+			disabled(),
+			[
+				"dead_host/4.conf.err",
+				"proxy_host/1.conf.err",
+				"proxy_host/10.conf.err",
+				"proxy_host/2.conf.err",
+				"stream/5.conf.err",
+				"stream/6.conf.err",
+			],
+			output,
+		);
+		// one each for http and stream, and the last one
+		assert.equal(tests, 3, output);
+	});
+
+	it("disables all hosts that include a snippet with an unresolved upstream at once", () => {
+		write("/data/nginx/custom/down.conf", "location /a { proxy_pass http://down.invalid:80; }");
+		for (let id = 20; id < 30; id++) {
+			host("proxy_host", id, `include /data/nginx/custom/down${id % 2 ? "." : "[.]"}conf;`);
+		}
+		host("dead_host", 4, "location /b { proxy_pass http://down.invalid; }");
+		host("redirection_host", 3, "# include /data/nginx/custom/down.conf;");
+		const { output, tests } = run();
+		assert.equal(disabled().length, 11, output);
+		assert.ok(!disabled().includes("redirection_host/3.conf.err"));
+		assert.equal(nginxTest().status, 0);
+		assert.ok(tests <= 8, `${tests} tests`);
+	});
+
+	it("does not move a host for an unresolved upstream in a global file", () => {
+		write("/data/nginx/custom/http_top.conf", "upstream x { server down.invalid:80; }");
+		host("proxy_host", 2, "location /a { proxy_pass http://down.invalid; }");
+		const { output } = run();
+		assert.deepEqual(disabled(), []);
+		assert.match(output, /no host config could be blamed/);
+	});
+
 	it("does not move a host for an error in a global file", () => {
 		write("/data/nginx/custom/http.conf", "bogus on;");
 		const { output } = run();

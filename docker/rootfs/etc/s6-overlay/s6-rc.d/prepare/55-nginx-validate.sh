@@ -47,7 +47,7 @@ for NGINX_VALIDATE_ASIDE in /data/nginx/proxy_host/*.conf.npm-aside /data/nginx/
 	fi
 done
 
-# Every round moves one host config aside (or stops, or repeats the test when an error went
+# Every round moves at least one host config aside (or stops, or repeats the test when an error went
 # away by itself), so more rounds than host configs are not needed; one more for the final test
 NGINX_VALIDATE_MAX="$(find /data/nginx/proxy_host /data/nginx/redirection_host /data/nginx/dead_host /data/nginx/stream -maxdepth 1 -name '*.conf' 2>/dev/null | wc -l)"
 NGINX_VALIDATE_MAX=$((NGINX_VALIDATE_MAX + 1))
@@ -162,6 +162,29 @@ nginx_validate_find() {
 	NGINX_VALIDATE_GONE=1
 }
 
+# nginx waits for DNS and then names only the first host config with an upstream it can't resolve. This adds all others
+# that fail for the same reason to NGINX_VALIDATE_FILES: they pass requests to this name, or include the file that does.
+# Nothing may bring a moved file back (NPM_RECONCILE_ON_START=false), so values with a variable (resolved per request)
+# and anything after a # or a quote don't count. A host config missed here has its own round.
+nginx_validate_add_unresolved() {
+	local error='^host not found in upstream "([[:alnum:]._-]+)(:[0-9]+)?" in ([[:alnum:]./_-]+):[0-9]+$'
+	[[ "$NGINX_VALIDATE_ERROR" =~ $error ]] || return 0
+	local name="${BASH_REMATCH[1]//./\\.}" include="${BASH_REMATCH[3]//./\\[?\\.\\]?}" file
+	local start="^([^#\"']*[;{}])?[[:space:]]*"
+	# http and stream have their own upstreams
+	local hosts=(/data/nginx/proxy_host/*.conf /data/nginx/redirection_host/*.conf /data/nginx/dead_host/*.conf)
+	[[ "$NGINX_VALIDATE_FILE" != /data/nginx/stream/* ]] || hosts=(/data/nginx/stream/*.conf)
+
+	while IFS= read -r file; do
+		[ "$file" = "$NGINX_VALIDATE_FILE" ] || NGINX_VALIDATE_FILES+=("$file")
+	done < <(grep -slE \
+		-e "${start}(server|[a-z]+_pass)[[:space:]]+[\"']?([a-z]+://)?${name}(:[0-9]+)?([/[:space:]][^;\$]*)?[\"']?;" \
+		-e "${start}include[[:space:]]+[\"']?${include}[\"']?[[:space:]]*;" "${hosts[@]}")
+
+	# The search counts host configs from the start of the list, which can be shorter now
+	NGINX_VALIDATE_GOOD=0
+}
+
 while [ "$NGINX_VALIDATE_COUNT" -lt "$NGINX_VALIDATE_MAX" ]; do
 	NGINX_VALIDATE_OUTPUT="$(nginx_validate_test)"
 
@@ -197,15 +220,19 @@ while [ "$NGINX_VALIDATE_COUNT" -lt "$NGINX_VALIDATE_MAX" ]; do
 		break
 	fi
 
-	log_error "Disabling ${NGINX_VALIDATE_FILE}, nginx rejected it (save the host again, or leave NPM_RECONCILE_ON_START on, to bring it back):"
-	echo "$NGINX_VALIDATE_ERROR" >&2
-	if ! mv -f "$NGINX_VALIDATE_FILE" "${NGINX_VALIDATE_FILE}.err"; then
-		log_error "Could not move ${NGINX_VALIDATE_FILE}"
-		break
-	fi
+	NGINX_VALIDATE_FILES=("$NGINX_VALIDATE_FILE")
+	nginx_validate_add_unresolved
+	for NGINX_VALIDATE_FILE in "${NGINX_VALIDATE_FILES[@]}"; do
+		log_error "Disabling ${NGINX_VALIDATE_FILE}, nginx rejected it (save the host again, or leave NPM_RECONCILE_ON_START on, to bring it back):"
+		echo "$NGINX_VALIDATE_ERROR" >&2
+		if ! mv -f "$NGINX_VALIDATE_FILE" "${NGINX_VALIDATE_FILE}.err"; then
+			log_error "Could not move ${NGINX_VALIDATE_FILE}"
+			break 2
+		fi
+	done
 
 	NGINX_VALIDATE_COUNT=$((NGINX_VALIDATE_COUNT + 1))
 done
 
-unset -f nginx_validate_test nginx_validate_clean nginx_validate_error nginx_validate_passes nginx_validate_test_only nginx_validate_find
-unset NGINX_VALIDATE_MAX NGINX_VALIDATE_COUNT NGINX_VALIDATE_HOSTS NGINX_VALIDATE_LEFT NGINX_VALIDATE_DEADLINE NGINX_VALIDATE_GONE NGINX_VALIDATE_REPEATED NGINX_VALIDATE_GOOD NGINX_VALIDATE_OUTPUT NGINX_VALIDATE_ERROR NGINX_VALIDATE_FILE NGINX_VALIDATE_PATH NGINX_VALIDATE_ASIDE NGINX_VALIDATE_CONF
+unset -f nginx_validate_test nginx_validate_clean nginx_validate_error nginx_validate_passes nginx_validate_test_only nginx_validate_find nginx_validate_add_unresolved
+unset NGINX_VALIDATE_MAX NGINX_VALIDATE_COUNT NGINX_VALIDATE_HOSTS NGINX_VALIDATE_LEFT NGINX_VALIDATE_DEADLINE NGINX_VALIDATE_GONE NGINX_VALIDATE_REPEATED NGINX_VALIDATE_GOOD NGINX_VALIDATE_OUTPUT NGINX_VALIDATE_ERROR NGINX_VALIDATE_FILE NGINX_VALIDATE_FILES NGINX_VALIDATE_PATH NGINX_VALIDATE_ASIDE NGINX_VALIDATE_CONF
