@@ -154,8 +154,19 @@ const createModeResolver = (options = {}) => {
 			if (config.ipv6) {
 				lookups.push(resolver.resolve6(host));
 			}
-			const results = await Promise.allSettled(lookups);
-			return results.some((r) => r.status === "fulfilled" && r.value.length > 0);
+			// One address is enough: some DNS servers never answer AAAA queries, waiting for that would time out
+			const found = await Promise.any(
+				lookups.map(async (lookup) => {
+					if (!(await lookup).length) {
+						throw new Error("no addresses");
+					}
+				}),
+			).then(
+				() => true,
+				() => false,
+			);
+			resolver.cancel();
+			return found;
 		});
 
 	const resolveViaSystem =

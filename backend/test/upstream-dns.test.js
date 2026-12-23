@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import dgram from "node:dgram";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -107,6 +108,37 @@ describe("createModeResolver", () => {
 		});
 		await Promise.all([modeFor("x"), modeFor("X"), modeFor(" x ")]);
 		assert.equal(calls, 1);
+	});
+
+	it("doesn't wait for the AAAA answer of a server that never sends one", async () => {
+		// answers A queries with 10.0.0.1 and drops everything else
+		const startDns = async () => {
+			const server = dgram.createSocket("udp4");
+			server.on("message", (query, client) => {
+				const end = query.indexOf(0, 12) + 5;
+				if (query.readUInt16BE(end - 4) !== 1) {
+					return;
+				}
+				const header = Buffer.from([query[0], query[1], 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0]);
+				const answer = Buffer.from([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 10, 0, 4, 10, 0, 0, 1]);
+				server.send(Buffer.concat([header, query.subarray(12, end), answer]), client.port, client.address);
+			});
+			await new Promise((resolve) => server.bind(0, "127.0.0.1", resolve));
+			return server;
+		};
+		const servers = [await startDns(), await startDns()];
+		try {
+			const file = path.join(tmp, "no-aaaa.conf");
+			fs.writeFileSync(file, `resolver ${servers.map((s) => `127.0.0.1:${s.address().port}`).join(" ")};\n`);
+			const start = performance.now();
+			const got = await resolver({ resolversFile: file, resolveViaResolver: undefined })("app.test");
+			assert.deepEqual(got, { mode: "dynamic", status: "ok", reason: "resolver" });
+			assert.ok(performance.now() - start < 500);
+		} finally {
+			for (const server of servers) {
+				server.close();
+			}
+		}
 	});
 
 	it("treats a failing lookup as not resolved", async () => {
