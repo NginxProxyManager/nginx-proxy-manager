@@ -187,6 +187,7 @@ const internalNginx = {
 						{ http2_support: host.http2_support },
 						{ hsts_enabled: host.hsts_enabled },
 						{ hsts_subdomains: host.hsts_subdomains },
+						{ trust_forwarded_proto: host.trust_forwarded_proto },
 						{ access_list: host.access_list },
 						{ certificate: host.certificate },
 						host.locations[i],
