@@ -50,7 +50,8 @@ const up = (knex) => {
 				table.bigInteger("status_4xx").notNull().unsigned().defaultTo(0);
 				table.bigInteger("status_5xx").notNull().unsigned().defaultTo(0);
 				table.bigInteger("observed_count").notNull().unsigned().defaultTo(0);
-				table.unique(["proxy_host_id", "bucket_start", "client_ip"]);
+				// Named explicitly: the generated name is over the 64 characters MySQL and MariaDB allow.
+				table.unique(["proxy_host_id", "bucket_start", "client_ip"], { indexName: "phsd_host_bucket_ip_unique" });
 				table.index(["bucket_start"]);
 				table.index(["proxy_host_id", "bucket_start"]);
 			});
