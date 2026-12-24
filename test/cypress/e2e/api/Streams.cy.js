@@ -198,6 +198,38 @@ describe('Streams', () => {
 		});
 	});
 
+	it('Should be able to update a Stream with domain names for its certificate', () => {
+		cy.task('backendApiPost', {
+			token: token,
+			path:  '/api/nginx/streams',
+			data:  {
+				incoming_port: 1504,
+				forwarding_host: '127.0.0.1',
+				forwarding_port: 80,
+				certificate_id: 0,
+				meta: {},
+				tcp_forwarding: true,
+				udp_forwarding: false
+			}
+		}).then((stream) => {
+			// The UI sends domain_names after a new certificate was picked, even when the choice is undone
+			cy.task('backendApiPut', {
+				token: token,
+				path:  `/api/nginx/streams/${stream.id}`,
+				data:  {
+					forwarding_port: 81,
+					certificate_id: 0,
+					domain_names: ['website1.example.com']
+				}
+			}).then((data) => {
+				cy.validateSwaggerSchema('put', 200, '/nginx/streams/{streamID}', data);
+				expect(data).to.have.property('id', stream.id);
+				expect(data).to.have.property('forwarding_port', 81);
+				expect(data).to.not.have.property('domain_names');
+			});
+		});
+	});
+
 	it('Should be able to List Streams', () => {
 		cy.task('backendApiGet', {
 			token: token,
