@@ -437,6 +437,9 @@
 	"footer.github-fork": {
 		"defaultMessage": "Forkami su GitHub"
 	},
+	"form.unsaved-changes": {
+		"defaultMessage": "Hai modifiche non salvate. Vuoi davvero annullarle?"
+	},
 	"host.flags.block-exploits": {
 		"defaultMessage": "Blocca Exploit Comuni"
 	},
@@ -641,11 +644,20 @@
 	"password.show": {
 		"defaultMessage": "Mostra Password"
 	},
+	"permissions.allowed-proxy-hosts": {
+		"defaultMessage": "Proxy Host consentiti"
+	},
+	"permissions.allowed-proxy-hosts-help": {
+		"defaultMessage": "Concede l'accesso anche ai Proxy Host selezionati creati da altri utenti (oltre a quelli creati dall'utente stesso)."
+	},
 	"permissions.hidden": {
 		"defaultMessage": "Nascosto"
 	},
 	"permissions.manage": {
 		"defaultMessage": "Gestisci"
+	},
+	"permissions.no-proxy-hosts": {
+		"defaultMessage": "Nessun Proxy Host trovato"
 	},
 	"permissions.view": {
 		"defaultMessage": "Sola Lettura"
