@@ -84,7 +84,7 @@ export default defineConfig({
 					{ text: "Advanced Configuration", link: "/advanced-config/" },
 					{ text: "Upgrading", link: "/upgrading/" },
 					{ text: "Frequently Asked Questions", link: "/faq/" },
-					{ text: "Certbot", link: "/certbot/" },
+					{ text: "DNS Providers", link: "/dns-providers/" },
 					{ text: "Third Party", link: "/third-party/" },
 				],
 			},
