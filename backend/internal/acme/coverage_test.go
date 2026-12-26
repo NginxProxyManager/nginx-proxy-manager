@@ -33,7 +33,7 @@ empty =
 	}
 	rfc := "dns_rfc2136_server = ns.example\ndns_rfc2136_port = 53\ndns_rfc2136_algorithm = HMAC-SHA256\ndns_rfc2136_secret = s3cret"
 	name, env, err = Translate(nameRFC2136, rfc)
-	if err != nil || name != nameRFC2136 || env["RFC2136_NAMESERVER"] != "ns.example:53" || env["RFC2136_TSIG_ALGORITHM"] != "hmac-sha256." {
+	if err != nil || name != nameDNSUpdate || env["DNSUPDATE_NAMESERVER"] != "ns.example:53" || env["DNSUPDATE_TSIG_ALGORITHM"] != "hmac-sha256." {
 		t.Fatalf("%s %#v %v", name, env, err)
 	}
 	for _, algo := range []string{"HMAC-MD5", "HMAC-SHA1", "HMAC-SHA512", "HMAC-SHA384", "  hmac-sha256. "} {

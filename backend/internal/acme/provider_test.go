@@ -46,11 +46,11 @@ func TestDNSProvidersIncludePowerDNSOnlyMapped(t *testing.T) {
 	found := false
 	var prev string
 	for _, item := range list {
-		if item.Name < prev {
+		if strings.ToLower(item.Name) < prev {
 			t.Fatalf("not sorted: %s before %s", prev, item.Name)
 		}
-		prev = item.Name
-		if item.ID == "aliyun" || item.ID == "acmedns" {
+		prev = strings.ToLower(item.Name)
+		if item.ID == "hover" || item.ID == "strato" {
 			t.Fatalf("unmapped provider included: %s", item.ID)
 		}
 		if !Mapped(item.ID) {

@@ -135,7 +135,7 @@ linters:
   exclusions:
     generated: lax
     rules:
-      - path: internal/acme/provider.go
+      - path: internal/acme/(provider|certbot)\.go
         linters:
           - gosec
         text: "G101:"

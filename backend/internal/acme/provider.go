@@ -13,153 +13,129 @@ import (
 	"github.com/go-acme/lego/v5/challenge/dns01"
 )
 
+//go:generate go run ./internal/gen
+
 type ProviderInfo struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Credentials string `json:"credentials"`
 }
 
+// legoProvider is a lego DNS provider and the environment variables a user may set
+// for it. Filled from lego's own metadata by internal/gen.
+type legoProvider struct {
+	name        string
+	env         []string
+	credentials string
+}
+
+// spec translates a certbot plugin's ini credentials, as stored by earlier versions,
+// to a lego provider.
 type spec struct {
+	// lego is the lego provider name, when it differs from the certbot id.
 	lego string
+	// keys maps certbot ini names to lego environment variables.
 	keys map[string]string
+	// adjust handles values that need more than a rename. It may return a different
+	// lego provider name, or "" to keep lego.
+	adjust func(raw string, parsed, env map[string]string) (string, error)
+	// shadows lists other lego providers this entry covers, so they are not listed twice.
+	shadows []string
+	// hidden entries still translate for existing certificates but are not offered.
+	hidden bool
 }
 
-// Credential keys are certbot ini names. Values are lego environment variables.
-// Providers that cannot be translated are omitted from DNSProviders.
-var providers = map[string]spec{ //nolint:gosec // names of credential fields, not secret values
-	nameCloudflare: {
-		lego: nameCloudflare,
-		keys: map[string]string{
-			"dns_cloudflare_api_token": "CLOUDFLARE_DNS_API_TOKEN",
-			"dns_cloudflare_email":     "CLOUDFLARE_EMAIL",
-			"dns_cloudflare_api_key":   "CLOUDFLARE_API_KEY",
-		},
-	},
-	nameRoute53: {
-		lego: nameRoute53,
-		keys: map[string]string{
-			"aws_access_key_id":     "AWS_ACCESS_KEY_ID",
-			"aws_secret_access_key": "AWS_SECRET_ACCESS_KEY",
-			"aws_session_token":     "AWS_SESSION_TOKEN",
-			"aws_region":            envAWSRegion,
-			"region":                envAWSRegion,
-			"dns_route53_region":    envAWSRegion,
-		},
-	},
-	nameDuckDNS: {
-		lego: nameDuckDNS,
-		keys: map[string]string{
-			"dns_duckdns_token": "DUCKDNS_TOKEN",
-		},
-	},
-	nameRFC2136: {
-		lego: nameRFC2136,
-		keys: map[string]string{
-			"dns_rfc2136_name":      "RFC2136_TSIG_KEY",
-			"dns_rfc2136_secret":    "RFC2136_TSIG_SECRET",
-			"dns_rfc2136_algorithm": "RFC2136_TSIG_ALGORITHM",
-		},
-	},
-	nameDigitalOcean: {
-		lego: nameDigitalOcean,
-		keys: map[string]string{
-			"dns_digitalocean_token": "DO_AUTH_TOKEN",
-		},
-	},
-	nameHetzner: {
-		lego: nameHetzner,
-		keys: map[string]string{
-			"dns_hetzner_api_token": "HETZNER_API_KEY",
-			"dns_hetzner_api_key":   "HETZNER_API_KEY",
-		},
-	},
-	nameNamecheap: {
-		lego: nameNamecheap,
-		keys: map[string]string{
-			"dns_namecheap_username": "NAMECHEAP_API_USER",
-			"dns_namecheap_api_key":  "NAMECHEAP_API_KEY",
-		},
-	},
-	"gandi": {
-		lego: "gandiv5",
-		keys: map[string]string{
-			"dns_gandi_token":   "GANDIV5_PERSONAL_ACCESS_TOKEN",
-			"dns_gandi_api_key": "GANDIV5_API_KEY",
-		},
-	},
-	nameLinode: {
-		lego: nameLinode,
-		keys: map[string]string{
-			"dns_linode_key":   "LINODE_TOKEN",
-			"dns_linode_token": "LINODE_TOKEN",
-		},
-	},
-	nameOVH: {
-		lego: nameOVH,
-		keys: map[string]string{
-			"dns_ovh_endpoint":           "OVH_ENDPOINT",
-			"dns_ovh_application_key":    "OVH_APPLICATION_KEY",
-			"dns_ovh_application_secret": "OVH_APPLICATION_SECRET",
-			"dns_ovh_consumer_key":       "OVH_CONSUMER_KEY",
-		},
-	},
-	nameGoDaddy: {
-		lego: nameGoDaddy,
-		keys: map[string]string{
-			"dns_godaddy_key":        "GODADDY_API_KEY",
-			"dns_godaddy_secret":     "GODADDY_API_SECRET",
-			"dns_godaddy_api_key":    "GODADDY_API_KEY",
-			"dns_godaddy_api_secret": "GODADDY_API_SECRET",
-		},
-	},
-	nameDNSimple: {
-		lego: nameDNSimple,
-		keys: map[string]string{
-			"dns_dnsimple_token": "DNSIMPLE_OAUTH_TOKEN",
-		},
-	},
-	"powerdns": {
-		lego: "pdns",
-		keys: map[string]string{
-			"dns_powerdns_api_url": "PDNS_API_URL",
-			"dns_powerdns_api_key": "PDNS_API_KEY",
-		},
-	},
+func (s spec) legoName(id string) string {
+	if s.lego != "" {
+		return s.lego
+	}
+	return id
 }
 
-// Mapped is exported.
+func normalizeID(id string) string {
+	return strings.ToLower(strings.TrimSpace(id))
+}
+
+// Mapped reports whether the DNS provider id can be translated to lego.
 func Mapped(id string) bool {
-	_, ok := providers[strings.ToLower(strings.TrimSpace(id))]
+	id = normalizeID(id)
+	if _, ok := providers[id]; ok {
+		return true
+	}
+	_, ok := legoProviders[id]
 	return ok
 }
 
-// Translate is exported.
+// Translate turns a DNS provider id and its ini credentials into a lego provider
+// name and the environment variables to set for it.
+//
+// Certbot plugin ids accept their certbot ini names. Every provider also accepts its
+// lego environment variable names, but only those listed for that provider, so a
+// user cannot set variables that point lego at files or change other providers.
 func Translate(provider, credentials string) (string, map[string]string, error) {
-	spec, ok := providers[strings.ToLower(strings.TrimSpace(provider))]
-	if !ok {
-		return "", nil, errs.Validation("Unknown DNS provider '" + provider + "'")
-	}
+	id := normalizeID(provider)
 	parsed := parseIni(credentials)
 	env := map[string]string{}
-	for key, dest := range spec.keys {
-		if val, ok := parsed[key]; ok && val != "" {
-			env[dest] = val
-		}
-	}
-	if spec.lego == nameRFC2136 {
-		server := parsed["dns_rfc2136_server"]
-		port := parsed["dns_rfc2136_port"]
-		if server != "" {
-			if port != "" && !strings.Contains(server, ":") {
-				server = server + ":" + port
+	var legoName string
+	if spec, ok := providers[id]; ok {
+		legoName = spec.legoName(id)
+		for key, dest := range spec.keys {
+			if val, ok := parsed[key]; ok && val != "" {
+				env[dest] = val
 			}
-			env["RFC2136_NAMESERVER"] = server
 		}
-		if algo, ok := env["RFC2136_TSIG_ALGORITHM"]; ok {
-			env["RFC2136_TSIG_ALGORITHM"] = tsigAlgorithm(algo)
+		if spec.adjust != nil {
+			name, err := spec.adjust(credentials, parsed, env)
+			if err != nil {
+				return "", nil, err
+			}
+			if name != "" {
+				legoName = name
+			}
+		}
+	} else if _, ok := legoProviders[id]; ok {
+		legoName = id
+	} else {
+		return "", nil, errs.Validation("Unknown DNS provider '" + provider + "'")
+	}
+	if lp, ok := legoProviders[legoName]; ok {
+		for key, val := range parsed {
+			name := strings.ToUpper(key)
+			if val != "" && slices.Contains(lp.env, name) {
+				env[name] = val
+			}
 		}
 	}
-	return spec.lego, env, nil
+	if err := requireUserCredentials(legoName, env); err != nil {
+		return "", nil, err
+	}
+	return legoName, env, nil
+}
+
+// requireUserCredentials stops providers from falling back to credentials that belong
+// to the host, such as a cloud instance identity or a CLI login, when the user gave
+// none. Anyone who can request a certificate could otherwise act as the host.
+func requireUserCredentials(legoName string, env map[string]string) error {
+	switch legoName {
+	case nameAzureDNS:
+		env["AZURE_AUTH_METHOD"] = "env"
+		if env["AZURE_CLIENT_ID"] == "" || env["AZURE_CLIENT_SECRET"] == "" || env["AZURE_TENANT_ID"] == "" {
+			return errs.Validation("Azure needs AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and AZURE_TENANT_ID")
+		}
+	case nameGCloud:
+		if env["GCE_SERVICE_ACCOUNT"] == "" && env["GCE_ACCESS_TOKEN"] == "" {
+			return errs.Validation("Google Cloud needs a service account key in GCE_SERVICE_ACCOUNT, or GCE_ACCESS_TOKEN")
+		}
+	case nameLightsail:
+		if env[envAWSAccessKeyID] == "" || env[envAWSSecretKey] == "" {
+			return errs.Validation("Lightsail needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY")
+		}
+	case nameOracleCloud:
+		if env["OCI_PRIVATE_KEY"] == "" {
+			return errs.Validation("Oracle Cloud needs OCI_PRIVATE_KEY")
+		}
+	}
+	return nil
 }
 
 // PropagationOptions builds the lego dns-01 challenge options.
@@ -183,7 +159,7 @@ func PropagationOptions(legoName string, seconds int, set bool) []dns01.Challeng
 	return []dns01.ChallengeOption{noRecursive, dns01.PropagationWait(time.Duration(seconds)*time.Second, true)}
 }
 
-// DNSProviders is exported.
+// DNSProviders lists the DNS providers a certificate can use, sorted by name.
 func DNSProviders() ([]ProviderInfo, error) {
 	raw, err := embed.Open(embed.DNSFiles, "dns/dns-plugins.json")
 	if err != nil {
@@ -196,18 +172,31 @@ func DNSProviders() ([]ProviderInfo, error) {
 	if err := json.Unmarshal(raw, &plugins); err != nil {
 		return nil, errs.Internal("Could not parse DNS provider list", err)
 	}
-	out := make([]ProviderInfo, 0, len(providers))
-	for id, plugin := range plugins {
-		if !Mapped(id) {
+	out := make([]ProviderInfo, 0, len(providers)+len(legoProviders))
+	covered := map[string]bool{}
+	for id, spec := range providers {
+		covered[id] = true
+		covered[spec.legoName(id)] = true
+		for _, name := range spec.shadows {
+			covered[name] = true
+		}
+		plugin, ok := plugins[id]
+		if !ok || spec.hidden {
 			continue
 		}
 		out = append(out, ProviderInfo{ID: id, Name: plugin.Name, Credentials: plugin.Credentials})
 	}
-	slices.SortFunc(out, func(a, b ProviderInfo) int {
-		if a.Name == b.Name {
-			return strings.Compare(a.ID, b.ID)
+	for id, lp := range legoProviders {
+		if covered[id] {
+			continue
 		}
-		return strings.Compare(a.Name, b.Name)
+		out = append(out, ProviderInfo{ID: id, Name: lp.name, Credentials: lp.credentials})
+	}
+	slices.SortFunc(out, func(a, b ProviderInfo) int {
+		if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
 	})
 	return out, nil
 }
