@@ -13,7 +13,7 @@ if [ "$BUILD_COMMIT" == "" ]; then
 fi
 
 # Buildx Builder
-docker buildx create --name "${BUILDX_NAME:-npm}" || echo
+docker buildx create --driver docker-container --name "${BUILDX_NAME:-npm}" || echo
 docker buildx use "${BUILDX_NAME:-npm}"
 
 docker buildx build \
@@ -24,7 +24,7 @@ docker buildx build \
 	--build-arg GOPRIVATE="${GOPRIVATE:-}" \
 	--cache-from "type=registry,ref=${DOCKER_CACHE_REGISTRY:-docker.io}/nginxproxymanager/nginx-proxy-manager-cache:buildcache" \
 	--cache-to "type=registry,ref=${DOCKER_CACHE_REGISTRY:-docker.io}/nginxproxymanager/nginx-proxy-manager-cache:buildcache,mode=max" \
-	--platform linux/amd64,linux/arm64 \
+	--platform "${BUILDX_PLATFORM:-linux/amd64}" \
 	--progress plain \
 	--pull \
 	-f docker/Dockerfile \
