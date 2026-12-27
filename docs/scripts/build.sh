@@ -14,8 +14,17 @@ if hash docker 2>/dev/null; then
 	cd "${DIR}/.."
 	echo "--> $(pwd) <--"
 	echo -e "${BLUE}❯ ${CYAN}Building Docs ...${RESET}"
-	docker run --rm -v "$(pwd):/workdir" -w /workdir jc21/node:latest yarn install
-	#docker run --rm -e CI=true -v "$(pwd):/app/docs" -w /app/docs jc21/node:latest sh -c "yarn install && yarn build && chown -R $(id -u):$(id -g) /app/docs"
+	docker run --rm \
+		-v "$(pwd):/workdir" \
+		-w /workdir jc21/node:latest \
+		yarn install
+
+	docker run --rm \
+		-e CI=true \
+		-v "$(pwd):/workdir" \
+		-w /workdir jc21/node:latest \
+		sh -c "yarn install && yarn build && chown -R $(id -u):$(id -g) /workdir"
+
 	echo -e "${BLUE}❯ ${GREEN}Building Docs Complete${RESET}"
 else
 	echo -e "${RED}❯ docker command is not available${RESET}"
