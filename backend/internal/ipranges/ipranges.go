@@ -3,7 +3,7 @@ package ipranges
 import (
 	"encoding/json"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"regexp"
@@ -46,12 +46,12 @@ func Enabled() bool {
 // Start is exported.
 func Start() {
 	if !Enabled() {
-		log.Print("IP Ranges fetch is disabled by environment variable")
+		slog.Info("IP Ranges fetch is disabled by environment variable")
 		return
 	}
 	go func() {
 		if err := Fetch(); err != nil {
-			log.Printf("IP Ranges fetch failed, continuing anyway: %v", err)
+			slog.Error("IP Ranges fetch failed, continuing anyway", "err", err.Error())
 		}
 	}()
 	go func() {

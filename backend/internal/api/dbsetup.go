@@ -1,7 +1,7 @@
 package api
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -116,7 +116,7 @@ func setupDatabase(onConfigured func() error) http.HandlerFunc {
 			database.Close()
 			config.Current.Database = config.Database{}
 			if err := config.RemoveDBConfig(); err != nil {
-				log.Printf("could not remove %s: %v", config.DBConfigFile(), err)
+				slog.Error("could not remove the database configuration", "path", config.DBConfigFile(), "err", err.Error())
 			}
 			if !sqliteExisted {
 				_ = os.Remove(next.File)
@@ -135,7 +135,7 @@ func setupDatabase(onConfigured func() error) http.HandlerFunc {
 			return
 		}
 		config.Current.Database = next
-		log.Printf("database configuration saved to %s", config.DBConfigFile())
+		slog.Info("database configuration saved", "path", config.DBConfigFile())
 		if err := onConfigured(); err != nil {
 			undo()
 			httpx.Error(w, r, setupFailed("Could not set up the database", err))
@@ -157,7 +157,7 @@ func databaseAlreadySetUp(w http.ResponseWriter, r *http.Request) {
 }
 
 func setupFailed(message string, err error) *errs.Error {
-	log.Printf("%s: %v", message, err)
+	slog.Error(message, "err", err.Error())
 	return &errs.Error{
 		Name:     errDatabaseSetupName,
 		Message:  message + ": " + err.Error(),

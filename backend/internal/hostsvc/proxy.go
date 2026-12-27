@@ -42,6 +42,12 @@ func CreateProxyHost(a *access.Access, in ProxyInput) (*model.ProxyHost, error) 
 	if err := assertAdvancedAllowed(a, in.AdvancedConfig, locs, nil, nil); err != nil {
 		return nil, err
 	}
+	if err := assertCertificateAllowed(a, in.Certificate, 0); err != nil {
+		return nil, err
+	}
+	if err := assertAccessListsAllowed(a, in, 0, nil); err != nil {
+		return nil, err
+	}
 	if err := hostnamesTaken(domains, "", 0); err != nil {
 		return nil, err
 	}
@@ -132,6 +138,12 @@ func UpdateProxyHost(a *access.Access, id uint, in ProxyInput) (*model.ProxyHost
 	}
 	existingAdv := current.AdvancedConfig
 	if err := assertAdvancedAllowed(a, in.AdvancedConfig, locs, &existingAdv, existingLocationMaps(current.Locations)); err != nil {
+		return nil, err
+	}
+	if err := assertCertificateAllowed(a, in.Certificate, current.CertificateID); err != nil {
+		return nil, err
+	}
+	if err := assertAccessListsAllowed(a, in, current.AccessListID, existingLocationMaps(current.Locations)); err != nil {
 		return nil, err
 	}
 	if in.Certificate.New {

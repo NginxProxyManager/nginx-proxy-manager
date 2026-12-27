@@ -2,8 +2,10 @@ package main
 
 import (
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"npm/internal/api"
@@ -11,13 +13,16 @@ import (
 	"npm/internal/config"
 	"npm/internal/database"
 	"npm/internal/ipranges"
+	"npm/internal/logger"
 	"npm/internal/migrations"
 	"npm/internal/setup"
+	"npm/internal/user"
 )
 
 func main() {
 	if err := run(os.Args); err != nil {
-		log.Fatal(err)
+		slog.Error("backend stopped", "err", err.Error())
+		os.Exit(1)
 	}
 }
 
@@ -25,6 +30,7 @@ func run(args []string) error {
 	if len(args) > 1 && args[1] == "render-config" {
 		return api.RenderConfigStdin()
 	}
+	logger.Setup(filepath.Join(user.LogsDir, user.SystemLog), config.Debug())
 	if err := config.Load(); err != nil {
 		return err
 	}

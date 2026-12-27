@@ -59,6 +59,61 @@ func scopeOwner(q *gorm.DB, a *access.Access, proxy bool) *gorm.DB {
 	return q.Where("owner_user_id = ?", uid)
 }
 
+// assertCertificateAllowed stops users from putting a certificate on a host that
+// they could not open themselves. One that is already on the host may stay, as
+// the host can have been set up by someone else.
+func assertCertificateAllowed(a *access.Access, ref CertificateRef, current uint) error {
+	if !ref.Set || ref.New || ref.ID == current {
+		return nil
+	}
+	return assertVisible(a, "certificates:get", &model.Certificate{}, ref.ID)
+}
+
+// assertAccessListsAllowed does the same for the access lists of a proxy host and
+// its locations. A list that is only on a location may not move to the host, as
+// that would show its details.
+func assertAccessListsAllowed(a *access.Access, in ProxyInput, current uint, locations []map[string]any) error {
+	if in.AccessListID != nil && *in.AccessListID != current {
+		if err := assertVisible(a, "access_lists:get", &model.AccessList{}, *in.AccessListID); err != nil {
+			return err
+		}
+	}
+	if in.Locations == nil {
+		return nil
+	}
+	kept := []uint{current}
+	for _, loc := range locations {
+		kept = append(kept, uintNum(loc["access_list_id"]))
+	}
+	for _, loc := range *in.Locations {
+		if loc.AccessListID == nil || slices.Contains(kept, *loc.AccessListID) {
+			continue
+		}
+		if err := assertVisible(a, "access_lists:get", &model.AccessList{}, *loc.AccessListID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func assertVisible(a *access.Access, permission string, item any, id uint) error {
+	if id == 0 || a.IsAdmin() {
+		return nil
+	}
+	if err := a.Can(permission); err != nil {
+		return err
+	}
+	var count int64
+	q := scopeOwner(database.DB().Model(item).Where("is_deleted = 0 AND id = ?", id), a, false)
+	if err := q.Count(&count).Error; err != nil {
+		return errs.Internal("check attached item", err)
+	}
+	if count == 0 {
+		return errs.NotFound(fmt.Sprint(id))
+	}
+	return nil
+}
+
 func sortDomains(names []string) []string {
 	out := append([]string(nil), names...)
 	slices.Sort(out)
@@ -85,7 +140,7 @@ func hostnamesTaken(names []string, ignoreType string, ignoreID uint) error {
 }
 
 type domainRow struct {
-	ID          uint
+	ID          uint              `gorm:"column:id"`
 	DomainNames types.JSONStrings `gorm:"column:domain_names"`
 }
 

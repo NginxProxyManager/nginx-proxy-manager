@@ -1,7 +1,7 @@
 package setup
 
 import (
-	"log"
+	"log/slog"
 	"os/exec"
 	"time"
 )
@@ -26,8 +26,8 @@ func runLogrotate() {
 	}
 	out, err := exec.Command("logrotate", "/etc/logrotate.d/nginx-proxy-manager").CombinedOutput()
 	if err != nil {
-		log.Printf("logrotate failed: %v %s", err, out)
+		slog.Error("logrotate failed", "err", err.Error(), "output", string(out))
 		return
 	}
-	log.Print("Logrotate completed.")
+	slog.Info("Logrotate completed.")
 }

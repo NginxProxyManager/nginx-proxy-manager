@@ -17,6 +17,9 @@ import (
 
 var LogsDir = "/data/logs"
 
+// SystemLog is the name of the file the backend logs to.
+const SystemLog = "backend.log"
+
 const (
 	defaultLines = 200
 	maxLogLines  = 1000
@@ -109,7 +112,7 @@ func TailLog(a *access.Access, q TailQuery) (map[string]any, error) {
 func resolveLog(q TailQuery) (string, error) {
 	switch q.Type {
 	case logSystem:
-		return filepath.Join(LogsDir, "backend.log"), nil
+		return filepath.Join(LogsDir, SystemLog), nil
 	case "letsencrypt":
 		return filepath.Join(LogsDir, "letsencrypt.log"), nil
 	case "host":

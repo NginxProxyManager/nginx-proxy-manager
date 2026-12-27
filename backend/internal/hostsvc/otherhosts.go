@@ -38,6 +38,9 @@ func CreateRedirectionHost(a *access.Access, in RedirectionInput) (*model.Redire
 	if err := assertAdvancedAllowed(a, in.AdvancedConfig, nil, nil, nil); err != nil {
 		return nil, err
 	}
+	if err := assertCertificateAllowed(a, in.Certificate, 0); err != nil {
+		return nil, err
+	}
 	if err := hostnamesTaken(domains, "", 0); err != nil {
 		return nil, err
 	}
@@ -186,6 +189,9 @@ func UpdateRedirectionHost(a *access.Access, id uint, in RedirectionInput) (*mod
 	if err := assertAdvancedAllowed(a, in.AdvancedConfig, nil, &existing, nil); err != nil {
 		return nil, err
 	}
+	if err := assertCertificateAllowed(a, in.Certificate, current.CertificateID); err != nil {
+		return nil, err
+	}
 	if in.Certificate.New {
 		domains := []string(current.DomainNames)
 		if in.DomainNames != nil {
@@ -312,6 +318,9 @@ func CreateDeadHost(a *access.Access, in DeadInput) (*model.DeadHost, error) {
 	if err := assertAdvancedAllowed(a, in.AdvancedConfig, nil, nil, nil); err != nil {
 		return nil, err
 	}
+	if err := assertCertificateAllowed(a, in.Certificate, 0); err != nil {
+		return nil, err
+	}
 	if err := hostnamesTaken(domains, "", 0); err != nil {
 		return nil, err
 	}
@@ -394,6 +403,9 @@ func UpdateDeadHost(a *access.Access, id uint, in DeadInput) (*model.DeadHost, e
 	}
 	existing := current.AdvancedConfig
 	if err := assertAdvancedAllowed(a, in.AdvancedConfig, nil, &existing, nil); err != nil {
+		return nil, err
+	}
+	if err := assertCertificateAllowed(a, in.Certificate, current.CertificateID); err != nil {
 		return nil, err
 	}
 	if in.Certificate.New {
@@ -547,6 +559,9 @@ func CreateStream(a *access.Access, in StreamInput) (*model.Stream, error) {
 	if err := validateStreamHost(*in.ForwardingHost); err != nil {
 		return nil, err
 	}
+	if err := assertCertificateAllowed(a, in.Certificate, 0); err != nil {
+		return nil, err
+	}
 	now := types.Now()
 	row := model.Stream{
 		CreatedOn:      now,
@@ -605,6 +620,9 @@ func UpdateStream(a *access.Access, id uint, in StreamInput) (*model.Stream, err
 	}
 	current, err := GetStream(a, id, nil)
 	if err != nil {
+		return nil, err
+	}
+	if err := assertCertificateAllowed(a, in.Certificate, current.CertificateID); err != nil {
 		return nil, err
 	}
 	if in.Certificate.New {
@@ -689,7 +707,8 @@ func ListStreams(a *access.Access, expand []string, query string) ([]model.Strea
 	}
 	q := scopeOwner(database.DB().Where("is_deleted = 0").Order("incoming_port ASC"), a, false)
 	if query != "" {
-		q = q.Where("CAST(incoming_port AS TEXT) LIKE ?", "%"+query+"%")
+		// MySQL cannot cast to TEXT, and a plain CHAR is one character on Postgres
+		q = q.Where("CAST(incoming_port AS CHAR(5)) LIKE ?", "%"+query+"%")
 	}
 	var rows []model.Stream
 	if err := preloadCertOwner(q, expand).Find(&rows).Error; err != nil {

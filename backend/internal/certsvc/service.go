@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -857,7 +858,5 @@ func slogError(msg string, err error) {
 	if len(text) > 500 {
 		text = text[:500]
 	}
-	if _, err := os.Stderr.WriteString(msg + ": " + text + "\n"); err != nil {
-		return
-	}
+	slog.Error(msg, "err", text)
 }
