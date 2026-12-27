@@ -105,7 +105,10 @@ label.row {
 	}
 }
 
-/* Fix for dropdown menus being clipped by table-responsive containers. */
+/* Fix for dropdown menus being clipped by table-responsive containers.
+   Neither element can be positioned, otherwise the scroll container clips the menu.
+   Tabler 1.8 positions .table-responsive and its CSS loads after this file, hence the doubled selector. */
+.table-responsive.table-responsive,
 .table-responsive .dropdown {
 	position: static;
 }
