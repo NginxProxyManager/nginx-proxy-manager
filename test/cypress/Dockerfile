@@ -1,4 +1,4 @@
-FROM cypress/included:16.2.1
+FROM cypress/included:16.6.0
 
 # Disable Cypress CLI colors
 ENV FORCE_COLOR=0

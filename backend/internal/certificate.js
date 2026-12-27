@@ -10,6 +10,7 @@ import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { installPlugin } from "../lib/certbot.js";
 import { useLetsencryptServer, useLetsencryptStaging } from "../lib/config.js";
 import error from "../lib/error.js";
+import { getFirstDnsSubjectAltName, getSubjectCommonName } from "../lib/helpers.js";
 import utils from "../lib/utils.js";
 import { debug, ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
@@ -954,17 +955,34 @@ const internalCertificate = {
 		const certData = {};
 
 		try {
-			const result = await utils.execFile("openssl", ["x509", "-in", certificateFile, "-subject", "-noout"]);
-
-			// Examples:
-			// subject=CN = *.jc21.com
-			// subject=CN = something.example.com
-			// subject=CN=*.jc21.com
-			const regex = /(?:subject=)?[^=]+=\s*(\S+)/gim;
-			const match = regex.exec(result);
-			if (match && typeof match[1] !== "undefined") {
-				certData.cn = match[1].trim();
+			const result = await utils.execFile("openssl", [
+				"x509",
+				"-in",
+				certificateFile,
+				"-subject",
+				"-noout",
+				"-nameopt",
+				"multiline,utf8,-esc_msb",
+			]);
+			// Certificates without a CN (e.g. mkcert, many modern certs) carry the host name
+			// only in the SAN. Fall back to the first DNS SAN; `cn` is required by the API schema.
+			let cn = getSubjectCommonName(result);
+			if (!cn) {
+				try {
+					const sanResult = await utils.execFile("openssl", [
+						"x509",
+						"-in",
+						certificateFile,
+						"-noout",
+						"-ext",
+						"subjectAltName",
+					]);
+					cn = getFirstDnsSubjectAltName(sanResult);
+				} catch {
+					// no SAN extension
+				}
 			}
+			certData.cn = cn || "";
 
 			const result2 = await utils.execFile("openssl", ["x509", "-in", certificateFile, "-issuer", "-noout"]);
 			// Examples:
