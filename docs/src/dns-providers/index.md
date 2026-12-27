@@ -22,7 +22,7 @@ See [Upgrading from v2](#upgrading-from-v2) if you already have DNS certificates
 
 ## Requesting a certificate
 
-1. Go to **SSL Certificates** and add a Let's Encrypt certificate, or open the SSL tab of a host.
+1. Go to **Certificates** and add a Let's Encrypt certificate, or open the SSL tab of a host.
 2. Turn on **Use DNS Challenge**.
 3. Pick your **DNS Provider**. The **Credentials File Content** box fills with a template.
 4. Replace each `<placeholder>` with your own value and delete the lines you don't need.
@@ -89,20 +89,31 @@ These lego providers are not offered:
 
 ## Upgrading from v2
 
-Certificates created with v2 keep renewing with the credentials they already have. You don't
-need to change anything. Renewals for these providers keep using the v2 Certbot format, such as
-`dns_cloudflare_api_token = ...`. The template in the form uses that format too.
+Certificates created with v2 keep renewing with the credentials they already have. For most
+providers you don't need to change anything. Renewals keep reading the v2 Certbot format, such as
+`dns_cloudflare_api_token = ...`, and the template in the form uses that format for these
+providers too. They also accept the lego names, and a lego name overrides the matching Certbot
+setting.
 
-Those providers also accept the lego names. A lego name overrides the matching
-Certbot setting, which helps when lego needs a value the Certbot plugin never asked for:
+A certificate's provider and credentials can't be changed after it is created. If a renewal
+fails, [replace the certificate](#replacing-a-certificate) with a new one.
 
-| Provider | Change |
+### Settings that changed
+
+lego needs a few values the Certbot plugins didn't. Renewing a v2 certificate with these settings
+fails, so create a new certificate with the setting shown:
+
+| Provider | New certificate needs |
 | --- | --- |
-| Selectel API v2 | lego needs the project ID, not the project name. Add `SELECTELV2_PROJECT_ID = <uuid>`. |
-| cPanel | Only API token login is supported. Make sure `cpanel_token` is set. |
-| ClouDNS | `dns_cloudns_sub_auth_user` is not supported. Use `dns_cloudns_auth_id` or `dns_cloudns_sub_auth_id`. |
-| Azure | With one `dns_azure_zone` line, that zone is used directly. With several, the zone is found automatically. |
-| DnsMulti | Existing certificates still renew. For new ones, pick the provider from the list instead. |
+| Selectel API v2 | The project ID rather than the project name, as `SELECTELV2_PROJECT_ID = <uuid>`. |
+| cPanel | `cpanel_token`. Username and password login is not supported. |
+| ClouDNS | `dns_cloudns_auth_id` or `dns_cloudns_sub_auth_id`. `dns_cloudns_sub_auth_user` is not supported. |
+
+Two other v2 setups keep renewing:
+
+- **Azure:** with one `dns_azure_zone` line, that zone is used directly. With several, lego finds
+  the zone itself.
+- **DnsMulti:** no longer in the list. For new certificates, pick the provider itself.
 
 ### Providers that can't be carried over
 
@@ -118,10 +129,18 @@ error:
   - Hurricane Electric DDNS has no domain to pair its password with.
   - DNSPod used a legacy token.
 
-To move one of these certificates, edit it, choose a provider from the list (for example
-**Hurricane Electric DNS** or **Tencent Cloud**), enter credentials in the lego format and save.
-If your DNS host has no provider at all, consider moving the zone to one that does, or use the
-HTTP challenge.
+[Replace these certificates](#replacing-a-certificate), choosing a provider from the list in
+step 1, for example **Hurricane Electric DNS** or **Tencent Cloud**. If your DNS host has no
+provider at all, move the zone to one that does, or use the HTTP challenge.
+
+### Replacing a certificate
+
+1. Under **Certificates**, add a new Let's Encrypt certificate for the same domains. Turn on
+   **Use DNS Challenge**, pick the provider and enter its credentials.
+2. Find every host that uses the old certificate. Check **Proxy Hosts**, **Redirection Hosts**,
+   **404 Hosts** and **Streams**. Edit each one, select the new certificate on its **SSL** tab
+   and save.
+3. Delete the old certificate. This only works once no host uses it.
 
 ## If a DNS challenge fails
 
