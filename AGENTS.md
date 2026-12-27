@@ -103,7 +103,7 @@ Tests must be written in the language and framework of the folder they belong to
 | --- | --- | --- |
 | `frontend/` | React + Vitest | `cd frontend && yarn test --run` (plain `yarn test` starts watch mode) |
 | `backend/` | Go (`go test`) | `cd backend && ./scripts/unit.sh` |
-| `test/` | Cypress | `./scripts/cypress-dev` (needs the dev stack running) |
+| `test/` | Cypress | `./test/scripts/test-ci.sh sqlite` (needs the CI images built first) |
 
 - Don't add test files in any other language or framework (e.g. Python scripts).
 - Add or update tests for bug fixes and new behaviour.

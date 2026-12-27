@@ -55,10 +55,7 @@ describe('Streams', () => {
 			expect(data).to.have.property('tcp_forwarding', true);
 			expect(data).to.have.property('udp_forwarding', false);
 
-			cy.task('exec', { command: 'curl --noproxy -- http://website1.example.com:1500' }).then((result) => {
-				expect(result.exitCode).to.eq(0);
-				expect(result.stdout).to.contain('yay it works');
-			});
+			cy.waitForResponse('http://website1.example.com:1500', (res) => res.body.includes('yay it works'));
 		});
 	});
 
@@ -106,10 +103,7 @@ describe('Streams', () => {
 			expect(data).to.have.property('tcp_forwarding', true);
 			expect(data).to.have.property('udp_forwarding', true);
 
-			cy.task('exec', { command: 'curl --noproxy -- http://website1.example.com:1502' }).then((result) => {
-				expect(result.exitCode).to.eq(0);
-				expect(result.stdout).to.contain('yay it works');
-			});
+			cy.waitForResponse('http://website1.example.com:1502', (res) => res.body.includes('yay it works'));
 		});
 	});
 
@@ -210,4 +204,73 @@ describe('Streams', () => {
 		});
 	});
 
+	describe('Changing a stream', () => {
+		const port = 1504;
+		const movedPort = 1505;
+		let streamId;
+
+		const isOpen = (res) => res.status === 200;
+		// curl exits with 7 when the connection is refused
+		const isClosed = (res) => res.exitCode === 7;
+		const url = (p) => `http://website1.example.com:${p}/dashboard`;
+
+		before(() => {
+			cy.task('backendApiPost', {
+				token: token,
+				path:  '/api/nginx/streams',
+				data:  {
+					incoming_port:   port,
+					forwarding_host: 'examplesite',
+					forwarding_port: 80,
+					tcp_forwarding:  true,
+					udp_forwarding:  false,
+				},
+			}).then((data) => {
+				streamId = data.id;
+			});
+			cy.waitForResponse(url(port), isOpen);
+		});
+
+		it('Should be able to get and search', () => {
+			cy.task('backendApiGet', { token, path: `/api/nginx/streams/${streamId}` }).then((data) => {
+				cy.validateSwaggerSchema('get', 200, '/nginx/streams/{streamID}', data);
+			});
+			cy.task('backendApiGet', { token, path: `/api/nginx/streams?query=${port}` }).then((data) => {
+				expect(data.map((stream) => stream.id)).to.deep.equal([streamId]);
+			});
+		});
+
+		it('Should move to another port', () => {
+			cy.task('backendApiPut', {
+				token: token,
+				path:  `/api/nginx/streams/${streamId}`,
+				data:  { incoming_port: movedPort },
+			}).then((data) => {
+				cy.validateSwaggerSchema('put', 200, '/nginx/streams/{streamID}', data);
+				expect(data.incoming_port).to.equal(movedPort);
+			});
+			cy.waitForResponse(url(movedPort), isOpen);
+			cy.waitForResponse(url(port), isClosed);
+		});
+
+		it('Should close the port when disabled and open it when enabled', () => {
+			cy.task('backendApiPost', { token, path: `/api/nginx/streams/${streamId}/disable` }).then((data) => {
+				cy.validateSwaggerSchema('post', 200, '/nginx/streams/{streamID}/disable', data);
+			});
+			cy.waitForResponse(url(movedPort), isClosed);
+
+			cy.task('backendApiPost', { token, path: `/api/nginx/streams/${streamId}/enable` }).then((data) => {
+				cy.validateSwaggerSchema('post', 200, '/nginx/streams/{streamID}/enable', data);
+			});
+			cy.waitForResponse(url(movedPort), isOpen);
+		});
+
+		it('Should close the port when deleted', () => {
+			cy.task('backendApiDelete', { token, path: `/api/nginx/streams/${streamId}` }).then((data) => {
+				cy.validateSwaggerSchema('delete', 200, '/nginx/streams/{streamID}', data);
+				expect(data).to.equal(true);
+			});
+			cy.waitForResponse(url(movedPort), isClosed);
+		});
+	});
 });

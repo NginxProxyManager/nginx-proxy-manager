@@ -20,51 +20,20 @@ describe('Per-path Access Lists', () => {
 	let betaListId;
 	let hostId;
 
-	/**
-	 * Requests a path on the proxy host directly (bypassing squid)
-	 * and yields the HTTP status code and response body
-	 *
-	 * @param {string}  path
-	 * @param {object}  [creds]
-	 * @param {string}  creds.username
-	 * @param {string}  creds.password
-	 */
-	const request = (path, creds) => {
-		const auth = creds ? `-u '${creds.username}:${creds.password}'` : '';
-		return cy.task('exec', { command: `curl --noproxy '*' -s -w '\n%{http_code}' ${auth} http://${domain}${path}` }, { log: false })
-			.then((result) => {
-				expect(result.exitCode).to.eq(0);
-				const lines = result.stdout.trim().split('\n');
-				const status = lines.pop();
-				return { status: status, body: lines.join('\n') };
-			});
-	};
-
-	// nginx reloads are signalled and return immediately, so the old
-	// config can still be served for a moment after an API change.
-	// Retry until the expected response is seen.
-	const waitForResponse = (path, creds, check, description) => {
-		// Copy now, the callback runs later and creds may have been changed by then
-		const credsCopy = creds ? { ...creds } : null;
-		let last = null;
-		cy.waitUntil(() => request(path, credsCopy).then((res) => {
-			last = res;
-			return check(res);
-		}), {
-			timeout:  15000,
-			interval: 500,
-			errorMsg: () => `${path} did not return ${description}, last status: ${last?.status}`,
-		});
-	};
+	// creds are read straight away, a test may change them before the request runs
+	const request = (path, creds) => ({
+		url:  `http://${domain}${path}`,
+		args: creds ? ['-u', `${creds.username}:${creds.password}`] : [],
+	});
 
 	const expectStatus = (path, creds, status) => {
-		waitForResponse(path, creds, (res) => res.status === status, status);
+		cy.waitForResponse(request(path, creds), status);
 	};
 
 	// Also checks the body so we know the page came from examplesite
 	// and not the NPM default site
 	const expectPage = (path, creds, text) => {
-		waitForResponse(path, creds, (res) => res.status === '200' && res.body.includes(text), `200 with "${text}"`);
+		cy.waitForResponse(request(path, creds), (res) => res.status === 200 && res.body.includes(text));
 	};
 
 	const createAccessList = (list) => {
@@ -176,14 +145,14 @@ describe('Per-path Access Lists', () => {
 	});
 
 	it('Should only accept the alpha credentials on /dashboard', () => {
-		expectStatus('/dashboard', null, '401');
-		expectStatus('/dashboard', beta, '401');
+		expectStatus('/dashboard', null, 401);
+		expectStatus('/dashboard', beta, 401);
 		expectPage('/dashboard', alpha, 'this is the dashboard page');
 	});
 
 	it('Should only accept the beta credentials on /profile', () => {
-		expectStatus('/profile', null, '401');
-		expectStatus('/profile', alpha, '401');
+		expectStatus('/profile', null, 401);
+		expectStatus('/profile', alpha, 401);
 		expectPage('/profile', beta, 'this is the profile page');
 	});
 
@@ -210,12 +179,12 @@ describe('Per-path Access Lists', () => {
 			expect(data).to.have.property('id', alphaListId);
 		});
 
-		expectStatus('/dashboard', alpha, '401');
+		expectStatus('/dashboard', alpha, 401);
 		expectPage('/dashboard', { username: alpha.username, password: newPassword }, 'this is the dashboard page');
 		alpha.password = newPassword;
 
 		// Other locations are unaffected
-		expectStatus('/profile', null, '401');
+		expectStatus('/profile', null, 401);
 		expectPage('/profile', beta, 'this is the profile page');
 	});
 
@@ -239,16 +208,16 @@ describe('Per-path Access Lists', () => {
 			expect(data.locations[2]).to.have.property('access_list_id', 0);
 		});
 
-		expectStatus('/', null, '401');
-		expectStatus('/', alpha, '401');
+		expectStatus('/', null, 401);
+		expectStatus('/', alpha, 401);
 		expectPage('/', beta, 'this is the index page');
 
 		// examplesite returns 404 for this path, once past the access list
-		expectStatus('/missing', null, '401');
-		expectStatus('/missing', alpha, '401');
-		expectStatus('/missing', beta, '404');
+		expectStatus('/missing', null, 401);
+		expectStatus('/missing', alpha, 401);
+		expectStatus('/missing', beta, 404);
 
-		expectStatus('/dashboard', beta, '401');
+		expectStatus('/dashboard', beta, 401);
 		expectPage('/dashboard', alpha, 'this is the dashboard page');
 	});
 
@@ -273,10 +242,10 @@ describe('Per-path Access Lists', () => {
 
 		expectPage('/', null, 'this is the index page');
 		expectPage('/profile', null, 'this is the profile page');
-		expectStatus('/missing', null, '404');
+		expectStatus('/missing', null, 404);
 
 		// Remaining location access list must still be enforced
-		expectStatus('/dashboard', null, '401');
+		expectStatus('/dashboard', null, 401);
 		expectPage('/dashboard', alpha, 'this is the dashboard page');
 	});
 

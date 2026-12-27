@@ -237,4 +237,54 @@ describe('Certificates endpoints', () => {
 			expect(data.error.message).to.contain('data/domain_names/0 must match pattern');
 		});
 	});
+
+	it('Certificate and key that do not belong together are refused', () => {
+		cy.createCustomCerts({
+			domain:   'other.example.com',
+			certFile: 'other.example.com.pem',
+			keyFile:  'other.example.com-key.pem',
+		});
+		cy.task('backendApiPost', {
+			token: token,
+			path:  '/api/nginx/certificates',
+			data:  { provider: 'other', nice_name: 'Mismatched' },
+		}).then((cert) => {
+			cy.task('backendApiPostFiles', {
+				token:         token,
+				path:          `/api/nginx/certificates/${cert.id}/upload`,
+				files:         { certificate: certFile, certificate_key: 'other.example.com-key.pem' },
+				returnOnError: true,
+			}).then((data) => {
+				expect(data.error.code).to.equal(400);
+			});
+			cy.task('backendApiDelete', { token, path: `/api/nginx/certificates/${cert.id}` });
+		});
+	});
+
+	it('Custom certificates cannot be renewed or downloaded', () => {
+		cy.createUploadedCertificate(token, 'custom-only.example.com').then((id) => {
+			cy.apiRequest(token, { method: 'POST', url: `/api/nginx/certificates/${id}/renew` })
+				.its('status').should('equal', 400);
+			cy.apiRequest(token, { url: `/api/nginx/certificates/${id}/download` })
+				.its('status').should('equal', 400);
+			cy.task('backendApiDelete', { token, path: `/api/nginx/certificates/${id}` });
+		});
+	});
+
+	it('DNS providers can be listed', () => {
+		cy.task('backendApiGet', { token, path: '/api/nginx/certificates/dns-providers' }).then((data) => {
+			cy.validateSwaggerSchema('get', 200, '/nginx/certificates/dns-providers', data);
+			expect(data.map((provider) => provider.id)).to.include('powerdns');
+		});
+	});
+
+	it('HTTP test refuses domains that are not valid', () => {
+		for (const domains of [[], ['not a domain;']]) {
+			cy.apiRequest(token, {
+				method: 'POST',
+				url:    '/api/nginx/certificates/test-http',
+				body:   { domains },
+			}).its('status').should('equal', 400);
+		}
+	});
 });

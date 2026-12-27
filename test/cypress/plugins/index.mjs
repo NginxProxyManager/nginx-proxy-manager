@@ -3,6 +3,8 @@ import { SwaggerValidation } from "@jc21/cypress-swagger-validation";
 import { exec } from "node:child_process";
 import chalk from "chalk";
 import backendTask from "./backendApi/task.mjs";
+import httpTask from "./http.mjs";
+import totpTask from "./totp.mjs";
 
 export default (on, config) => {
 	// Replace swaggerBase config var wildcard
@@ -18,6 +20,8 @@ export default (on, config) => {
 	// Plugin Events
 	on("task", SwaggerValidation(config));
 	on("task", backendTask(config));
+	on("task", httpTask(config));
+	on("task", totpTask());
 	on("task", {
 		log(message) {
 			console.log(

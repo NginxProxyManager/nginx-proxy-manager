@@ -1,0 +1,20 @@
+# WARNING: This is a CI docker-compose file used for building and testing of the entire app, it should not be used for production.
+# No database is configured here, for testing the database setup screen.
+services:
+  cypress:
+    command: cypress run --browser chrome --config-file=cypress/config/ci.mjs --spec cypress/e2e/ui/DatabaseSetup.cy.js --expose grepTags="@dbsetup-postgres"
+
+  fullstack:
+    depends_on:
+      - db-postgres
+
+  db-postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: "npm"
+      POSTGRES_PASSWORD: "npmpass"
+      POSTGRES_DB: "npm"
+    networks:
+      fulltest:
+        aliases:
+          - pgdb.internal

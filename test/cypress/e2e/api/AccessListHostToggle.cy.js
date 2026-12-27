@@ -15,36 +15,11 @@ describe('Access Lists across Proxy Host disable/enable', () => {
 	let clientListId;
 	let hostId;
 
-	/**
-	 * Requests a path on the proxy host directly (bypassing squid)
-	 * and yields the HTTP status code
-	 *
-	 * @param {object}  [auth]
-	 * @param {string}  auth.username
-	 * @param {string}  auth.password
-	 */
-	const request = (auth) => {
-		const authArg = auth ? `-u '${auth.username}:${auth.password}'` : '';
-		return cy.task('exec', { command: `curl --noproxy '*' -s -o /dev/null -w '%{http_code}' ${authArg} http://${domain}/` }, { log: false })
-			.then((result) => {
-				expect(result.exitCode).to.eq(0);
-				return result.stdout.trim();
-			});
-	};
-
-	// nginx reloads are signalled and return immediately, so the old
-	// config can still be served for a moment after an API change.
-	// Retry until the expected status is seen.
 	const expectStatus = (auth, status) => {
-		let last = null;
-		cy.waitUntil(() => request(auth).then((res) => {
-			last = res;
-			return res === status;
-		}), {
-			timeout:  15000,
-			interval: 500,
-			errorMsg: () => `${domain} did not return ${status}, last status: ${last}`,
-		});
+		cy.waitForResponse({
+			url:  `http://${domain}/`,
+			args: auth ? ['-u', `${auth.username}:${auth.password}`] : [],
+		}, status);
 	};
 
 	const createAccessList = (data) => {
@@ -74,8 +49,7 @@ describe('Access Lists across Proxy Host disable/enable', () => {
 				access_list_id: accessListId,
 			}
 		}).then((data) => {
-			// No swagger validation here: with a host access list set, the expanded
-			// access_list in the response has no proxy_host_count, which the schema requires
+			cy.validateSwaggerSchema('put', 200, '/nginx/proxy-hosts/{hostID}', data);
 			expect(data).to.have.property('access_list_id', accessListId);
 		});
 	};
@@ -158,29 +132,29 @@ describe('Access Lists across Proxy Host disable/enable', () => {
 			hostId = data.id;
 		});
 
-		expectStatus(null, '200');
+		expectStatus(null, 200);
 	});
 
 	it('Should enforce an auth access list applied to an existing host', () => {
 		setHostAccessList(authListId);
-		expectStatus(null, '401');
-		expectStatus(creds, '200');
+		expectStatus(null, 401);
+		expectStatus(creds, 200);
 	});
 
 	it('Should still enforce the auth access list after the host is disabled and enabled', () => {
 		toggleHost();
-		expectStatus(null, '401');
-		expectStatus(creds, '200');
+		expectStatus(null, 401);
+		expectStatus(creds, 200);
 	});
 
 	it('Should enforce a client access list applied to an existing host', () => {
 		setHostAccessList(clientListId);
-		expectStatus(null, '403');
+		expectStatus(null, 403);
 	});
 
 	it('Should still enforce the client access list after the host is disabled and enabled', () => {
 		toggleHost();
-		expectStatus(null, '403');
+		expectStatus(null, 403);
 	});
 
 	it('Should be able to delete the proxy host and access lists', () => {

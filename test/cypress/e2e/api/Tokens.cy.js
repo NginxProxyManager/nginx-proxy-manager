@@ -58,4 +58,51 @@ describe('Tokens endpoints', () => {
 			});
 		});
 	});
+
+	it('Should be able to refresh a token', () => {
+		cy.getToken().then((token) => {
+			cy.task('backendApiGet', { token, path: '/api/tokens' }).then((data) => {
+				cy.validateSwaggerSchema('get', 200, '/tokens', data);
+				expect(data.token).to.not.equal(token);
+				cy.apiRequest(data.token, { url: '/api/users/me' }).its('status').should('equal', 200);
+			});
+		});
+	});
+
+	it('Should expire when asked', () => {
+		cy.request({
+			method: 'POST',
+			url:    '/api/tokens',
+			body:   { identity: user.email, secret: user.secret, expiry: '1s' },
+		}).then(({ body }) => {
+			cy.wait(2100);
+			cy.apiRequest(body.token, { url: '/api/users/me' }).its('status').should('equal', 403);
+		});
+	});
+
+	it('Should refuse an expiry that makes no sense', () => {
+		cy.apiRequest(null, {
+			method: 'POST',
+			url:    '/api/tokens',
+			body:   { identity: user.email, secret: user.secret, expiry: 'whenever' },
+		}).its('status').should('equal', 400);
+	});
+
+	it('Should refuse tokens that were tampered with', () => {
+		cy.getToken().then((token) => {
+			const [header, payload, signature] = token.split('.');
+			const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+			const encode = (value) => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+
+			const forged = [
+				'not-a-token',
+				`${header}.${payload}.`,
+				`${header}.${encode({ ...claims, scope: ['admin'] })}.${signature}`,
+				`${encode({ alg: 'none', typ: 'JWT' })}.${payload}.`,
+			];
+			for (const value of forged) {
+				cy.apiRequest(value, { url: '/api/users/me' }).its('status').should('equal', 403);
+			}
+		});
+	});
 });

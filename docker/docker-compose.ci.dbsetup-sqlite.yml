@@ -1,0 +1,5 @@
+# WARNING: This is a CI docker-compose file used for building and testing of the entire app, it should not be used for production.
+# No database is configured here, for testing the database setup screen.
+services:
+  cypress:
+    command: cypress run --browser chrome --config-file=cypress/config/ci.mjs --spec cypress/e2e/ui/DatabaseSetup.cy.js --expose grepTags="@dbsetup-sqlite"

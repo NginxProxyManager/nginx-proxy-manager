@@ -138,22 +138,6 @@ Cypress.Commands.add('resetUsers', () => {
 	});
 });
 
-// TODO: copied from v3, is this usable?
-Cypress.Commands.add('waitForCertificateStatus', (token, certID, expected, timeout = 60) => {
-	cy.log(`Waiting for certificate (${certID}) status (${expected}) timeout (${timeout})`);
-
-	cy.waitUntil(() => cy.task('backendApiGet', {
-		token: token,
-		path:  `/api/certificates/${certID}`
-	}).then((data) => {
-		return data.result.status === expected;
-	}), {
-		errorMsg: 'Waiting for certificate status failed',
-		timeout:  timeout * 1000,
-		interval: 5000
-	});
-});
-
 // Creates CA files for testing, if they already exist they will be deleted
 // and recreated with the same content. This is to ensure that the files exist
 // for testing and are in a known state.
@@ -179,6 +163,152 @@ Cypress.Commands.add('createCustomCerts', ({domain, certFile, keyFile}) => {
 					keyFile: fullKeyFile,
 				});
 			});
+		});
+	});
+});
+
+/**
+ * Makes an API request and yields the whole response, so that a test can check
+ * the status code. Errors don't fail the test.
+ *
+ * @param {string}  token
+ * @param {object}  options  As accepted by cy.request
+ */
+Cypress.Commands.add('apiRequest', (token, options) => {
+	return cy.request({
+		failOnStatusCode: false,
+		headers:          token ? { Authorization: `Bearer ${token}` } : {},
+		...options,
+	});
+});
+
+/**
+ * Creates a user, optionally with limited permissions, and logs in as them
+ *
+ * @param {string}  token               Admin token
+ * @param {object}  user
+ * @param {string}  user.email
+ * @param {array}   [user.roles]        Defaults to a non-admin
+ * @param {object}  [user.permissions]  As accepted by /users/{userID}/permissions
+ * @returns {object} { id, email, secret, token }
+ */
+Cypress.Commands.add('createUser', (token, { email, roles = [], permissions }) => {
+	const secret = 'changeme';
+	const name = email.split('@')[0];
+
+	return cy.task('backendApiPost', {
+		token: token,
+		path:  '/api/users',
+		data:  { name, nickname: name, email, roles, auth: { type: 'password', secret } },
+	}).then((user) => {
+		if (permissions) {
+			cy.task('backendApiPut', {
+				token: token,
+				path:  `/api/users/${user.id}/permissions`,
+				data:  permissions,
+			});
+		}
+		cy.getToken(null, { identity: email, secret }).then((userToken) => {
+			return cy.wrap({ id: user.id, email, secret, token: userToken }, { log: false });
+		});
+	});
+});
+
+/**
+ * Creates a proxy host that forwards to the example site
+ *
+ * @param {string}  token
+ * @param {object}  data   At least domain_names, anything else overrides the defaults
+ */
+Cypress.Commands.add('createProxyHost', (token, data) => {
+	return cy.task('backendApiPost', {
+		token: token,
+		path:  '/api/nginx/proxy-hosts',
+		data:  {
+			forward_scheme: 'http',
+			forward_host:   'examplesite',
+			forward_port:   80,
+			...data,
+		},
+	});
+});
+
+/**
+ * Creates a custom certificate for a domain and uploads it
+ *
+ * @param {string}  token
+ * @param {string}  domain
+ * @returns {number} Certificate ID
+ */
+Cypress.Commands.add('createUploadedCertificate', (token, domain) => {
+	const certFile = `${domain}.pem`;
+	const keyFile = `${domain}-key.pem`;
+
+	return cy.createCustomCerts({ domain, certFile, keyFile }).then(() => {
+		cy.task('backendApiPost', {
+			token: token,
+			path:  '/api/nginx/certificates',
+			data:  { provider: 'other', nice_name: domain },
+		}).then((cert) => {
+			cy.task('backendApiPostFiles', {
+				token: token,
+				path:  `/api/nginx/certificates/${cert.id}/upload`,
+				files: { certificate: certFile, certificate_key: keyFile },
+			}).then(() => cy.wrap(cert.id));
+		});
+	});
+});
+
+/**
+ * Sets what nginx serves for domains that have no host
+ */
+Cypress.Commands.add('setDefaultSite', (token, value, meta = {}) => {
+	return cy.task('backendApiPut', {
+		token: token,
+		path:  '/api/settings/default-site',
+		data:  { value, meta },
+	});
+});
+
+/**
+ * Requests a url from nginx until the response is the expected one, and yields it.
+ *
+ * nginx reloads are signalled and return immediately, so the old config can
+ * still be served for a moment after an API change.
+ *
+ * @param {string|object}    request     A url, or the options of the curl task
+ * @param {number|function}  expected    A status code, or a function given the response
+ */
+Cypress.Commands.add('waitForResponse', (request, expected) => {
+	const options = typeof request === 'string' ? { url: request } : request;
+	const matches = typeof expected === 'function' ? expected : (res) => res.status === expected;
+	let last = null;
+
+	return cy.waitUntil(() => cy.task('curl', options, { log: false }).then((res) => {
+		last = res;
+		return matches(res) ? res : false;
+	}), {
+		timeout:  15000,
+		interval: 500,
+		errorMsg: () => `Unexpected response from ${options.url}, the last one was: ${JSON.stringify(last)}`,
+	});
+});
+
+/**
+ * Opens the UI already logged in
+ *
+ * @param {string}  path
+ * @param {object}  [auth]  { identity, secret }, defaults to the admin
+ */
+Cypress.Commands.add('visitAs', (path, auth) => {
+	return cy.task('backendApiPost', {
+		path: '/api/tokens',
+		data: { identity: 'cypress@example.com', secret: 'changeme', ...auth },
+	}).then(({ token, expires }) => {
+		cy.visit(path, {
+			onBeforeLoad: (win) => {
+				win.localStorage.setItem('authentications', JSON.stringify([{ token, expires }]));
+			},
 		});
 	});
 });
