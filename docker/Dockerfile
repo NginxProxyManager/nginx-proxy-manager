@@ -1,18 +1,25 @@
 # This is a Dockerfile intended to be built using `docker buildx`
 # for multi-arch support. Building with `docker build` may have unexpected results.
-
 # This file assumes that the frontend has been built using ./scripts/frontend-build
 
 ARG BASE_IMAGE=nginxproxymanager/nginx-full:latest
-FROM golang:1 AS gobuild
+
+### Golang builder ###
+# Run the golang build on the host arch which is amd64 specifically
+FROM --platform=$BUILDPLATFORM golang:1 AS gobuild
 ARG GOPROXY
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY backend/ ./
-ENV GOPROXY="${GOPROXY:-}" CGO_ENABLED=0
+ENV GOPROXY="${GOPROXY:-}" CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}"
 RUN go build -trimpath -ldflags "-s -w" -o /out/npm ./cmd/server
 RUN go build -trimpath -ldflags "-s -w" -o /out/regenerate-config ./cmd/regenerate-config
 
+### Test CA ###
 FROM nginxproxymanager/testca AS testca
+
+### Final image ###
 FROM $BASE_IMAGE
 
 ARG TARGETPLATFORM
