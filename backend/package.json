@@ -15,8 +15,8 @@
 		"validate-schema": "node validate-schema.js"
 	},
 	"dependencies": {
-		"@node-saml/node-saml": "^5.1.0",
 		"@apidevtools/json-schema-ref-parser": "^16.1.8",
+		"@node-saml/node-saml": "^5.1.0",
 		"ajv": "^8.20.0",
 		"archiver": "^8.0.0",
 		"batchflow": "^0.4.0",
@@ -47,9 +47,9 @@
 	},
 	"devDependencies": {
 		"@apidevtools/swagger-parser": "^13.1.0",
-		"vitest": "^4.1.8"
 		"@biomejs/biome": "^2.6.11",
-		"nodemon": "^3.1.14"
+		"nodemon": "^3.1.14",
+		"vitest": "^4.1.8"
 	},
 	"signale": {
 		"displayDate": true,
