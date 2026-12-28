@@ -62,6 +62,15 @@
 	"access-list.access-count": {
 		"defaultMessage": "{count} {count, plural, one {Regra} other {Regras}}"
 	},
+	"access-list.allowed-groups": {
+		"defaultMessage": "Restringir a grupos"
+	},
+	"access-list.allowed-groups-help": {
+		"defaultMessage": "Um por linha. Um usuário do diretório precisa pertencer a pelo menos um destes grupos. Deixe em branco para aceitar qualquer pessoa autenticada pelo provedor. Os nomes de usuário listados na aba Autorizações não são afetados."
+	},
+	"access-list.allowed-groups-placeholder": {
+		"defaultMessage": "cn=usuarios-vpn,ou=groups,dc=example,dc=com"
+	},
 	"access-list.auth-count": {
 		"defaultMessage": "{count} {count, plural, one {Usuário} other {Usuários}}"
 	},
@@ -79,6 +88,15 @@
 	},
 	"access-list.pass-auth": {
 		"defaultMessage": "Repassar Autenticação ao Upstream"
+	},
+	"access-list.providers": {
+		"defaultMessage": "Provedores"
+	},
+	"access-list.providers-intro": {
+		"defaultMessage": "Aceite logins de um diretório, além dos nomes de usuário listados aqui. Os visitantes continuam informando nome de usuário e senha; essas credenciais são verificadas no diretório em vez da lista."
+	},
+	"access-list.providers-none": {
+		"defaultMessage": "Nenhum provedor LDAP foi configurado ainda. Adicione um em Usuários, Provedores de Autenticação, e ele aparecerá aqui. SAML e OAuth não podem ser usados: eles autenticam redirecionando o navegador, o que não é possível em uma requisição de proxy."
 	},
 	"access-list.public": {
 		"defaultMessage": "Acessível Publicamente"
@@ -145,6 +163,333 @@
 	},
 	"auditlogs": {
 		"defaultMessage": "Logs de Auditoria"
+	},
+	"auth-provider": {
+		"defaultMessage": "Provedor de Autenticação"
+	},
+	"auth-provider.admin-group": {
+		"defaultMessage": "Grupo de administradores"
+	},
+	"auth-provider.admin-group-help": {
+		"defaultMessage": "Quem estiver neste grupo recebe a função de administrador a cada login e a perde ao sair do grupo. Deixe em branco para gerenciar as funções por aqui."
+	},
+	"auth-provider.auto-create-user": {
+		"defaultMessage": "Criar usuários no primeiro login"
+	},
+	"auth-provider.auto-create-user-help": {
+		"defaultMessage": "Quando desativado, somente pessoas já vinculadas a este provedor podem entrar. Novas contas nunca são criadas."
+	},
+	"auth-provider.delete-confirm": {
+		"defaultMessage": "Remover {name}? Depois disso, ninguém poderá entrar por meio dele."
+	},
+	"auth-provider.delete-convert": {
+		"defaultMessage": "Manter como contas locais"
+	},
+	"auth-provider.delete-convert-help": {
+		"defaultMessage": "Elas mantêm seus hosts, permissões e propriedade, mas ainda não têm senha. Defina uma senha para elas na tela Usuários para que possam entrar novamente."
+	},
+	"auth-provider.delete-no-users": {
+		"defaultMessage": "Nenhuma conta veio deste provedor, portanto nada mais é afetado."
+	},
+	"auth-provider.delete-users": {
+		"defaultMessage": "Excluir as contas"
+	},
+	"auth-provider.delete-users-help": {
+		"defaultMessage": "{removable, plural, =0 {Nenhuma seria realmente removida: todas ainda podem entrar de outra forma.} one {Uma conta seria removida.} other {# contas seriam removidas.}} Quem ainda puder entrar de outra forma é mantido, assim como o último administrador restante."
+	},
+	"auth-provider.delete-users-intro": {
+		"defaultMessage": "{count, plural, one {Uma conta veio deste provedor} other {# contas vieram deste provedor}}. O que deve acontecer com elas?"
+	},
+	"auth-provider.delete-users-warning": {
+		"defaultMessage": "Excluir uma conta também remove tudo o que pertence a ela. Esta ação não pode ser desfeita."
+	},
+	"auth-provider.disabled": {
+		"defaultMessage": "Desativado"
+	},
+	"auth-provider.empty-summary": {
+		"defaultMessage": "Adicione um diretório LDAP, um provedor de identidade SAML ou um aplicativo OAuth/OpenID Connect para começar."
+	},
+	"auth-provider.enabled": {
+		"defaultMessage": "Ativado"
+	},
+	"auth-provider.env-managed": {
+		"defaultMessage": "Do ambiente"
+	},
+	"auth-provider.env-managed-help": {
+		"defaultMessage": "Este provedor é configurado por variáveis de ambiente e só pode ser alterado editando essas variáveis."
+	},
+	"auth-provider.intro": {
+		"defaultMessage": "Permita que as pessoas entrem com seu diretório ou provedor de identidade existente."
+	},
+	"auth-provider.ldap.base-dn": {
+		"defaultMessage": "DN base"
+	},
+	"auth-provider.ldap.bind-dn": {
+		"defaultMessage": "DN de bind"
+	},
+	"auth-provider.ldap.bind-dn-help": {
+		"defaultMessage": "Uma conta de serviço somente leitura usada para localizar usuários. Deixe em branco para pesquisar anonimamente."
+	},
+	"auth-provider.ldap.bind-password": {
+		"defaultMessage": "Senha de bind"
+	},
+	"auth-provider.ldap.email-attribute": {
+		"defaultMessage": "Atributo de e-mail"
+	},
+	"auth-provider.ldap.group-attribute": {
+		"defaultMessage": "Atributo de grupo"
+	},
+	"auth-provider.ldap.group-attribute-help": {
+		"defaultMessage": "Lido da entrada do usuário, se o seu diretório o fornecer."
+	},
+	"auth-provider.ldap.group-filter": {
+		"defaultMessage": "Filtro de grupos"
+	},
+	"auth-provider.ldap.group-filter-help": {
+		"defaultMessage": "Usado quando a entrada do usuário não tem um atributo de grupo. '{{dn}}' e '{{username}}' são substituídos antes da pesquisa."
+	},
+	"auth-provider.ldap.login-attributes": {
+		"defaultMessage": "Atributos de login"
+	},
+	"auth-provider.ldap.login-attributes-help": {
+		"defaultMessage": "Atributos separados por vírgula aceitos na tela de login, por exemplo uid, mail, sAMAccountName. Ignorado quando um filtro de usuários está definido."
+	},
+	"auth-provider.ldap.name-attribute": {
+		"defaultMessage": "Atributo de nome"
+	},
+	"auth-provider.ldap.nickname-attribute": {
+		"defaultMessage": "Atributo de apelido"
+	},
+	"auth-provider.ldap.page-size": {
+		"defaultMessage": "Tamanho da página"
+	},
+	"auth-provider.ldap.page-size-help": {
+		"defaultMessage": "Diretórios limitam quantas entradas uma pesquisa retorna; no Active Directory, o padrão é 1000. A paginação contorna esse limite."
+	},
+	"auth-provider.ldap.start-tls": {
+		"defaultMessage": "Proteger a conexão com StartTLS"
+	},
+	"auth-provider.ldap.url": {
+		"defaultMessage": "URL do servidor"
+	},
+	"auth-provider.ldap.user-filter": {
+		"defaultMessage": "Filtro de usuários"
+	},
+	"auth-provider.ldap.user-filter-help": {
+		"defaultMessage": "'{{username}}' é substituído pelo que foi digitado no formulário de login."
+	},
+	"auth-provider.ldap.verify-tls": {
+		"defaultMessage": "Verificar o certificado TLS"
+	},
+	"auth-provider.ldap.verify-tls-help": {
+		"defaultMessage": "Desative apenas para um diretório que use um certificado autoassinado em que você confia."
+	},
+	"auth-provider.link-by-email": {
+		"defaultMessage": "Vincular contas existentes pelo endereço de e-mail"
+	},
+	"auth-provider.link-by-email-help": {
+		"defaultMessage": "No primeiro login de uma pessoa, vincula-a a uma conta daqui que já tenha o mesmo endereço de e-mail. Ative somente se você confia que este provedor comprovou que o endereço pertence a ela."
+	},
+	"auth-provider.link-by-email-help-oauth": {
+		"defaultMessage": "No primeiro login de uma pessoa, vincula-a a uma conta daqui que já tenha o mesmo endereço de e-mail. O provedor também precisa informar que o endereço foi verificado; caso contrário, qualquer pessoa capaz de definir o próprio endereço poderia assumir a conta de outra."
+	},
+	"auth-provider.local-enabled": {
+		"defaultMessage": "Permitir login com e-mail e senha"
+	},
+	"auth-provider.local-enabled-help": {
+		"defaultMessage": "Desative para exigir um provedor de autenticação. Antes, certifique-se de que você consegue entrar com um deles."
+	},
+	"auth-provider.local-required-help": {
+		"defaultMessage": "Adicione e ative um provedor antes de desativar esta opção."
+	},
+	"auth-provider.name": {
+		"defaultMessage": "Nome de exibição"
+	},
+	"auth-provider.name-help": {
+		"defaultMessage": "Exibido na tela de login."
+	},
+	"auth-provider.oauth.authorization-url": {
+		"defaultMessage": "URL de autorização"
+	},
+	"auth-provider.oauth.client-id": {
+		"defaultMessage": "ID do cliente"
+	},
+	"auth-provider.oauth.client-secret": {
+		"defaultMessage": "Segredo do cliente"
+	},
+	"auth-provider.oauth.email-claim": {
+		"defaultMessage": "Claim de e-mail"
+	},
+	"auth-provider.oauth.group-claim": {
+		"defaultMessage": "Claim de grupos"
+	},
+	"auth-provider.oauth.issuer-url": {
+		"defaultMessage": "URL do emissor"
+	},
+	"auth-provider.oauth.issuer-url-help": {
+		"defaultMessage": "Os endpoints são descobertos a partir daqui. Deixe em branco para configurá-los manualmente abaixo."
+	},
+	"auth-provider.oauth.jwks-url": {
+		"defaultMessage": "URL do JWKS"
+	},
+	"auth-provider.oauth.manual-endpoints": {
+		"defaultMessage": "Configurar endpoints manualmente"
+	},
+	"auth-provider.oauth.name-claim": {
+		"defaultMessage": "Claim de nome"
+	},
+	"auth-provider.oauth.redirect-uri": {
+		"defaultMessage": "URI de redirecionamento"
+	},
+	"auth-provider.oauth.redirect-uri-help": {
+		"defaultMessage": "Adicione-a às URIs de redirecionamento permitidas do seu aplicativo OAuth."
+	},
+	"auth-provider.oauth.scopes": {
+		"defaultMessage": "Escopos"
+	},
+	"auth-provider.oauth.token-url": {
+		"defaultMessage": "URL do token"
+	},
+	"auth-provider.oauth.use-basic-auth": {
+		"defaultMessage": "Enviar credenciais no cabeçalho Authorization"
+	},
+	"auth-provider.oauth.use-basic-auth-help": {
+		"defaultMessage": "Alguns provedores exigem client_secret_basic em vez do envio do segredo no corpo da requisição."
+	},
+	"auth-provider.oauth.userinfo-url": {
+		"defaultMessage": "URL de userinfo"
+	},
+	"auth-provider.saml.email-attribute": {
+		"defaultMessage": "Atributo de e-mail"
+	},
+	"auth-provider.saml.entry-point": {
+		"defaultMessage": "URL de login"
+	},
+	"auth-provider.saml.group-attribute": {
+		"defaultMessage": "Atributo de grupo"
+	},
+	"auth-provider.saml.identifier-attribute": {
+		"defaultMessage": "Atributo identificador"
+	},
+	"auth-provider.saml.identifier-attribute-help": {
+		"defaultMessage": "Atributo que contém um ID permanente de cada pessoa, como o número de matrícula. Deixe em branco para usar o NameID, ou o endereço de e-mail quando o seu IdP emitir um NameID transitório."
+	},
+	"auth-provider.saml.idp-cert": {
+		"defaultMessage": "Certificado do provedor de identidade"
+	},
+	"auth-provider.saml.issuer": {
+		"defaultMessage": "ID da entidade"
+	},
+	"auth-provider.saml.issuer-help": {
+		"defaultMessage": "Como esta instância se identifica para o provedor de identidade."
+	},
+	"auth-provider.saml.metadata": {
+		"defaultMessage": "Metadados do provedor de serviço"
+	},
+	"auth-provider.saml.metadata-help": {
+		"defaultMessage": "Informe esta URL ao seu provedor de identidade para configurar a conexão."
+	},
+	"auth-provider.saml.name-attribute": {
+		"defaultMessage": "Atributo de nome"
+	},
+	"auth-provider.saml.sp-private-key": {
+		"defaultMessage": "Chave de assinatura"
+	},
+	"auth-provider.saml.want-assertions-signed": {
+		"defaultMessage": "Exigir asserções assinadas"
+	},
+	"auth-provider.saml.want-response-signed": {
+		"defaultMessage": "Exigir resposta assinada"
+	},
+	"auth-provider.secret-stored": {
+		"defaultMessage": "Já existe um valor armazenado. Deixe em branco para mantê-lo."
+	},
+	"auth-provider.sync": {
+		"defaultMessage": "Sincronização do diretório"
+	},
+	"auth-provider.sync-disable-missing": {
+		"defaultMessage": "Desativar contas que saírem do diretório"
+	},
+	"auth-provider.sync-disable-missing-help": {
+		"defaultMessage": "O último administrador restante nunca é desativado dessa forma, e nada é desativado se uma execução não retornar nenhuma entrada."
+	},
+	"auth-provider.sync-enabled": {
+		"defaultMessage": "Sincronizar este diretório periodicamente"
+	},
+	"auth-provider.sync-enabled-help": {
+		"defaultMessage": "A sincronização cria uma conta local para cada pessoa encontrada, mesmo que ela nunca tenha entrado."
+	},
+	"auth-provider.sync-every": {
+		"defaultMessage": "Sincroniza a cada {minutes} min"
+	},
+	"auth-provider.sync-filter": {
+		"defaultMessage": "Filtro de sincronização"
+	},
+	"auth-provider.sync-filter-help": {
+		"defaultMessage": "Restringe quais entradas do diretório são consideradas."
+	},
+	"auth-provider.sync-group": {
+		"defaultMessage": "Limitar ao grupo"
+	},
+	"auth-provider.sync-group-help": {
+		"defaultMessage": "Sincroniza somente os membros deste grupo. Deixe em branco para sincronizar todos os que corresponderem ao filtro."
+	},
+	"auth-provider.sync-interval": {
+		"defaultMessage": "Executar a cada (minutos)"
+	},
+	"auth-provider.sync-interval-help": {
+		"defaultMessage": "O menor intervalo permitido é de cinco minutos."
+	},
+	"auth-provider.sync-intro": {
+		"defaultMessage": "Percorre o diretório periodicamente para que as contas existam antes do primeiro login e para que mudanças de grupo sejam aplicadas sem esperar por um login."
+	},
+	"auth-provider.sync-max-disable": {
+		"defaultMessage": "Máximo de contas desativadas por execução"
+	},
+	"auth-provider.sync-max-disable-help": {
+		"defaultMessage": "Uma execução que desativaria mais contas do que isso não desativa nenhuma, pois é mais provável que a pesquisa tenha sido interrompida do que tantas pessoas terem saído. 0 remove o limite."
+	},
+	"auth-provider.sync-now": {
+		"defaultMessage": "Sincronizar"
+	},
+	"auth-provider.sync-result": {
+		"defaultMessage": "Sincronização concluída: {created} criadas, {updated} atualizadas, {disabled} desativadas"
+	},
+	"auth-provider.test": {
+		"defaultMessage": "Testar"
+	},
+	"auth-provider.test-connection": {
+		"defaultMessage": "Testar conexão"
+	},
+	"auth-provider.test-connection-help": {
+		"defaultMessage": "Verifica as configurações acima sem salvá-las, para que você possa confirmá-las antes de preencher o restante."
+	},
+	"auth-provider.test-connection-ok": {
+		"defaultMessage": "Conexão bem-sucedida ({detail})"
+	},
+	"auth-provider.type.ldap": {
+		"defaultMessage": "LDAP"
+	},
+	"auth-provider.type.oauth": {
+		"defaultMessage": "OAuth / OpenID Connect"
+	},
+	"auth-provider.type.saml": {
+		"defaultMessage": "SAML"
+	},
+	"auth-provider.view": {
+		"defaultMessage": "Visualizar"
+	},
+	"auth-providers": {
+		"defaultMessage": "Provedores de Autenticação"
+	},
+	"auth-source.external-title": {
+		"defaultMessage": "Entra por meio de {name}"
+	},
+	"auth-source.local": {
+		"defaultMessage": "Local"
+	},
+	"auth-source.local-title": {
+		"defaultMessage": "Entra com endereço de e-mail e senha"
 	},
 	"auto": {
 		"defaultMessage": "Automático"
@@ -257,8 +602,14 @@
 	"certificates.request.title": {
 		"defaultMessage": "Solicitar um novo Certificado"
 	},
+	"close": {
+		"defaultMessage": "Fechar"
+	},
 	"column.access": {
 		"defaultMessage": "Acesso"
+	},
+	"column.auth-source": {
+		"defaultMessage": "Autenticação"
 	},
 	"column.authorization": {
 		"defaultMessage": "Autorização"
@@ -302,6 +653,9 @@
 	"column.provider": {
 		"defaultMessage": "Provedor"
 	},
+	"column.provisioning": {
+		"defaultMessage": "Provisionamento"
+	},
 	"column.roles": {
 		"defaultMessage": "Funções"
 	},
@@ -329,6 +683,9 @@
 	"column.status": {
 		"defaultMessage": "Status"
 	},
+	"column.type": {
+		"defaultMessage": "Tipo"
+	},
 	"created-on": {
 		"defaultMessage": "Criado em: {date}"
 	},
@@ -343,6 +700,9 @@
 	},
 	"dead-hosts.count": {
 		"defaultMessage": "{count} {count, plural, one {Host 404} other {Hosts 404}}"
+	},
+	"delete": {
+		"defaultMessage": "Excluir"
 	},
 	"disabled": {
 		"defaultMessage": "Desativado"
@@ -383,6 +743,9 @@
 	"domains.use-dns": {
 		"defaultMessage": "Usar Desafio DNS"
 	},
+	"edit": {
+		"defaultMessage": "Editar"
+	},
 	"email-address": {
 		"defaultMessage": "Endereço de e-mail"
 	},
@@ -400,6 +763,9 @@
 	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Os nomes de usuário das Autorizações devem ser únicos"
+	},
+	"error.external-email-already-taken": {
+		"defaultMessage": "Já existe uma conta com este endereço de e-mail. Peça a um administrador para vinculá-la a este provedor."
 	},
 	"error.invalid-auth": {
 		"defaultMessage": "E-mail ou senha inválidos"
@@ -424,6 +790,9 @@
 	},
 	"error.minimum": {
 		"defaultMessage": "O mínimo é {min}"
+	},
+	"error.no-account-for-external-user": {
+		"defaultMessage": "Não há uma conta aqui para este usuário. Peça a um administrador para criar uma."
 	},
 	"error.passwords-must-match": {
 		"defaultMessage": "As senhas devem ser iguais"
@@ -500,8 +869,20 @@
 	"login.2fa-verify": {
 		"defaultMessage": "Verificar"
 	},
+	"login.continue-with": {
+		"defaultMessage": "Continuar com {name}"
+	},
+	"login.no-methods": {
+		"defaultMessage": "Nenhum método de login está configurado. Configure um por meio de variáveis de ambiente para recuperar o acesso."
+	},
+	"login.or": {
+		"defaultMessage": "ou"
+	},
 	"login.title": {
 		"defaultMessage": "Acesse sua conta"
+	},
+	"login.username-or-email": {
+		"defaultMessage": "Nome de usuário ou endereço de e-mail"
 	},
 	"logs": {
 		"defaultMessage": "Logs"
@@ -584,6 +965,9 @@
 	"notification.object-saved": {
 		"defaultMessage": "{object}: alterações salvas"
 	},
+	"notification.object-tested": {
+		"defaultMessage": "{object}: as configurações parecem corretas"
+	},
 	"notification.success": {
 		"defaultMessage": "Sucesso"
 	},
@@ -622,6 +1006,9 @@
 	},
 	"object.event.updated": {
 		"defaultMessage": "Atualização de {object}"
+	},
+	"object.view": {
+		"defaultMessage": "Visualizar {object}"
 	},
 	"offline": {
 		"defaultMessage": "Offline"
