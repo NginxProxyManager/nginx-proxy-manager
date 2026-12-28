@@ -42,7 +42,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",
-		"@formatjs/cli": "^6.24.5",
+		"@formatjs/cli": "^6.24.8",
 		"@tanstack/react-query-devtools": "^5.108.9",
 		"@testing-library/dom": "^10.4.2",
 		"@testing-library/jest-dom": "^8.0.0",
@@ -60,7 +60,7 @@
 		"sass": "^2.2.0",
 		"tmp": "^0.2.7",
 		"typescript": "7.1.2",
-		"vite": "^8.4.4",
+		"vite": "^8.4.6",
 		"vite-plugin-checker": "^1.1.0",
 		"vitest": "^5.1.2"
 	}
