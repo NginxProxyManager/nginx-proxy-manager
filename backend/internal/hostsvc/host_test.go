@@ -262,3 +262,36 @@ func TestExpandedCertificateMetaEmptied(t *testing.T) {
 }
 
 func strs(s ...string) *[]string { return &s }
+
+func TestAccessListEmptyExpansions(t *testing.T) {
+	row, err := CreateAccessList(admin(), AccessListInput{Name: new("empty-expansions")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = DeleteAccessList(admin(), row.ID) })
+
+	for _, tc := range []struct {
+		name   string
+		expand []string
+		want   bool
+	}{
+		{"requested", []string{relItems, relClients}, true},
+		{"not requested", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows, err := ListAccessLists(admin(), tc.expand, "empty-expansions")
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("list: %v %d", err, len(rows))
+			}
+			raw, err := json.Marshal(rows[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, field := range []string{`"items":[]`, `"clients":[]`} {
+				if got := strings.Contains(string(raw), field); got != tc.want {
+					t.Errorf("%s present = %v, want %v: %s", field, got, tc.want, raw)
+				}
+			}
+		})
+	}
+}

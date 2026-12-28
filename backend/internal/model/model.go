@@ -190,8 +190,8 @@ type AccessList struct {
 	SatisfyAny     types.BoolInt      `gorm:"column:satisfy_any" json:"satisfy_any"`
 	PassAuth       types.BoolInt      `gorm:"column:pass_auth" json:"pass_auth"`
 	Owner          *User              `gorm:"foreignKey:OwnerUserID" json:"owner,omitempty"`
-	Items          []AccessListAuth   `gorm:"foreignKey:AccessListID" json:"items,omitempty"`
-	Clients        []AccessListClient `gorm:"foreignKey:AccessListID" json:"clients,omitempty"`
+	Items          []AccessListAuth   `gorm:"foreignKey:AccessListID" json:"items,omitzero"`
+	Clients        []AccessListClient `gorm:"foreignKey:AccessListID" json:"clients,omitzero"`
 	ProxyHostCount int                `gorm:"-" json:"proxy_host_count"`
 }
 
