@@ -800,10 +800,10 @@
   resolved "https://registry.yarnpkg.com/@swc/helpers/-/helpers-0.5.24.tgz#b1a41a35fcfb1413564981be1bab04b46168961b"
   integrity sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==
 
-"@tabler/core@^1.8.5":
-  version "1.8.5"
-  resolved "https://registry.yarnpkg.com/@tabler/core/-/core-1.8.5.tgz#e75d9399f9e318fb099d7384e1f9d0d4d175f1c8"
-  integrity sha512-tdAwYIlhDIFzUwJnTmLxNWZBKk1148Nh0WCrNxuBn2wvSTyahMZW0ugaMo4CBfH1Uxa7CBH1FNdrcmZDDww3yQ==
+"@tabler/core@^1.8.6":
+  version "1.8.6"
+  resolved "https://registry.yarnpkg.com/@tabler/core/-/core-1.8.6.tgz#d2823cb09c6b4933e8a05dd6d33a15c756d68e55"
+  integrity sha512-r/iISDxfGRsKpm40RXXbhrzIVMMI4j+YkFRaBKNR1pjUqQDj9uec0p1mKXb+gs337N4QJndoHOEcrIFKH8TfWQ==
   dependencies:
     "@popperjs/core" "^2.11.8"
 
@@ -869,13 +869,13 @@
     "@tanstack/store" "0.11.3"
     use-sync-external-store "^1.6.0"
 
-"@tanstack/react-table@^9.3.3":
-  version "9.3.3"
-  resolved "https://registry.yarnpkg.com/@tanstack/react-table/-/react-table-9.3.3.tgz#659a541f7067ef7d273228b5ecf6c3b1d330c304"
-  integrity sha512-eq9AUuDL2TdiMai3GoisZC/T/Vcr6AUNpI31AXeiF4nq2BfX47cFAXygsp3SB16//F1l1TcPYHLoBFqTC9zXqw==
+"@tanstack/react-table@^9.3.8":
+  version "9.3.8"
+  resolved "https://registry.yarnpkg.com/@tanstack/react-table/-/react-table-9.3.8.tgz#32809e001af1cbfb0121235e5b387194a7d5bee3"
+  integrity sha512-dlxThf2gP41ZHmmxSSB3xK42mSgWC5B0GHZz7onaEP5R0ELinUxfgrVAFyE1MsBwx0W/PcKqLYBDAc71NynqVw==
   dependencies:
     "@tanstack/react-store" "^0.11.4"
-    "@tanstack/table-core" "9.3.3"
+    "@tanstack/table-core" "9.3.8"
 
 "@tanstack/solid-virtual@^3.13.52":
   version "3.13.53"
@@ -889,10 +889,10 @@
   resolved "https://registry.yarnpkg.com/@tanstack/store/-/store-0.11.3.tgz#3aef9f7926179fe0ba5858cd2a157f5e71773358"
   integrity sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w==
 
-"@tanstack/table-core@9.3.3":
-  version "9.3.3"
-  resolved "https://registry.yarnpkg.com/@tanstack/table-core/-/table-core-9.3.3.tgz#460cfd6d98679dafab805b3889b8172d32a5d014"
-  integrity sha512-8otYA5iJCimwFp6b/gnZDPCgK8JMAfU6NM3tlAx4Oj25DX6tDQPICdXppD3OHS0Rjj+ILxpO3FFzkb6rDBsi1Q==
+"@tanstack/table-core@9.3.8":
+  version "9.3.8"
+  resolved "https://registry.yarnpkg.com/@tanstack/table-core/-/table-core-9.3.8.tgz#0066a456fe9ac66680bae39f154274d3f63450a6"
+  integrity sha512-+6gvQJKRrKdoxXqwCxM1SLsLtH+BnwhcyqrPWlsIxnoqufhPPTgN2TwDm3acYBhZbSNv6zs8eM+5PfAXNVMplA==
   dependencies:
     "@tanstack/store" "^0.11.3"
 
@@ -2768,15 +2768,14 @@ rolldown@~1.5.0:
     "@rolldown/binding-win32-arm64-msvc" "1.5.1"
     "@rolldown/binding-win32-x64-msvc" "1.5.1"
 
-rooks@^9.9.0:
-  version "9.9.0"
-  resolved "https://registry.yarnpkg.com/rooks/-/rooks-9.9.0.tgz#3a1437d55bb56f0787f1e90109471c6f065dec9a"
-  integrity sha512-ygSdaIlRiBNQmaJUYn/f66irkAIvcAFAsxwMFOV8UA9OLg0yokLgUHN73bOsTgSxrZo8+hjbr1Gdo3IYnIHZuw==
+rooks@^9.9.3:
+  version "9.9.3"
+  resolved "https://registry.yarnpkg.com/rooks/-/rooks-9.9.3.tgz#54f14dc4379d0d56509ac451f583caaaea5794e3"
+  integrity sha512-ZON/lKQdSlumJiOtSIzV5RzXlINcNHmSnF3uAcRWAkaHYGohjt8ffrjzVG7DTvRWsVXIIi4lpGAXVjM2v8AqIg==
   dependencies:
     fast-deep-equal "^3.1.3"
     lodash.debounce "^4.0.8"
     raf "^3.4.1"
-    use-sync-external-store "^1.6.0"
   optionalDependencies:
     "@js-temporal/polyfill" "^0.5.1"
 
