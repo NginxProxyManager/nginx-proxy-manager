@@ -807,17 +807,17 @@
   dependencies:
     "@popperjs/core" "^2.11.8"
 
-"@tabler/icons-react@^3.60.0":
-  version "3.60.0"
-  resolved "https://registry.yarnpkg.com/@tabler/icons-react/-/icons-react-3.60.0.tgz#80ac8d3b9bcdda7e96c3f531e5d25e6a4b0a8a5f"
-  integrity sha512-A9FnJKTUQV76akd5hs+v6VdyJYa7fm6lJqzHAuRovCnB2a0S4F9CaM5awhazHiP9JSGk+hGHBj4WZs0X7g5MEQ==
+"@tabler/icons-react@^3.62.0":
+  version "3.62.0"
+  resolved "https://registry.yarnpkg.com/@tabler/icons-react/-/icons-react-3.62.0.tgz#3ed0a843f3080f0fb95da989214bad4827029664"
+  integrity sha512-dUnf3UBlla14pFLC6m+Z7ar3ybIRV0bS3XQVmtTORXX63vR5LF2Dy4146ONomirARg+A9ejUUwotosfs/kCczg==
   dependencies:
-    "@tabler/icons" "3.60.0"
+    "@tabler/icons" "3.62.0"
 
-"@tabler/icons@3.60.0":
-  version "3.60.0"
-  resolved "https://registry.yarnpkg.com/@tabler/icons/-/icons-3.60.0.tgz#08b184e39c188a2bea18a3417de5e862f279a8f7"
-  integrity sha512-2oeGU2JMCYa8H4jBDmXYRywgKJokKq649wlYFK4M0u0yCYciPKNTujL8O+ENF/wIqviI3nECRvv9s5Yy7nrjhQ==
+"@tabler/icons@3.62.0":
+  version "3.62.0"
+  resolved "https://registry.yarnpkg.com/@tabler/icons/-/icons-3.62.0.tgz#34435b12d918f183235c4b9d5ca6642e6aa7bd7a"
+  integrity sha512-GAnd989Zdn/Vsdddi2qTyMYrAjCcdkU2+Wmct2YCU4VOJEbYO0f4jbK2GnuQLsCFCezcTV/IHe3o8WteVNgSSg==
 
 "@tanstack/match-sorter-utils@^9.1.2":
   version "9.2.6"
