@@ -7,12 +7,11 @@ assignees: ''
 
 ---
 
-**What provider would you like to see added to NPM?**
-<!-- What is this provider called? -->
+<!--
 
+DNS providers in v3 are managed with the acme-lego project
+  https://go-acme.github.io/lego/
+and you should be asking them for provider support.
 
-**Have you checked if a certbot plugin exists?**
-<!-- 
-Currently NPM only supports DNS challenge providers for which a certbot plugin exists. 
-You can visit pypi.org, and search for a package with the name `certbot-dns-<privider>`.
 -->
+
