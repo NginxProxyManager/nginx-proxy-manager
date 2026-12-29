@@ -1,17 +1,20 @@
 # WARNING: This is a DEVELOPMENT docker-compose file, it should not be used for production.
 services:
-  fullstack:
-    image: npm2dev:core
-    container_name: npm2dev.core
+  npm:
+    image: nginxproxymanager:dev
+    container_name: npmdev
     build:
       context: ./
-      dockerfile: ./dev/Dockerfile
+      dockerfile: ./Dockerfile
+      args:
+        GOPROXY: "${GOPROXY:-}"
+        GOPRIVATE: "${GOPRIVATE:-}"
     ports:
       - 3080:80
       - 3081:81
       - 3443:443
     networks:
-      nginx_proxy_manager:
+      default:
         aliases:
           - website1.example.com
           - website2.example.com
@@ -21,39 +24,24 @@ services:
       TZ: "${TZ:-Australia/Brisbane}"
       PUID: 1000
       PGID: 1000
-      FORCE_COLOR: 1
       # specifically for dev:
-      DEBUG: "true"
-      DEVELOPMENT: "true"
-      LE_STAGING: "true"
-      # db:
-      # DB_MYSQL_HOST: 'db'
-      # DB_MYSQL_PORT: '3306'
-      # DB_MYSQL_USER: 'npm'
-      # DB_MYSQL_PASSWORD: 'npm'
-      # DB_MYSQL_NAME: 'npm'
-      # db-postgres:
-      DB_POSTGRES_HOST: "pgdb.internal"
-      DB_POSTGRES_PORT: "5432"
-      DB_POSTGRES_USER: "npm"
-      DB_POSTGRES_PASSWORD: "npmpass"
-      DB_POSTGRES_NAME: "npm"
-      # DB_SQLITE_FILE: "/data/database.sqlite"
-      # DISABLE_IPV6: "true"
-      # Required for DNS Certificate provisioning testing:
+      DEBUG: 'true'
+      DEVELOPMENT: 'true'
       LE_SERVER: "https://ca.internal/acme/acme/directory"
       REQUESTS_CA_BUNDLE: "/etc/ssl/certs/NginxProxyManager.crt"
-      GOPROXY: 'https://athens.jc21.com,https://proxy.golang.org,direct'
+      GOPROXY: "${GOPROXY:-}"
+      GOPRIVATE: "${GOPRIVATE:-}"
     volumes:
+      - "/etc/localtime:/etc/localtime:ro"
+      - ../../:/app
+      - "../rootfs/var/www/html:/var/www/html"
       - npm_data:/data
       - le_data:/etc/letsencrypt
-      - "./dev/resolv.conf:/etc/resolv.conf:ro"
-      - ../:/app
-      - "/etc/localtime:/etc/localtime:ro"
-    healthcheck:
-      test: ["CMD", "/usr/bin/check-health"]
-      interval: 10s
-      timeout: 3s
+      - "./resolv.conf:/etc/resolv.conf:ro"
+    # healthcheck:
+    #   test: ["CMD", "/usr/bin/check-health"]
+    #   interval: 10s
+    #   timeout: 3s
     depends_on:
       - db
       - db-postgres
@@ -62,83 +50,80 @@ services:
       - authentik-ldap
     working_dir: /app
 
-  db:
-    image: jc21/mariadb-aria
-    container_name: npm2dev.db
-    ports:
-      - 33306:3306
-    networks:
-      - nginx_proxy_manager
-    environment:
-      TZ: "${TZ:-Australia/Brisbane}"
-      MYSQL_ROOT_PASSWORD: "npm"
-      MYSQL_DATABASE: "npm"
-      MYSQL_USER: "npm"
-      MYSQL_PASSWORD: "npm"
-    volumes:
-      - db_data:/var/lib/mysql
-      - "/etc/localtime:/etc/localtime:ro"
-
   db-postgres:
     image: postgres:17
-    container_name: npm2dev.db-postgres
+    container_name: npmdev.db-postgres
     environment:
-      POSTGRES_USER: "npm"
-      POSTGRES_PASSWORD: "npmpass"
-      POSTGRES_DB: "npm"
+      POSTGRES_USER: 'npm'
+      POSTGRES_PASSWORD: 'npmpass'
+      POSTGRES_DB: 'npm'
     volumes:
+      - '/etc/localtime:/etc/localtime:ro'
       - psql_data:/var/lib/postgresql/data
       - ./ci/postgres:/docker-entrypoint-initdb.d
     networks:
-      nginx_proxy_manager:
+      default:
         aliases:
           - pgdb.internal
 
   stepca:
     image: nginxproxymanager/testca
-    container_name: npm2dev.stepca
+    container_name: npmdev.stepca
+    environment:
+      STEPDEBUG: 1
     volumes:
-      - "./dev/resolv.conf:/etc/resolv.conf:ro"
+      - "./resolv.conf:/etc/resolv.conf:ro"
       - "/etc/localtime:/etc/localtime:ro"
     networks:
-      nginx_proxy_manager:
+      default:
         aliases:
           - ca.internal
 
+  pebble:
+    image: ghcr.io/letsencrypt/pebble
+    container_name: npmdev.pebble
+    command: pebble -config /test/config/pebble-config.json
+    environment:
+      PEBBLE_VA_SLEEPTIME: 2
+    volumes:
+      - ./pebble-config.json:/test/config/pebble-config.json
+      - ./resolv.conf:/etc/resolv.conf:ro
+    networks:
+      default:
+        aliases:
+          # required for https cert dns san
+          - pebble
+
   dnsrouter:
     image: jc21/dnsrouter
-    container_name: npm2dev.dnsrouter
+    container_name: npmdev.dnsrouter
     volumes:
-      - ./dev/dnsrouter-config.json.tmp:/dnsrouter-config.json:ro
-    networks:
-      - nginx_proxy_manager
+      - ./dnsrouter-config.json.tmp:/dnsrouter-config.json:ro
 
   swagger:
     image: swaggerapi/swagger-ui:latest
-    container_name: npm2dev.swagger
+    container_name: npmdev.swagger
     ports:
       - 3082:80
     environment:
-      URL: "http://npm:81/api/schema"
-      PORT: "80"
+      URL: 'http://npm:81/api/schema'
+      PORT: '80'
     depends_on:
-      - fullstack
+      - npm
 
   squid:
     image: ubuntu/squid
-    container_name: npm2dev.squid
+    container_name: npmdev.squid
     volumes:
-      - "./dev/squid.conf:/etc/squid/squid.conf:ro"
-      - "./dev/resolv.conf:/etc/resolv.conf:ro"
+      - "./squid.conf:/etc/squid/squid.conf:ro"
+      - "./resolv.conf:/etc/resolv.conf:ro"
       - "/etc/localtime:/etc/localtime:ro"
-    networks:
-      - nginx_proxy_manager
     ports:
       - 8128:3128
 
   pdns:
     image: pschiffe/pdns-mysql:4.8
-    container_name: npm2dev.pdns
+    container_name: npmdev.pdns
     volumes:
       - "/etc/localtime:/etc/localtime:ro"
     environment:
@@ -160,29 +145,27 @@ services:
     depends_on:
       - pdns-db
     networks:
-      nginx_proxy_manager:
+      default:
         aliases:
           - ns1.pdns
           - ns2.pdns
 
   pdns-db:
-    image: mariadb
-    container_name: npm2dev.pdns-db
+    image: mariadb:13.1.2
+    container_name: npmdev.pdns-db
     environment:
-      MYSQL_ROOT_PASSWORD: "pdns"
-      MYSQL_DATABASE: "pdns"
-      MYSQL_USER: "pdns"
-      MYSQL_PASSWORD: "pdns"
+      MYSQL_ROOT_PASSWORD: 'pdns'
+      MYSQL_DATABASE: 'pdns'
+      MYSQL_USER: 'pdns'
+      MYSQL_PASSWORD: 'pdns'
     volumes:
-      - "pdns_mysql:/var/lib/mysql"
+      - 'pdns_mysql:/var/lib/mysql'
       - "/etc/localtime:/etc/localtime:ro"
-      - "./dev/pdns-db.sql:/docker-entrypoint-initdb.d/01_init.sql:ro"
-    networks:
-      - nginx_proxy_manager
+      - "./pdns-db.sql:/docker-entrypoint-initdb.d/01_init.sql:ro"
 
   cypress:
-    image: npm2dev:cypress
-    container_name: npm2dev.cypress
+    image: npmdev:cypress
+    container_name: npmdev.cypress
     build:
       context: ../
       dockerfile: test/cypress/Dockerfile
@@ -191,18 +174,14 @@ services:
       HTTPS_PROXY: "squid:3128"
     volumes:
       - "../test/results:/results"
-      - "./dev/resolv.conf:/etc/resolv.conf:ro"
+      - "./resolv.conf:/etc/resolv.conf:ro"
       - "/etc/localtime:/etc/localtime:ro"
     command: cypress run --browser chrome --config-file=cypress/config/ci.mjs
-    networks:
-      - nginx_proxy_manager
 
   authentik-redis:
-    image: "redis:alpine"
-    container_name: npm2dev.authentik-redis
+    image: 'redis:alpine'
+    container_name: npmdev.authentik-redis
     command: --save 60 1 --loglevel warning
-    networks:
-      - nginx_proxy_manager
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
@@ -215,13 +194,11 @@ services:
 
   authentik:
     image: ghcr.io/goauthentik/server:2024.10.1
-    container_name: npm2dev.authentik
+    container_name: npmdev.authentik
     restart: unless-stopped
     command: server
-    networks:
-      - nginx_proxy_manager
     env_file:
-      - ci.env
+      - ./../ci.env
     ports:
       - 9000:9000
     depends_on:
@@ -230,24 +207,20 @@ services:
 
   authentik-worker:
     image: ghcr.io/goauthentik/server:2024.10.1
-    container_name: npm2dev.authentik-worker
+    container_name: npmdev.authentik-worker
     restart: unless-stopped
     command: worker
-    networks:
-      - nginx_proxy_manager
     env_file:
-      - ci.env
+      - ./../ci.env
     depends_on:
       - authentik-redis
       - db-postgres
 
   authentik-ldap:
     image: ghcr.io/goauthentik/ldap:2024.10.1
-    container_name: npm2dev.authentik-ldap
-    networks:
-      - nginx_proxy_manager
+    container_name: npmdev.authentik-ldap
     environment:
-      AUTHENTIK_HOST: "http://authentik:9000"
+      AUTHENTIK_HOST: 'http://authentik:9000'
       AUTHENTIK_INSECURE: "true"
       AUTHENTIK_TOKEN: "wKYZuRcI0ETtb8vWzMCr04oNbhrQUUICy89hSpDln1OEKLjiNEuQ51044Vkp"
     restart: unless-stopped
@@ -256,18 +229,12 @@ services:
 
 volumes:
   npm_data:
-    name: npm2dev_core_data
+    name: npmdev_core_data
   le_data:
-    name: npm2dev_le_data
-  db_data:
-    name: npm2dev_db_data
+    name: npmdev_le_data
   pdns_mysql:
-    name: npnpm2dev_pdns_mysql
+    name: npmdev_pdns_mysql
   psql_data:
-    name: npm2dev_psql_data
+    name: npmdev_psql_data
   redis_data:
-    name: npm2dev_redis_data
-
-networks:
-  nginx_proxy_manager:
-    name: npm2dev_network
+    name: npmdev_redis_data

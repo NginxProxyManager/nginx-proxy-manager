@@ -1,0 +1,51 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+
+set -e
+
+. /usr/bin/common.sh
+
+# Exiting with this code tells the finish script not to restart the service
+STAY_DOWN=125
+
+if [ "$(is_true "${FAIL2BAN_ENABLED:-}")" != '1' ]; then
+	exit "$STAY_DOWN"
+fi
+
+if ! has_net_admin; then
+	log_error 'Fail2ban was not started: FAIL2BAN_ENABLED is set but the container does not have the NET_ADMIN capability.'
+	log_error 'Fail2ban needs it to add the firewall rules that block banned IP addresses.'
+	log_error 'Add this to the service in your docker compose file, then recreate the container:'
+	echo '    cap_add:'
+	echo '      - NET_ADMIN'
+	exit "$STAY_DOWN"
+fi
+
+if ! OUTPUT=$(fail2ban-server -t 2>&1); then
+	log_error 'Fail2ban was not started: there is a problem with its configuration. Check your files in /data/fail2ban, then restart the container.'
+	echo "$OUTPUT"
+	exit "$STAY_DOWN"
+fi
+
+list_logs () {
+	find /data/logs -maxdepth 1 -name '*.log' | sort
+}
+
+# Fail2ban only looks for log files when it loads its config, so reload it when
+# a log file is added or removed, ie when a new host is created.
+reload_on_new_logs () {
+	local before after
+	before=$(list_logs)
+	# This is the fail2ban process, once exec has replaced this script
+	while kill -0 "$$" 2>/dev/null; do
+		sleep 30
+		after=$(list_logs)
+		if [ "$before" != "$after" ] && fail2ban-client reload >/dev/null; then
+			before=$after
+		fi
+	done
+}
+
+log_info 'Starting fail2ban ...'
+reload_on_new_logs &
+exec fail2ban-server -xf start

@@ -16,7 +16,6 @@ services:
     volumes:
       - "npm_data_ci:/data"
       - "npm_le_ci:/etc/letsencrypt"
-      - "./dev/letsencrypt.ini:/etc/letsencrypt.ini:ro"
       - "./dev/resolv.conf:/etc/resolv.conf:ro"
       - "/etc/localtime:/etc/localtime:ro"
     healthcheck:

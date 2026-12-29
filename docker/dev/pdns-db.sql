@@ -20,7 +20,7 @@ curl -X POST \
 
 3. Dump sql:
 
-docker exec -ti npm.pdns.db mysqldump -u pdns -p pdns
+docker exec -ti npmdev.pdns-db mysqldump -u pdns -p pdns
 
 */
 

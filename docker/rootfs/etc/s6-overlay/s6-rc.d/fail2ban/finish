@@ -1,0 +1,7 @@
+#!/bin/sh
+
+# When the run script exits with 125 the service shouldn't be running.
+# Returning 125 from here tells s6 not to restart it.
+if [ "$1" = '125' ]; then
+	exit 125
+fi

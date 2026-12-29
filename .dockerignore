@@ -1,0 +1,9 @@
+# Ignore everything
+*
+
+# Only allow the following for docker build:
+!backend/
+!frontend/dist/
+!docker/
+!scripts/
+!test/

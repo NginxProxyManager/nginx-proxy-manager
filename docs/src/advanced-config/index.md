@@ -497,3 +497,71 @@ And you'll probably want to expose that port as well
 ```
 
 Then you'll be able to access admin UI at `http://localhost:8000`
+
+
+## Fail2ban
+
+The Docker image includes [fail2ban](https://github.com/fail2ban/fail2ban), which can block IP addresses that
+repeatedly fail to log in. It is off by default. To turn it on, set `FAIL2BAN_ENABLED` and give the container
+the `NET_ADMIN` capability, which fail2ban needs to add firewall rules:
+
+```yml
+    environment:
+      FAIL2BAN_ENABLED: 'true'
+    cap_add:
+      - NET_ADMIN
+```
+
+If the capability is missing, fail2ban won't start and the reason is shown in the container log. Everything else
+runs as normal.
+
+### Before you turn it on
+
+- **Check that NPM sees real client IP addresses.** Look at the `[Client ...]` value in the files in `/data/logs`. If
+  every visitor has the same address, such as your Docker gateway, one ban will block everyone.
+- **It can't block visitors who come through Cloudflare or another proxy.** The bans are firewall rules, and the
+  firewall only sees the address of the proxy.
+- **It doesn't protect the NPM admin login.**
+
+### Jails
+
+| Jail | Bans an IP address for | Enabled |
+| --- | --- | --- |
+| `nginx-http-auth` | Wrong usernames or passwords for an Access List | Yes |
+| `npm-unauthorized` | `401` responses, including those from your own apps | No |
+| `npm-botsearch` | `404` responses for commonly scanned paths, such as `/wp-login.php` | No |
+
+Some apps send `401` responses during normal use, so check your access logs before enabling `npm-unauthorized`.
+
+By default an IP address is banned for 10 minutes after 5 failures within 10 minutes. `npm-botsearch` bans after 2.
+
+### Customising
+
+Create `/data/fail2ban/jail.local` to change settings or enable other jails:
+
+```ini
+[DEFAULT]
+bantime  = 1h
+# Never ban these addresses
+ignoreip = 127.0.0.1/8 ::1 192.168.1.0/24
+
+[npm-botsearch]
+enabled = true
+```
+
+You can also add your own `.conf` and `.local` files to `/data/fail2ban/jail.d`, `/data/fail2ban/filter.d` and
+`/data/fail2ban/action.d`. Restart the container after adding a file. Fail2ban runs as root, and so do any commands in
+these files, so only add files that you trust.
+
+The jails that come with fail2ban are available too, but those that read nginx access logs, such as
+`nginx-bad-request`, don't match NPM's log format.
+
+### Managing bans
+
+```bash
+# Show the banned addresses for a jail
+docker exec <container> fail2ban-client status nginx-http-auth
+
+# Unban an address
+docker exec <container> fail2ban-client unban 203.0.113.9
+```

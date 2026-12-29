@@ -70,3 +70,10 @@ is_true () {
 is_mounted() {
 	awk -v p="$1" '$5 == p { found=1 } END { exit !found }' /proc/self/mountinfo
 }
+
+# Checks the effective capabilities of this process for CAP_NET_ADMIN, bit 12
+has_net_admin() {
+	local caps
+	caps=$(awk '/^CapEff:/ { print $2 }' /proc/self/status)
+	(( (0x${caps:-0} >> 12) & 1 ))
+}

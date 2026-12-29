@@ -12,7 +12,7 @@ services:
       - db-mysql
 
   db-mysql:
-    image: jc21/mariadb-aria
+    image: mariadb:13.1.2
     environment:
       MYSQL_ROOT_PASSWORD: 'npm'
       MYSQL_DATABASE: 'npm'
