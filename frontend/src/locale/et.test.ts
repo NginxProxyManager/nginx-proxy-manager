@@ -8,7 +8,10 @@ const estonian = et as Record<string, { defaultMessage: string }>;
 // Brand names, codes and ICU-only strings can stay the same as English.
 const allowedIdentical = new Set([
 	"certificates.key-type-ecdsa",
+	"certificates.key-type-ecdsa-384",
 	"certificates.key-type-rsa",
+	"certificates.key-type-rsa-3072",
+	"certificates.key-type-rsa-4096",
 	"column.ssl",
 	"lets-encrypt",
 	"object.actions-title",

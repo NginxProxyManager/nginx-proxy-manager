@@ -54,4 +54,34 @@ describe("mounted HTTP certificate modal", () => {
 			second.parentElement?.querySelector('[data-translation-id="certificates.http.reachability-not-resolved"]'),
 		).not.toBeNull();
 	});
+	it("submits the selected key type", async () => {
+		fetchMock.mockImplementation(async () => new Response("{}", { status: 201 }));
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<EasyModal.Provider />
+			</QueryClientProvider>,
+		);
+		await act(async () => {
+			showHTTPCertificateModal();
+		});
+		const select = await screen.findByLabelText("Key Type");
+		expect(select).toHaveValue("ecdsa256");
+		expect(Array.from((select as HTMLSelectElement).options, (option) => option.value)).toEqual([
+			"rsa2048",
+			"rsa3072",
+			"rsa4096",
+			"ecdsa256",
+			"ecdsa384",
+		]);
+		fireEvent.change(select, { target: { value: "ecdsa384" } });
+		const input = screen.getByRole("combobox", { expanded: false });
+		fireEvent.change(input, { target: { value: "test.example" } });
+		fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+		expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+			domain_names: ["test.example"],
+			meta: { key_type: "ecdsa384" },
+		});
+	});
 });

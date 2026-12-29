@@ -74,7 +74,8 @@
 				},
 				"key_type": {
 					"type": "string",
-					"enum": ["rsa", "ecdsa"],
+					"description": "`rsa` is the same as `rsa2048` and `ecdsa` is the same as `ecdsa256`",
+					"enum": ["rsa", "rsa2048", "rsa3072", "rsa4096", "ecdsa", "ecdsa256", "ecdsa384"],
 					"default": "rsa"
 				}
 			},

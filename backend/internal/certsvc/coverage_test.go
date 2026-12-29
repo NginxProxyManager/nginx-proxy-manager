@@ -101,6 +101,12 @@ func TestCertificateServicePaths(t *testing.T) {
 	}); err == nil {
 		t.Fatal("expected unknown dns")
 	}
+	if _, err := Create(context.Background(), actor, CreateInput{
+		Provider: providerLE, DomainNames: []string{"badkey.example.test"},
+		Meta: types.JSONMap{"key_type": "rsa8192"},
+	}); err == nil {
+		t.Fatal("expected unsupported key type")
+	}
 	if _, err := Create(context.Background(), actor, CreateInput{Provider: providerLE, DomainNames: []string{}}); err == nil {
 		t.Fatal("expected invalid domains")
 	}

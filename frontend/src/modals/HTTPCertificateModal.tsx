@@ -1,12 +1,12 @@
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
-import { Field, Form } from "formik";
+import { Form } from "formik";
 import { type ReactNode, useState } from "react";
 import { Alert } from "react-bootstrap";
 import Modal from "react-bootstrap/Modal";
 import { createCertificate, testHttpCertificate } from "src/api/backend";
-import { Button, DomainNamesField } from "src/components";
+import { Button, DomainNamesField, KeyTypeField } from "src/components";
 import { FormModal } from "src/components/Form";
 import { T } from "src/locale";
 import { showObjectSuccess } from "src/notifications";
@@ -119,7 +119,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 					domainNames: [],
 					provider: "letsencrypt",
 					meta: {
-						keyType: "ecdsa",
+						keyType: "ecdsa256",
 					},
 				} as any
 			}
@@ -148,26 +148,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPr
 										setTestResults(null);
 									}}
 								/>
-								<Field name="meta.keyType">
-									{({ field }: any) => (
-										<div className="mb-3">
-											<label htmlFor="keyType" className="form-label">
-												<T id="certificates.key-type" />
-											</label>
-											<select id="keyType" className="form-select" {...field}>
-												<option value="rsa">
-													<T id="certificates.key-type-rsa" />
-												</option>
-												<option value="ecdsa">
-													<T id="certificates.key-type-ecdsa" />
-												</option>
-											</select>
-											<small className="form-text text-muted">
-												<T id="certificates.key-type-description" />
-											</small>
-										</div>
-									)}
-								</Field>
+								<KeyTypeField />
 							</div>
 							{testResults ? (
 								<div className="card-footer">

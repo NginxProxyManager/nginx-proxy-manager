@@ -174,11 +174,6 @@ func TestHTTP01AndAccount(t *testing.T) {
 	if os.Getenv("NPM_ACME_KEEP") != "old" {
 		t.Fatal(os.Getenv("NPM_ACME_KEEP"))
 	}
-	for _, kind := range []string{"ecdsa", "p384", "rsa", ""} {
-		if certKeyType(kind) == "" && kind != "" {
-			t.Fatal(kind)
-		}
-	}
 	if systemHTTPClient() == nil {
 		t.Fatal("client")
 	}

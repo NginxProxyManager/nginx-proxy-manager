@@ -72,6 +72,9 @@ func Create(ctx context.Context, a *access.Access, in CreateInput) (*View, error
 		if err := validateDomains(domains); err != nil {
 			return nil, err
 		}
+		if err := validateKeyType(meta); err != nil {
+			return nil, err
+		}
 		nice = strings.Join(domains, ", ")
 	}
 	now := types.Now()
@@ -773,6 +776,18 @@ func sortedDomains(domains []string) types.JSONStrings {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// validateKeyType stops an unknown key type from being issued as the default one.
+func validateKeyType(meta types.JSONMap) error {
+	value := meta["key_type"]
+	if value == nil || value == "" {
+		return nil
+	}
+	if keyType, ok := value.(string); !ok || !acme.IsKeyType(keyType) {
+		return errs.Validation("key_type is not supported")
+	}
+	return nil
 }
 
 func metaString(meta types.JSONMap, key string) string {

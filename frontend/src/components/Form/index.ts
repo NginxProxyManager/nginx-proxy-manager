@@ -4,6 +4,7 @@ export * from "./BasicAuthFields";
 export * from "./DNSProviderFields";
 export * from "./DomainNamesField";
 export * from "./FormModal";
+export * from "./KeyTypeField";
 export * from "./LocationsFields";
 export * from "./NginxConfigField";
 export * from "./SSLCertificateField";

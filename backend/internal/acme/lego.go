@@ -166,15 +166,35 @@ func newClient(user *accountUser, directory string) (*lego.Client, error) {
 	return lego.NewClient(cfg)
 }
 
+// certKeyTypes only holds sizes that Let's Encrypt will sign.
+var certKeyTypes = map[string]certcrypto.KeyType{
+	"rsa":      certcrypto.RSA2048,
+	"rsa2048":  certcrypto.RSA2048,
+	"rsa3072":  certcrypto.RSA3072,
+	"rsa4096":  certcrypto.RSA4096,
+	"ecdsa":    certcrypto.EC256,
+	"ecdsa256": certcrypto.EC256,
+	"ecdsa384": certcrypto.EC384,
+	"ec":       certcrypto.EC256,
+	"p256":     certcrypto.EC256,
+	"p384":     certcrypto.EC384,
+}
+
+// IsKeyType reports whether a certificate can be requested with this key type.
+func IsKeyType(keyType string) bool {
+	_, ok := certKeyTypes[normalizeKeyType(keyType)]
+	return ok
+}
+
 func certKeyType(keyType string) certcrypto.KeyType {
-	switch strings.ToLower(strings.TrimSpace(keyType)) {
-	case "ecdsa", "ec", "p256":
-		return certcrypto.EC256
-	case "p384":
-		return certcrypto.EC384
-	default:
-		return certcrypto.RSA2048
+	if kt, ok := certKeyTypes[normalizeKeyType(keyType)]; ok {
+		return kt
 	}
+	return certcrypto.RSA2048
+}
+
+func normalizeKeyType(keyType string) string {
+	return strings.ToLower(strings.TrimSpace(keyType))
 }
 
 func systemHTTPClient() *http.Client {
