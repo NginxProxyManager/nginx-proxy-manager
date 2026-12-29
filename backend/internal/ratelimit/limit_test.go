@@ -9,7 +9,6 @@ import (
 
 func TestSkip(t *testing.T) {
 	t.Setenv("CI", "")
-	t.Setenv("NODE_ENV", "")
 	t.Setenv("DISABLE_RATE_LIMIT", "")
 	t.Setenv("NPM_TEST", "")
 	if Skip() {
@@ -25,11 +24,6 @@ func TestSkip(t *testing.T) {
 		t.Fatal("CI should skip")
 	}
 	t.Setenv("CI", "")
-	t.Setenv("NODE_ENV", "test")
-	if !Skip() {
-		t.Fatal("NODE_ENV=test should skip")
-	}
-	t.Setenv("NODE_ENV", "")
 	t.Setenv("DISABLE_RATE_LIMIT", "true")
 	if !Skip() {
 		t.Fatal("DISABLE_RATE_LIMIT should skip")
@@ -66,7 +60,6 @@ func TestClientIPPeerSecret(t *testing.T) {
 
 func TestLimiterPeerBucketsAndSuccess(t *testing.T) {
 	t.Setenv("CI", "false")
-	t.Setenv("NODE_ENV", "development")
 	t.Setenv("DISABLE_RATE_LIMIT", "false")
 	t.Setenv("NPM_TEST", "0")
 	t.Setenv("NPM_PEER_SECRET", "peer")

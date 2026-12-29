@@ -12,12 +12,19 @@ import (
 	"testing"
 )
 
+// useLegacyConfigFile points LegacyConfigFile at file and restores it after the test.
+func useLegacyConfigFile(t *testing.T, file string) {
+	t.Helper()
+	old := LegacyConfigFile
+	LegacyConfigFile = file
+	t.Cleanup(func() { LegacyConfigFile = old })
+}
+
 func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("NPM_TEST", "1")
 	t.Setenv("NPM_KEYS_FILE", filepath.Join(dir, "keys.json"))
-	t.Setenv("NODE_CONFIG_DIR", filepath.Join(dir, "missing"))
-	t.Setenv("NODE_ENV", "")
+	useLegacyConfigFile(t, filepath.Join(dir, "missing"))
 	t.Setenv("DB_MYSQL_HOST", "")
 	t.Setenv("DB_MYSQL_USER", "")
 	t.Setenv("DB_MYSQL_NAME", "")
@@ -89,8 +96,7 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("NODE_CONFIG_DIR", cfgDir)
-	t.Setenv("NODE_ENV", engineMySQL)
+	LegacyConfigFile = filepath.Join(cfgDir, "mysql.json")
 	if err := os.WriteFile(filepath.Join(cfgDir, "mysql.json"), []byte(`{"database":{"engine":"mysql2","host":"h","port":"3308","user":"u","password":"p","name":"n"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +106,7 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	if Current.Database.Engine != engineMySQL || Current.Database.Port != 3308 || Current.Database.Host != "h" {
 		t.Fatalf("%+v", Current.Database)
 	}
-	t.Setenv("NODE_ENV", "pg")
+	LegacyConfigFile = filepath.Join(cfgDir, "pg.json")
 	if err := os.WriteFile(filepath.Join(cfgDir, "pg.json"), []byte(`{"database":{"engine":"pg","host":"ph","port":5433,"user":"pu","password":"pp","name":"pn"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +116,7 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	if Current.Database.Engine != enginePostgres || Current.Database.Name != "pn" {
 		t.Fatalf("%+v", Current.Database)
 	}
-	t.Setenv("NODE_ENV", "sqlite")
+	LegacyConfigFile = filepath.Join(cfgDir, "sqlite.json")
 	if err := os.WriteFile(filepath.Join(cfgDir, "sqlite.json"), []byte(`{"database":{"engine":"sqlite3","knex":{"connection":{"filename":"`+filepath.Join(dir, "file.sqlite")+`"}}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -120,21 +126,21 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	if Current.Database.Engine != "sqlite" || Current.Database.File == "" {
 		t.Fatalf("%+v", Current.Database)
 	}
-	t.Setenv("NODE_ENV", "bad")
+	LegacyConfigFile = filepath.Join(cfgDir, "bad.json")
 	if err := os.WriteFile(filepath.Join(cfgDir, "bad.json"), []byte(`{`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("NODE_ENV", "empty")
+	LegacyConfigFile = filepath.Join(cfgDir, "empty.json")
 	if err := os.WriteFile(filepath.Join(cfgDir, "empty.json"), []byte(`{"other":1}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("NODE_ENV", "nofilename")
+	LegacyConfigFile = filepath.Join(cfgDir, "nofilename.json")
 	if err := os.WriteFile(filepath.Join(cfgDir, "nofilename.json"), []byte(`{"database":{"knex":{"connection":{"filename":""}}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +152,7 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 func TestKeyErrorsAndHelpers(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("NPM_TEST", "1")
-	t.Setenv("NODE_CONFIG_DIR", filepath.Join(dir, "none"))
+	useLegacyConfigFile(t, filepath.Join(dir, "none"))
 	t.Setenv("DB_MYSQL_HOST", "")
 	t.Setenv("DB_POSTGRES_HOST", "")
 	t.Setenv("DB_SQLITE_FILE", filepath.Join(dir, "db.sqlite"))

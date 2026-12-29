@@ -130,7 +130,7 @@ func TestDefaultSQLiteKeepsExistingInstalls(t *testing.T) {
 func TestLoadPrecedence(t *testing.T) {
 	dir := useDataDir(t)
 	t.Setenv("NPM_KEYS_FILE", filepath.Join(dir, "keys.json"))
-	t.Setenv("NODE_CONFIG_DIR", filepath.Join(dir, "missing"))
+	useLegacyConfigFile(t, filepath.Join(dir, "missing"))
 	t.Setenv("DB_MYSQL_HOST", "")
 	t.Setenv("DB_POSTGRES_HOST", "")
 	t.Setenv("DB_SQLITE_FILE", "")

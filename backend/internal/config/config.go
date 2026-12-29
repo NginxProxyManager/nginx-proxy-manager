@@ -44,6 +44,10 @@ var Current Config
 // DataDir is the folder that holds the data the app keeps between restarts.
 var DataDir = "/data"
 
+// LegacyConfigFile is the JSON config file that v2 installs could mount. It takes
+// precedence over environment variables and db.conf.
+var LegacyConfigFile = "/app/config/production.json"
+
 // Configured reports whether a database has been chosen, by a config file,
 // environment variables or the database setup screen.
 func (d Database) Configured() bool { return d.Engine != "" }
@@ -102,16 +106,7 @@ func isTest() bool {
 }
 
 func fromFile() *Config {
-	dir := os.Getenv("NODE_CONFIG_DIR")
-	if dir == "" {
-		dir = "./config"
-	}
-	env := os.Getenv("NODE_ENV")
-	if env == "" {
-		env = "default"
-	}
-	filename := filepath.Join(dir, env+".json")
-	raw, err := os.ReadFile(filename) //nolint:gosec // path is the configured config file
+	raw, err := os.ReadFile(LegacyConfigFile)
 	if err != nil {
 		return nil
 	}

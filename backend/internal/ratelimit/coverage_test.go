@@ -13,7 +13,6 @@ import (
 func TestLoginAndTwoFactorNotSkipped(t *testing.T) {
 	t.Setenv("NPM_TEST", "")
 	t.Setenv("CI", "")
-	t.Setenv("NODE_ENV", "")
 	t.Setenv("DISABLE_RATE_LIMIT", "")
 	t.Setenv("NPM_PEER_SECRET", "peer-secret")
 	if Skip() {

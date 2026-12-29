@@ -62,7 +62,7 @@ func Reset() {
 
 // Skip is exported.
 func Skip() bool {
-	if os.Getenv("CI") == "true" || os.Getenv("NODE_ENV") == "test" || os.Getenv("DISABLE_RATE_LIMIT") == "true" || os.Getenv("NPM_TEST") == "1" {
+	if os.Getenv("CI") == "true" || os.Getenv("DISABLE_RATE_LIMIT") == "true" || os.Getenv("NPM_TEST") == "1" {
 		return true
 	}
 	return false

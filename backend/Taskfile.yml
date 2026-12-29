@@ -10,7 +10,9 @@ tasks:
         sources:
             - internal/**/*.go
             - cmd/**/*.go
+            - ../frontend/src/locale/src/*.json
         cmds:
+            - task: locale
             - task: build
               force: true
             - cmd: echo -e "==> Running..."
@@ -20,6 +22,7 @@ tasks:
               silent: true
         env:
             LOG_LEVEL: debug
+        method: none
 
     build:
         desc: Build the server
@@ -39,6 +42,7 @@ tasks:
                 sh: git log -n 1 --format=%h
             VERSION:
                 sh: cat ../.version
+        method: none
 
     lint:
         desc: Linting
@@ -47,6 +51,7 @@ tasks:
               silent: true
             - cmd: bash scripts/lint.sh
               silent: true
+        method: none
 
     test:
         desc: Testing
@@ -55,4 +60,16 @@ tasks:
               silent: true
             - cmd: bash scripts/unit.sh
               silent: true
+        method: none
 
+    locale:
+        desc: Locale
+        dir: /app/frontend
+        cmds:
+            - cmd: yarn locale-compile
+              silent: true
+              ignore_error: true
+            - cmd: chown -R "$PUID:$PGID" src/locale/lang
+              silent: true
+              ignore_error: true
+        method: none

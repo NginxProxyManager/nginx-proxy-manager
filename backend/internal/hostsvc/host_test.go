@@ -22,7 +22,6 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	_ = os.Setenv("NPM_TEST", "1")
-	_ = os.Setenv("NODE_CONFIG_DIR", filepath.Join(dir, "noconfig"))
 	_ = os.Setenv("DB_SQLITE_FILE", filepath.Join(dir, "db.sqlite"))
 	_ = os.Setenv("NPM_KEYS_FILE", filepath.Join(dir, "keys.json"))
 	nginx.SetDataDir(filepath.Join(dir, "data"))

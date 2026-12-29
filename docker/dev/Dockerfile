@@ -22,7 +22,7 @@ ENV CGO_ENABLED=0 \
 RUN echo "fs.file-max = 65535" > /etc/sysctl.conf \
 	&& curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
 	&& apt-get update \
-	&& apt-get install -y --no-install-recommends nodejs jq logrotate moreutils git vim dnsutils \
+	&& apt-get install -y --no-install-recommends nodejs jq logrotate moreutils git vim dnsutils procps \
 	&& npm install -g corepack \
 	&& corepack enable \
 	&& apt-get clean \

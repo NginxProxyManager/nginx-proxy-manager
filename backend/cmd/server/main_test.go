@@ -36,7 +36,6 @@ func TestStartSwitchesToFullRouter(t *testing.T) {
 	t.Setenv("NPM_TEST", "1")
 	t.Setenv("DB_SQLITE_FILE", filepath.Join(dir, "start.sqlite"))
 	t.Setenv("NPM_KEYS_FILE", filepath.Join(dir, "keys.json"))
-	t.Setenv("NODE_CONFIG_DIR", dir)
 	t.Setenv("DB_MYSQL_HOST", "")
 	t.Setenv("DB_POSTGRES_HOST", "")
 	if err := config.Load(); err != nil {
