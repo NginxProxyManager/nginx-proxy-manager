@@ -30,6 +30,8 @@ describe('Database setup screen', { tags: '@isolated' }, () => {
 
 	it('Sets up PostgreSQL, after a mistake', { tags: '@dbsetup-postgres' }, () => {
 		cy.get('input[name="driver"][value="postgres"]').check({ force: true });
+		cy.contains('button', 'Continue').click();
+		cy.contains('h1', 'Connect to your database');
 		cy.get('#port').should('have.value', '5432');
 		cy.get('#host').type('pgdb.internal');
 		cy.get('#name').type('npm');

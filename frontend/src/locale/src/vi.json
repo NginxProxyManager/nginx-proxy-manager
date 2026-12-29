@@ -767,6 +767,12 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Chuyển hướng"
 	},
+	"setup-database.connection-preamble": {
+		"defaultMessage": "Nhập thông tin máy chủ cơ sở dữ liệu cần dùng."
+	},
+	"setup-database.connection-title": {
+		"defaultMessage": "Kết nối cơ sở dữ liệu"
+	},
 	"setup-database.driver": {
 		"defaultMessage": "Loại cơ sở dữ liệu"
 	},
@@ -800,8 +806,14 @@
 	"setup-database.title": {
 		"defaultMessage": "Thiết lập cơ sở dữ liệu"
 	},
+	"setup.back": {
+		"defaultMessage": "Quay lại"
+	},
 	"setup.preamble": {
 		"defaultMessage": "Bắt đầu bằng cách tạo tài khoản quản trị viên."
+	},
+	"setup.progress": {
+		"defaultMessage": "Bước {step}/{total}"
 	},
 	"setup.title": {
 		"defaultMessage": "Chào mừng!"

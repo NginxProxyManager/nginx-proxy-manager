@@ -25,8 +25,11 @@ vi.mock("src/components", () => ({
 }));
 vi.mock("src/pages/Dashboard", () => ({ default: () => <h1>Dashboard</h1> }));
 vi.mock("src/pages/Login", () => ({ default: () => <h1>Login</h1> }));
-vi.mock("src/pages/Setup", () => ({ default: () => <h1>Create admin</h1> }));
-vi.mock("src/pages/SetupDatabase", () => ({ default: () => <h1>Database setup</h1> }));
+vi.mock("src/pages/Setup", () => ({
+	default: ({ databaseRequired }: { databaseRequired: boolean }) => (
+		<h1>{databaseRequired ? "Database setup" : "Create admin"}</h1>
+	),
+}));
 vi.mock("src/pages/Nginx/ProxyHosts", () => ({ default: () => <h1>Proxy hosts</h1> }));
 
 describe("Router", () => {

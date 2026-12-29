@@ -767,6 +767,12 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Redirecionar"
 	},
+	"setup-database.connection-preamble": {
+		"defaultMessage": "Informe os dados do servidor de banco de dados a ser usado."
+	},
+	"setup-database.connection-title": {
+		"defaultMessage": "Conecte ao seu banco de dados"
+	},
 	"setup-database.driver": {
 		"defaultMessage": "Tipo de Banco de Dados"
 	},
@@ -800,8 +806,14 @@
 	"setup-database.title": {
 		"defaultMessage": "Configure seu banco de dados"
 	},
+	"setup.back": {
+		"defaultMessage": "Voltar"
+	},
 	"setup.preamble": {
 		"defaultMessage": "Para começar, crie sua conta de administrador."
+	},
+	"setup.progress": {
+		"defaultMessage": "Etapa {step} de {total}"
 	},
 	"setup.title": {
 		"defaultMessage": "Bem-vindo!"

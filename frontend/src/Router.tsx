@@ -14,7 +14,6 @@ import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
 
 const Setup = lazy(() => import("src/pages/Setup"));
-const SetupDatabase = lazy(() => import("src/pages/SetupDatabase"));
 const Login = lazy(() => import("src/pages/Login"));
 const Dashboard = lazy(() => import("src/pages/Dashboard"));
 const Settings = lazy(() => import("src/pages/Settings"));
@@ -40,16 +39,14 @@ function Router() {
 		return <Unhealthy />;
 	}
 
-	if (health.data?.dbSetup === false) {
+	// One element for both, so the wizard keeps its place once the database is set up
+	const databaseRequired = health.data?.dbSetup === false;
+	if (databaseRequired || !health.data?.setup) {
 		return (
 			<Suspense fallback={<LoadingPage />}>
-				<SetupDatabase />
+				<Setup databaseRequired={databaseRequired} />
 			</Suspense>
 		);
-	}
-
-	if (!health.data?.setup) {
-		return <Setup />;
 	}
 
 	if (!authenticated) {

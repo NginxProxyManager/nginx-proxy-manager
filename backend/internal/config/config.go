@@ -286,9 +286,10 @@ func IPv6Disabled() bool {
 
 // Version is exported.
 func Version() (major, minor, revision string) {
+	// TODO: remove this, and use build time values
 	raw := os.Getenv("NPM_BUILD_VERSION")
 	if raw == "" {
-		raw = "2.0.0"
+		raw = "3.0.0"
 	}
 	raw = strings.TrimPrefix(raw, "v")
 	parts := strings.Split(raw, ".")

@@ -1,9 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { LocaleProvider, ThemeProvider } from "src/context";
+import { AuthProvider, LocaleProvider, ThemeProvider } from "src/context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import SetupDatabase from "./index";
+import Setup from "./index";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -18,32 +18,46 @@ afterEach(() => {
 	fetchMock.mockReset();
 });
 
-const renderPage = () => {
+const renderPage = (databaseRequired = true) => {
 	const client = new QueryClient();
 	const refetch = vi.spyOn(client, "refetchQueries").mockResolvedValue();
-	render(
+	const page = (required: boolean) => (
 		<LocaleProvider>
 			<ThemeProvider>
 				<QueryClientProvider client={client}>
-					<SetupDatabase />
+					<AuthProvider>
+						<Setup databaseRequired={required} />
+					</AuthProvider>
 				</QueryClientProvider>
 			</ThemeProvider>
-		</LocaleProvider>,
+		</LocaleProvider>
 	);
-	return { refetch };
+	const { rerender } = render(page(databaseRequired));
+	return { refetch, databaseReady: () => rerender(page(false)) };
+};
+
+const chooseDriver = async (label: string) => {
+	fireEvent.click(screen.getByLabelText(label));
+	submit();
+	await screen.findByLabelText("Host");
+};
+
+const goBack = async () => {
+	fireEvent.click(screen.getByRole("button", { name: "Back" }));
+	await screen.findByLabelText("SQLite");
 };
 
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 const sentBody = () => JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
 
-describe("database setup page", () => {
+describe("setup wizard", () => {
 	it("sends the SSL options only when SSL is on", async () => {
 		fetchMock.mockResolvedValueOnce(new Response("true", { status: 200 }));
 		renderPage();
 
-		fireEvent.click(screen.getByLabelText("MySQL / MariaDB"));
-		expect(await screen.findByLabelText("Connect using SSL")).not.toBeChecked();
+		await chooseDriver("MySQL / MariaDB");
+		expect(screen.getByLabelText("Connect using SSL")).not.toBeChecked();
 		expect(screen.queryByLabelText("Check the server certificate is trusted")).toBeNull();
 
 		fireEvent.click(screen.getByLabelText("Connect using SSL"));
@@ -89,9 +103,11 @@ describe("database setup page", () => {
 		fetchMock.mockResolvedValueOnce(new Response("true", { status: 200 }));
 		renderPage();
 
-		fireEvent.click(screen.getByLabelText("MySQL / MariaDB"));
-		expect(await screen.findByLabelText("Port")).toHaveValue(3306);
-		fireEvent.click(screen.getByLabelText("PostgreSQL"));
+		await chooseDriver("MySQL / MariaDB");
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(screen.getByLabelText("Port")).toHaveValue(3306);
+		await goBack();
+		await chooseDriver("PostgreSQL");
 		expect(screen.getByLabelText("Port")).toHaveValue(5432);
 
 		fireEvent.change(screen.getByLabelText("Host"), { target: { value: " db " } });
@@ -114,17 +130,21 @@ describe("database setup page", () => {
 	it("keeps a port that was typed in when the driver changes", async () => {
 		renderPage();
 
-		fireEvent.click(screen.getByLabelText("MySQL / MariaDB"));
-		fireEvent.change(await screen.findByLabelText("Port"), { target: { value: "3307" } });
-		fireEvent.click(screen.getByLabelText("PostgreSQL"));
+		await chooseDriver("MySQL / MariaDB");
+		fireEvent.change(screen.getByLabelText("Port"), { target: { value: "3307" } });
+		await goBack();
+		await chooseDriver("PostgreSQL");
 		expect(screen.getByLabelText("Port")).toHaveValue(3307);
 	});
 
 	it("does not submit without the required fields", async () => {
 		renderPage();
 
-		fireEvent.click(screen.getByLabelText("MySQL / MariaDB"));
-		await screen.findByLabelText("Host");
+		await chooseDriver("MySQL / MariaDB");
+		// Arriving on the step, or filling in one field, doesn't complain about the others
+		fireEvent.change(screen.getByLabelText("Username"), { target: { value: "npm" } });
+		await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue("npm"));
+		expect(screen.getByLabelText("Host")).not.toHaveClass("is-invalid");
 		submit();
 
 		await waitFor(() => expect(screen.getByLabelText("Host")).toHaveClass("is-invalid"));
@@ -143,5 +163,25 @@ describe("database setup page", () => {
 
 		expect(await screen.findByText("Could not connect to the database: refused")).toBeVisible();
 		expect(refetch).not.toHaveBeenCalled();
+	});
+
+	it("ends with the first user, without a way back to the database", async () => {
+		const { databaseReady } = renderPage();
+		expect(screen.getByRole("progressbar", { name: "Step 1 of 3" })).toBeInTheDocument();
+		await chooseDriver("PostgreSQL");
+		expect(screen.getByRole("progressbar", { name: "Step 2 of 3" })).toBeInTheDocument();
+
+		databaseReady();
+		expect(await screen.findByRole("heading", { name: "Welcome!" })).toBeVisible();
+		expect(screen.getByRole("progressbar", { name: "Step 3 of 3" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+	});
+
+	it("only asks for the first user when the database is already set up", () => {
+		renderPage(false);
+
+		expect(screen.getByRole("heading", { name: "Welcome!" })).toBeVisible();
+		expect(screen.queryByRole("progressbar")).toBeNull();
+		expect(screen.queryByLabelText("SQLite")).toBeNull();
 	});
 });

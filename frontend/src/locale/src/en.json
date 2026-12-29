@@ -767,6 +767,12 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Redirect"
 	},
+	"setup-database.connection-preamble": {
+		"defaultMessage": "Enter the details of the database server to use."
+	},
+	"setup-database.connection-title": {
+		"defaultMessage": "Connect to your database"
+	},
 	"setup-database.driver": {
 		"defaultMessage": "Database type"
 	},
@@ -800,8 +806,14 @@
 	"setup-database.title": {
 		"defaultMessage": "Set up your database"
 	},
+	"setup.back": {
+		"defaultMessage": "Back"
+	},
 	"setup.preamble": {
 		"defaultMessage": "Get started by creating your admin account."
+	},
+	"setup.progress": {
+		"defaultMessage": "Step {step} of {total}"
 	},
 	"setup.title": {
 		"defaultMessage": "Welcome!"

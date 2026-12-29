@@ -767,6 +767,12 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Ümbersuunamine"
 	},
+	"setup-database.connection-preamble": {
+		"defaultMessage": "Sisesta kasutatava andmebaasiserveri andmed."
+	},
+	"setup-database.connection-title": {
+		"defaultMessage": "Ühenda andmebaasiga"
+	},
 	"setup-database.driver": {
 		"defaultMessage": "Andmebaasi tüüp"
 	},
@@ -800,8 +806,14 @@
 	"setup-database.title": {
 		"defaultMessage": "Seadista andmebaas"
 	},
+	"setup.back": {
+		"defaultMessage": "Tagasi"
+	},
 	"setup.preamble": {
 		"defaultMessage": "Alustuseks loo endale administraatori konto."
+	},
+	"setup.progress": {
+		"defaultMessage": "Samm {step}/{total}"
 	},
 	"setup.title": {
 		"defaultMessage": "Tere tulemast!"
