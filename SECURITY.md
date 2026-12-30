@@ -7,10 +7,10 @@ Older versions are not actively maintained.
 
 | Version | Supported |
 | ------- | --------- |
-| 2.16.x (latest) | :white_check_mark: |
-| < 2.16.0 | :x: |
+| 3.0.x (latest) | :white_check_mark: |
+| < 2.17.1 | :x: |
 
-Docker images: `jc21/nginx-proxy-manager:latest`, `jc21/nginx-proxy-manager:2`
+Docker images: `jc21/nginx-proxy-manager:latest`, `jc21/nginx-proxy-manager:3`
 
 See all releases: https://github.com/NginxProxyManager/nginx-proxy-manager/releases
 
