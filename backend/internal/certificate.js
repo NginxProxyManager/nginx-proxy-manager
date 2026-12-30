@@ -10,7 +10,7 @@ import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { installPlugin } from "../lib/certbot.js";
 import { useLetsencryptServer, useLetsencryptStaging } from "../lib/config.js";
 import error from "../lib/error.js";
-import { getFirstDnsSubjectAltName, getSubjectCommonName } from "../lib/helpers.js";
+import { getFirstDnsSubjectAltName, getSubjectCommonName, stripPythonWarnings } from "../lib/helpers.js";
 import utils from "../lib/utils.js";
 import { debug, ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
@@ -137,7 +137,8 @@ const redactCertbotOutput = (text, secrets = []) => {
  * @returns {String}
  */
 const certbotFailureMessage = (stderr, dnsProvider, secrets) => {
-	const reason = redactCertbotOutput(stderr, secrets)
+	// Python warnings, e.g. deprecations in certbot's own imports, come first and would bury the reason
+	const reason = stripPythonWarnings(redactCertbotOutput(stderr, secrets))
 		.split("\n")
 		.map((line) => line.trim())
 		.filter((line) => line && !certbotNoise.some((re) => re.test(line)))
