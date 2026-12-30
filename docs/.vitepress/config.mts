@@ -74,7 +74,9 @@ export default defineConfig({
 		// https://vitepress.dev/reference/default-theme-config
 		logo: { src: "/logo.svg", width: 24, height: 24 },
 		nav: [
+			{ text: "Guide", link: "/guide/" },
 			{ text: "Setup", link: "/setup/" },
+			{ text: "Screenshots", link: "/screenshots/" },
 			{
 				// Every page on this site is v3, so always show it as the active version
 				text: "v3",
@@ -87,15 +89,25 @@ export default defineConfig({
 		],
 		sidebar: [
 			{
+				text: "Getting Started",
 				items: [
-					// { text: 'Home', link: '/' },
 					{ text: "Guide", link: "/guide/" },
-					{ text: "Screenshots", link: "/screenshots/" },
 					{ text: "Setup Instructions", link: "/setup/" },
+					{ text: "Screenshots", link: "/screenshots/" },
+				],
+			},
+			{
+				text: "Configuration",
+				items: [
 					{ text: "Advanced Configuration", link: "/advanced-config/" },
-					{ text: "Upgrading", link: "/upgrading/" },
-					{ text: "Frequently Asked Questions", link: "/faq/" },
 					{ text: "DNS Providers", link: "/dns-providers/" },
+					{ text: "Upgrading", link: "/upgrading/" },
+				],
+			},
+			{
+				text: "Help",
+				items: [
+					{ text: "Frequently Asked Questions", link: "/faq/" },
 					{ text: "Third Party", link: "/third-party/" },
 				],
 			},

@@ -1,39 +1,170 @@
-/* v3 uses teal, so it's easy to tell apart from the orange v2 docs */
+/* v3 uses red, so it's easy to tell apart from the orange v2 docs */
 :root {
-	--vp-home-hero-name-color: transparent;
-	--vp-home-hero-name-background: -webkit-linear-gradient(120deg, #f54248 30%, #f49074);
+	/* Darker than the #f54248 logo red, which is too light for text on white */
+	--vp-c-brand-1: #cf2930;
+	--vp-c-brand-2: #b01f26;
+	--vp-c-brand-3: #d92d34;
+	--vp-c-brand-soft: rgba(245, 66, 72, 0.12);
 
-	--vp-home-hero-image-background-image: linear-gradient(-45deg, #aaaaaa 50%, #777777 50%);
-	--vp-home-hero-image-filter: blur(44px);
+	--vp-c-bg-alt: #f6f8fb;
+	--vp-c-bg-soft: #f3f5f9;
 
-	--vp-c-brand-1: #f54248;
-	--vp-c-brand-2: #C12026;
-	--vp-c-brand-3: #f54248;
-	--vp-c-brand-soft: rgba(15, 118, 110, 0.14);
+	--vp-button-brand-hover-bg: #b01f26;
+	--vp-button-brand-active-bg: #97191f;
+
+	--vp-home-hero-name-color: var(--vp-c-text-1);
+
+	/* The "Online" green from the app */
+	--npm-online: #5f9c0f;
 }
 
+/* Matches the navy of the app's own dark mode, so screenshots sit naturally on the page */
 .dark {
-	--vp-home-hero-name-background: -webkit-linear-gradient(120deg, #f54248 30%, #f49074);
+	--vp-c-brand-1: #ff7c80;
+	--vp-c-brand-2: #ff9a9d;
+	--vp-c-brand-3: #d92d34;
+	--vp-c-brand-soft: rgba(245, 66, 72, 0.18);
 
-	--vp-c-brand-1: #f54248;
-	--vp-c-brand-2: #C12026;
-	--vp-c-brand-3: #f54248;
-	--vp-c-brand-soft: rgba(45, 212, 191, 0.16);
+	--vp-c-bg: #111827;
+	--vp-c-bg-alt: #0d1320;
+	--vp-c-bg-elv: #1f2937;
+	--vp-c-bg-soft: #1a2333;
+	--vp-c-divider: #2f3b4d;
+	--vp-c-gutter: #1f2937;
+	--vp-c-border: #3d4a5e;
+
+	--vp-c-text-1: #e5e9f0;
+	--vp-c-text-2: #a3aec0;
+	--vp-c-text-3: #7b879b;
+
+	--npm-online: #74b816;
 }
 
-  @media (min-width: 640px) {
-	:root {
-		--vp-home-hero-image-filter: blur(56px);
+/* Theme-dependent images */
+.dark .only-light,
+html:not(.dark) .only-dark {
+	display: none;
+}
+
+/* Home page */
+.VPHome .VPHero .name {
+	max-width: 100%;
+	font-weight: 750;
+	letter-spacing: -0.035em;
+	text-wrap: balance;
+}
+
+.VPHome .VPHero .tagline {
+	font-weight: 400;
+	text-wrap: balance;
+}
+
+.VPHome .VPHero .image {
+	order: 2;
+	margin: 40px 0 0;
+}
+
+.VPHome .VPHero .image-container {
+	width: 100%;
+	max-width: 520px;
+	height: auto;
+	transform: none;
+}
+
+.VPHome .VPHero .image-bg {
+	display: none;
+}
+
+.VPHome .VPHero .main {
+	order: 1;
+}
+
+@media (min-width: 960px) {
+	.VPHome .VPHero .container {
+		align-items: center;
+		gap: 48px;
+	}
+
+	.VPHome .VPHero .main {
+		flex: 1 1 0;
+		width: auto;
+	}
+
+	.VPHome .VPHero .image {
+		flex: 1 1 0;
+		margin: 0;
 	}
 }
 
-  @media (min-width: 960px) {
-	:root {
-		--vp-home-hero-image-filter: blur(68px);
+.VPHome .VPFeature {
+	border-color: var(--vp-c-divider);
+	background-color: transparent;
+}
+
+.VPHome .VPFeature .icon {
+	color: var(--vp-c-brand-1);
+	background-color: var(--vp-c-brand-soft);
+	border-radius: 10px;
+}
+
+.VPHome .VPFeature .icon svg {
+	width: 24px;
+	height: 24px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.quick-start {
+	margin-top: 80px;
+}
+
+.vp-doc .quick-start h2 {
+	margin: 0 0 16px;
+	padding: 0;
+	border: 0;
+	font-size: 28px;
+	line-height: 36px;
+}
+
+@media (min-width: 960px) {
+	.quick-start {
+		display: grid;
+		grid-template-columns: 2fr 3fr;
+		gap: 64px;
+		align-items: center;
 	}
 }
 
-.inline-img img {
-	display: inline;
-	margin-right: 8px;
+/* Documentation pages */
+.vp-doc h1 {
+	letter-spacing: -0.03em;
+}
+
+.vp-doc a:not(.header-anchor) {
+	text-decoration-thickness: 1px;
+}
+
+.vp-doc div[class*="language-"],
+.vp-doc .custom-block {
+	border-radius: 10px;
+}
+
+.vp-doc div[class*="language-"] {
+	border: 1px solid var(--vp-c-divider);
+}
+
+@media (max-width: 639px) {
+	.vp-doc div[class*="language-"] {
+		border-width: 1px 0;
+		border-radius: 0;
+	}
+
+	.vp-doc li div[class*="language-"],
+	.vp-doc .custom-block div[class*="language-"] {
+		border-width: 1px;
+		border-radius: 10px;
+	}
 }
