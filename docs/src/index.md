@@ -10,8 +10,8 @@ hero:
       text: Get Started
       link: /guide/
     - theme: alt
-      text: GitHub
-      link: https://github.com/NginxProxyManager/nginx-proxy-manager
+      text: Upgrade from v2
+      link: /v2-upgrade/
 
 features:
   - title: Proxy Hosts
