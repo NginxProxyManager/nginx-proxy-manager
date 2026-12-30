@@ -1,9 +1,20 @@
+import cn from "classnames";
+import { useState } from "react";
 import { T } from "src/locale";
+import AcmeServers from "./AcmeServers";
 import DefaultSite from "./DefaultSite";
+
+type Section = "default-site" | "acme-servers";
+
+const sections: { id: Section; label: string }[] = [
+	{ id: "default-site", label: "settings.default-site" },
+	{ id: "acme-servers", label: "acme-servers" },
+];
 
 export default function Layout() {
 	// Taken from https://preview.tabler.io/settings.html
 	// Refer to that when updating this content
+	const [section, setSection] = useState<Section>("default-site");
 
 	return (
 		<div className="card mt-4">
@@ -20,18 +31,29 @@ export default function Layout() {
 					<div className="col-12 col-md-3 border-end">
 						<div className="card-body mt-0 pt-0">
 							<div className="list-group list-group-transparent">
-								<a
-									href="#"
-									className="list-group-item list-group-item-action d-flex align-items-center active"
-									onClick={(e) => e.preventDefault()}
-								>
-									<T id="settings.default-site" />
-								</a>
+								{sections.map((s) => (
+									<a
+										key={s.id}
+										href="#"
+										className={cn(
+											"list-group-item list-group-item-action d-flex align-items-center",
+											{
+												active: section === s.id,
+											},
+										)}
+										onClick={(e) => {
+											e.preventDefault();
+											setSection(s.id);
+										}}
+									>
+										<T id={s.label} />
+									</a>
+								))}
 							</div>
 						</div>
 					</div>
 					<div className="col-12 col-md-9 d-flex flex-column">
-						<DefaultSite />
+						{section === "acme-servers" ? <AcmeServers /> : <DefaultSite />}
 					</div>
 				</div>
 			</div>

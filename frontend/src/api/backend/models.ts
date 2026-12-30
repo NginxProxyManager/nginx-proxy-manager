@@ -110,6 +110,20 @@ export type AccessListClient = {
 	meta?: Record<string, any>;
 };
 
+export interface AcmeServerSummary {
+	id: number;
+	name: string;
+}
+
+export interface AcmeServer extends AcmeServerSummary {
+	createdOn?: string;
+	modifiedOn?: string;
+	directoryUrl: string;
+	// Only returned to admins
+	caBundle?: string | null;
+	meta?: Record<string, any>;
+}
+
 export interface Certificate {
 	id: number;
 	createdOn: string;
@@ -120,6 +134,8 @@ export interface Certificate {
 	domainNames: string[];
 	expiresOn: string;
 	meta: Record<string, any>;
+	acmeServerId?: number | null;
+	acmeServer?: AcmeServerSummary;
 	owner?: User;
 	proxyHosts?: ProxyHost[];
 	deadHosts?: DeadHost[];
