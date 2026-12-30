@@ -73,7 +73,18 @@ export default defineConfig({
 	themeConfig: {
 		// https://vitepress.dev/reference/default-theme-config
 		logo: { src: "/logo.svg", width: 24, height: 24 },
-		nav: [{ text: "Setup", link: "/setup/" }],
+		nav: [
+			{ text: "Setup", link: "/setup/" },
+			{
+				// Every page on this site is v3, so always show it as the active version
+				text: "v2",
+				activeMatch: "^/",
+				items: [
+					{ text: "v3 (in beta)", link: "https://v3.nginxproxymanager.com", target: "_self" },
+					{ text: "v2", link: "/", activeMatch: "^/" },
+				],
+			},
+		],
 		sidebar: [
 			{
 				items: [
