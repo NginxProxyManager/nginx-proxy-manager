@@ -23,9 +23,6 @@ FROM nginxproxymanager/testca AS testca
 FROM $BASE_IMAGE
 
 ARG TARGETPLATFORM
-ARG BUILD_VERSION
-ARG BUILD_COMMIT
-ARG BUILD_DATE
 
 # See: https://github.com/just-containers/s6-overlay/blob/master/README.md
 ENV SUPPRESS_NO_CONFIG_WARNING=1 \
@@ -33,10 +30,7 @@ ENV SUPPRESS_NO_CONFIG_WARNING=1 \
 	S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0 \
 	S6_FIX_ATTRS_HIDDEN=1 \
 	S6_KILL_FINISH_MAXTIME=10000 \
-	S6_VERBOSITY=1 \
-	NPM_BUILD_VERSION="${BUILD_VERSION}" \
-	NPM_BUILD_COMMIT="${BUILD_COMMIT}" \
-	NPM_BUILD_DATE="${BUILD_DATE}"
+	S6_VERBOSITY=1
 
 RUN echo "fs.file-max = 65535" > /etc/sysctl.conf \
 	&& apt-get update \
@@ -67,6 +61,15 @@ WORKDIR /app
 RUN rm -rf /etc/s6-overlay/s6-rc.d/user/contents.d/frontend /etc/nginx/conf.d/dev.conf \
 	&& chmod 644 /etc/logrotate.d/nginx-proxy-manager \
 	&& chmod 755 /app/npm
+
+# Build info changes on every build, so keep it after all RUN instructions. Both ARG and ENV
+# are part of the cache key for any RUN that follows them.
+ARG BUILD_VERSION
+ARG BUILD_COMMIT
+ARG BUILD_DATE
+ENV NPM_BUILD_VERSION="${BUILD_VERSION}" \
+	NPM_BUILD_COMMIT="${BUILD_COMMIT}" \
+	NPM_BUILD_DATE="${BUILD_DATE}"
 
 VOLUME [ "/data" ]
 ENTRYPOINT [ "/init" ]
