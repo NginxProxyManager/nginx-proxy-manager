@@ -35,7 +35,9 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	t.Setenv("DEBUG", "1")
 	t.Setenv("CI", envTrue)
 	t.Setenv("DISABLE_IPV6", "on")
-	t.Setenv("NPM_BUILD_VERSION", "v3.4.5-dev")
+
+	SetVersionCommit("3.4.5-dev", "abc123")
+
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
@@ -45,9 +47,9 @@ func TestLoadSQLiteMySQLPostgresAndFile(t *testing.T) {
 	if !Debug() || !CI() || !IPv6Disabled() {
 		t.Fatal("flags")
 	}
-	major, minor, revision := Version()
-	if major != "3" || minor != "4" || revision != "5" {
-		t.Fatalf("%s %s %s", major, minor, revision)
+	major, minor, revision, extra := Version()
+	if major != "3" || minor != "4" || revision != "5" || extra != "dev" {
+		t.Fatalf("%s %s %s %s", major, minor, revision, extra)
 	}
 	if _, err := MustPrivateKey(); err != nil {
 		t.Fatal(err)
@@ -181,19 +183,23 @@ func TestKeyErrorsAndHelpers(t *testing.T) {
 	t.Setenv("DEBUG", "")
 	t.Setenv("CI", envTrue)
 	t.Setenv("DISABLE_IPV6", "no")
-	t.Setenv("NPM_BUILD_VERSION", "")
+
 	if Debug() || CI() || IPv6Disabled() {
 		t.Fatal("flags should be off")
 	}
-	major, minor, revision := Version()
-	if major != "2" || minor != "0" || revision != "0" {
-		t.Fatalf("%s.%s.%s", major, minor, revision)
+
+	SetVersionCommit("", "")
+	major, minor, revision, extra := Version()
+	if major != "3" || minor != "0" || revision != "0" || extra != "" {
+		t.Fatalf("A: %s.%s.%s-%s", major, minor, revision, extra)
 	}
-	t.Setenv("NPM_BUILD_VERSION", "v1")
-	major, minor, revision = Version()
-	if major != "1" || minor != "0" || revision != "0" {
-		t.Fatalf("%s.%s.%s", major, minor, revision)
+
+	SetVersionCommit("1", "")
+	major, minor, revision, extra = Version()
+	if major != "1" || minor != "0" || revision != "0" || extra != "" {
+		t.Fatalf("B: %s.%s.%s-%s", major, minor, revision, extra)
 	}
+
 	if str(1) != "" || intFrom("nope", 9) != 9 || intFrom(nil, 4) != 4 || intFrom(float64(7), 1) != 7 {
 		t.Fatal("helpers")
 	}

@@ -19,7 +19,11 @@ import (
 	"npm/internal/user"
 )
 
+var commit string
+var version string
+
 func main() {
+	config.SetVersionCommit(version, commit)
 	if err := run(os.Args); err != nil {
 		slog.Error("backend stopped", "err", err.Error())
 		os.Exit(1)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"npm/internal/access"
+	"npm/internal/config"
 	"npm/internal/database"
 	"npm/internal/errs"
 	"npm/internal/model"
@@ -335,7 +336,7 @@ func TestTwoFADisableAndLogs(t *testing.T) {
 	if _, err := GetAudit(a, 999999, nil); err == nil {
 		t.Log("missing audit may exist")
 	}
-	t.Setenv("NPM_BUILD_VERSION", "v1.2.3-rc")
+	config.SetVersionCommit("1.2.3", "abc123")
 	SetVersionFetcher(func() (string, error) { return "v1.2.3", nil })
 	t.Cleanup(func() { SetVersionFetcher(nil) })
 	if CheckVersion()["update_available"] != false && CheckVersion()["latest"] == nil {

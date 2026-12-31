@@ -43,15 +43,22 @@ func health(w http.ResponseWriter, _ *http.Request) {
 }
 
 func healthPayload(dbSetup, setup bool) map[string]any {
-	major, minor, revision := config.Version()
+	major, minor, revision, extra := config.Version()
+	get := func(v string) any {
+		if v == "x" {
+			return "x"
+		}
+		return atoi(major)
+	}
 	return map[string]any{
 		"status":   "OK",
 		"db_setup": dbSetup,
 		"setup":    setup,
 		"version": map[string]any{
-			"major":    atoi(major),
-			"minor":    atoi(minor),
-			"revision": atoi(revision),
+			"major":    get(major),
+			"minor":    get(minor),
+			"revision": get(revision),
+			"extra":    extra,
 		},
 	}
 }

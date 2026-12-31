@@ -1,7 +1,8 @@
 export interface AppVersion {
-	major: number;
-	minor: number;
-	revision: number;
+	major: number | string;
+	minor: number | string;
+	revision: number | string;
+	extra?: string;
 }
 
 export interface UserPermissions {

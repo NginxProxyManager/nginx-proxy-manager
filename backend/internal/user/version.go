@@ -2,6 +2,7 @@ package user
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -46,10 +47,10 @@ func SetVersionFetcher(fn func() (string, error)) {
 // CheckVersion is exported.
 func CheckVersion() map[string]any {
 	tag, err := cachedLatest()
-	if err != nil || tag == "" {
+	current := currentVersion()
+	if err != nil || tag == "" || strings.Contains(current, "-") || strings.Contains(current, "x") {
 		return map[string]any{"current": nil, "latest": nil, "update_available": false}
 	}
-	current := currentVersion()
 	return map[string]any{
 		"current":          current,
 		"latest":           tag,
@@ -109,8 +110,12 @@ func fetchGitHub() (string, error) {
 }
 
 func currentVersion() string {
-	major, minor, revision := config.Version()
-	return "v" + major + "." + minor + "." + revision
+	major, minor, revision, extra := config.Version()
+	e := ""
+	if extra != "" {
+		e = fmt.Sprintf("-%s", extra)
+	}
+	return "v" + major + "." + minor + "." + revision + e
 }
 
 func newer(current, latest string) bool {

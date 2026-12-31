@@ -17,7 +17,7 @@ docker buildx create --driver docker-container --name "${BUILDX_NAME:-npm}" || e
 docker buildx use "${BUILDX_NAME:-npm}"
 
 docker buildx build \
-	--build-arg BUILD_VERSION="${BUILD_VERSION:-dev}" \
+	--build-arg BUILD_VERSION="${BUILD_VERSION:-3.x.x-dev}" \
 	--build-arg BUILD_COMMIT="${BUILD_COMMIT:-notset}" \
 	--build-arg BUILD_DATE="$(date '+%Y-%m-%d %T %Z')" \
 	--build-arg GOPROXY="${GOPROXY:-}" \

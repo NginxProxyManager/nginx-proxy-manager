@@ -15,6 +15,9 @@ import (
 	"npm/internal/errs"
 )
 
+var commit string
+var version string
+
 type Database struct {
 	Engine                string
 	Host                  string
@@ -51,6 +54,12 @@ var LegacyConfigFile = "/app/config/production.json"
 // Configured reports whether a database has been chosen, by a config file,
 // environment variables or the database setup screen.
 func (d Database) Configured() bool { return d.Engine != "" }
+
+// SetVersionCommit is called once in cmd after getting build vars
+func SetVersionCommit(givenVersion, givenCommit string) {
+	version = givenVersion
+	commit = givenCommit
+}
 
 // Load is exported.
 func Load() error {
@@ -285,15 +294,10 @@ func IPv6Disabled() bool {
 }
 
 // Version is exported.
-func Version() (major, minor, revision string) {
-	// TODO: remove this, and use build time values
-	raw := os.Getenv("NPM_BUILD_VERSION")
-	if raw == "" {
-		raw = "3.0.0"
-	}
-	raw = strings.TrimPrefix(raw, "v")
-	parts := strings.Split(raw, ".")
-	major, minor, revision = "2", "0", "0"
+func Version() (major, minor, revision, extra string) {
+	ver := strings.TrimPrefix(version, "v")
+	parts := strings.Split(ver, ".")
+	major, minor, revision, extra = "3", "0", "0", ""
 	if len(parts) > 0 && parts[0] != "" {
 		major = parts[0]
 	}
@@ -301,9 +305,18 @@ func Version() (major, minor, revision string) {
 		minor = parts[1]
 	}
 	if len(parts) > 2 {
-		revision = strings.Split(parts[2], "-")[0]
+		revisionParts := strings.Split(parts[2], "-")
+		revision = revisionParts[0]
+		if len(revisionParts) > 1 {
+			extra = revisionParts[1]
+		}
 	}
-	return major, minor, revision
+	return major, minor, revision, extra
+}
+
+// Commit returns the commit from build args
+func Commit() string {
+	return commit
 }
 
 // MustPrivateKey is exported.

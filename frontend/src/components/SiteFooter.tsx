@@ -10,7 +10,8 @@ export function SiteFooter() {
 			return "";
 		}
 		const v = health.data.version;
-		return `v${v.major}.${v.minor}.${v.revision}`;
+		const extra = v.extra ? `-${v.extra}` : '';
+		return `v${v.major}.${v.minor}.${v.revision}${extra}`;
 	};
 
 	return (
