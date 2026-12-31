@@ -4,7 +4,7 @@
 # docker-compose.ci.*.yml file
 services:
   fullstack:
-    image: "${IMAGE}:${BRANCH_LOWER}-ci-${BUILD_NUMBER}"
+    image: "${CI_DOCKER_IMAGE}"
     environment:
       TZ: "${TZ:-Australia/Brisbane}"
       DEBUG: "true"
@@ -141,4 +141,4 @@ volumes:
 
 networks:
   fulltest:
-    name: "npm-${BRANCH_LOWER}-ci-${BUILD_NUMBER}"
+    name: "npm-ci-${BUILD_NUMBER}"
