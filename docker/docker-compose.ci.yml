@@ -108,10 +108,7 @@ services:
       - fulltest
 
   cypress:
-    image: "${IMAGE}-cypress:ci-${BUILD_NUMBER}"
-    build:
-      context: ../
-      dockerfile: test/cypress/Dockerfile
+    image: "${CYPRESS_DOCKER_IMAGE}"
     environment:
       HTTP_PROXY: "squid:3128"
       HTTPS_PROXY: "squid:3128"

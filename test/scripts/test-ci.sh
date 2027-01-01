@@ -101,8 +101,7 @@ run () {
 	# wait for main container to be healthy
 	wait_healthy "$(docker compose ps --all -q fullstack)" 120
 	rm -rf "$DIR/../../test/results"
-	docker compose build cypress
-	docker compose up cypress
+	docker compose up --no-build cypress
 }
 
 results() {

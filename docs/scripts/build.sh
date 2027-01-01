@@ -12,7 +12,6 @@ RESET='\E[0m'
 # Ensure docker exists
 if hash docker 2>/dev/null; then
 	cd "${DIR}/.."
-	echo "--> $(pwd) <--"
 	echo -e "${BLUE}❯ ${CYAN}Building Docs ...${RESET}"
 	docker run --rm \
 		-v "$(pwd):/workdir" \
