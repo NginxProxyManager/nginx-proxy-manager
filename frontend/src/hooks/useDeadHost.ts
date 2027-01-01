@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createDeadHost, type DeadHost, getDeadHost, updateDeadHost } from "src/api/backend";
+import { invalidateHosts } from "./invalidateHosts";
 
 const fetchDeadHost = (id: number | "new") => {
 	if (id === "new") {
@@ -47,13 +48,13 @@ const useSetDeadHost = () => {
 			return () => queryClient.setQueryData(["dead-host", values.id], previousObject);
 		},
 		onError: (_, __, rollback: any) => rollback(),
-		onSuccess: async ({ id }: DeadHost) => {
-			queryClient.invalidateQueries({ queryKey: ["dead-host", id] });
-			queryClient.invalidateQueries({ queryKey: ["dead-hosts"] });
+		onSuccess: async () => {
 			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
 			queryClient.invalidateQueries({ queryKey: ["host-report"] });
 			queryClient.invalidateQueries({ queryKey: ["certificates"] });
 		},
+		// Also after a failure: the status of any host may have changed
+		onSettled: () => invalidateHosts(queryClient),
 	});
 };
 
