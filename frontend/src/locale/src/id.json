@@ -311,6 +311,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Nama pengguna otorisasi harus unik"
 	},
+	"error.integer": {
+		"defaultMessage": "Harus berupa bilangan bulat"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Email atau kata sandi tidak valid"
 	},

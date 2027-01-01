@@ -4,11 +4,12 @@ import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteStream, toggleStream } from "src/api/backend";
 import { Button, HasPermission, LoadingPage } from "src/components";
-import { useStreams } from "src/hooks";
+import { HOST_QUERY_KEYS, invalidateHosts, useStreams, useUpstreamHealth } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showHelpModal, showStreamModal } from "src/modals";
 import { MANAGE, STREAMS } from "src/modules/Permissions";
-import { showObjectSuccess } from "src/notifications";
+import { formatApiError } from "src/modules/HostStatus";
+import { showError, showObjectSuccess } from "src/notifications";
 import Table from "./Table";
 
 export default function TableWrapper() {
@@ -16,6 +17,7 @@ export default function TableWrapper() {
 	const [search, setSearch] = useState("");
 	const [_deleteId, _setDeleteIdd] = useState(0);
 	const { isFetching, isLoading, isError, error, data } = useStreams(["owner", "certificate"]);
+	const { data: health } = useUpstreamHealth();
 
 	if (isLoading) {
 		return <LoadingPage />;
@@ -31,10 +33,15 @@ export default function TableWrapper() {
 	};
 
 	const handleDisableToggle = async (id: number, enabled: boolean) => {
-		await toggleStream(id, enabled);
-		queryClient.invalidateQueries({ queryKey: ["streams"] });
-		queryClient.invalidateQueries({ queryKey: ["stream", id] });
-		showObjectSuccess("stream", enabled ? "enabled" : "disabled");
+		try {
+			await toggleStream(id, enabled);
+			showObjectSuccess("stream", enabled ? "enabled" : "disabled");
+		} catch (err) {
+			showError(formatApiError(err));
+		} finally {
+			// Also after a failure: the status of any host may have changed
+			invalidateHosts(queryClient);
+		}
 	};
 
 	let filtered = null;
@@ -95,13 +102,14 @@ export default function TableWrapper() {
 				<Table
 					data={filtered ?? data ?? []}
 					isFetching={isFetching}
+					health={health?.hosts?.stream}
 					isFiltered={!!filtered}
 					onEdit={(id: number) => showStreamModal(id)}
 					onDelete={(id: number) =>
 						showDeleteConfirmModal({
 							title: <T id="object.delete" tData={{ object: "stream" }} />,
 							onConfirm: () => handleDelete(id),
-							invalidations: [["streams"], ["stream", id]],
+							invalidations: HOST_QUERY_KEYS,
 							children: <T id="object.delete.content" tData={{ object: "stream" }} />,
 						})
 					}

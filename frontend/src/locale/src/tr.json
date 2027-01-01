@@ -389,6 +389,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Yetkilendirme Kullanıcı Adları benzersiz olmalıdır"
 	},
+	"error.integer": {
+		"defaultMessage": "Tam sayı olmalıdır"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Geçersiz e-posta veya şifre"
 	},
