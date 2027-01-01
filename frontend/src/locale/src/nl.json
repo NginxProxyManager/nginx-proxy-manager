@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Minstens één authorisatie- of één toegangsregel is vereist"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Het adres {address} bestaat al in de toegangsregels"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Gebruikersnamen moeten uniek zijn"
 	},

@@ -386,6 +386,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "حداقل یک کاربر احراز هویت یا یک قانون دسترسی لازم است."
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "آدرس {address} از قبل در قوانین دسترسی وجود دارد"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "نام‌های کاربری بخش احراز هویت باید یکتا باشند."
 	},

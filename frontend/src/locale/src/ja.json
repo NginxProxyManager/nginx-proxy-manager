@@ -305,6 +305,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "少なくとも一つの認証またはアクセスルールが必要です"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "アドレス {address} はすでにアクセスルールに存在します"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "認証のユーザー名は他と同じ名前は使用できません"
 	},

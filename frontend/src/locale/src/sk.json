@@ -377,6 +377,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Je vyžadovaná aspoň jedna autorizácia alebo jedno prístupové pravidlo"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Adresa {address} už v pravidlách prístupu existuje"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Používateľské mená pre autorizáciu musia byť jedinečné"
 	},

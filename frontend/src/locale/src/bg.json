@@ -320,6 +320,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "Необходимо е поне една Автентикация или едно Правило за достъп"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "Адресът {address} вече съществува в правилата за достъп"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Потребителските имена за достъп трябва да са уникални"
 	},

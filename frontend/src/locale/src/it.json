@@ -398,6 +398,9 @@
 	"error.access.at-least-one": {
 		"defaultMessage": "È richiesta almeno un'Autorizzazione o una Regola di Accesso"
 	},
+	"error.access.duplicate-address": {
+		"defaultMessage": "L'indirizzo {address} è già presente nelle regole di accesso"
+	},
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "I nomi utente devono essere unici"
 	},
