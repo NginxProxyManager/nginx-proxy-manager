@@ -22,8 +22,6 @@ docker buildx build \
 	--build-arg BUILD_DATE="$(date '+%Y-%m-%d %T %Z')" \
 	--build-arg GOPROXY="${GOPROXY:-}" \
 	--build-arg GOPRIVATE="${GOPRIVATE:-}" \
-	--cache-from "type=registry,ref=${DOCKER_CACHE_REGISTRY:-docker.io}/nginxproxymanager/nginx-proxy-manager-cache:buildcache" \
-	--cache-to "type=registry,ref=${DOCKER_CACHE_REGISTRY:-docker.io}/nginxproxymanager/nginx-proxy-manager-cache:buildcache,mode=max" \
 	--platform "${BUILDX_PLATFORM:-linux/amd64}" \
 	--progress plain \
 	--pull \
