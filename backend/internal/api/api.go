@@ -48,7 +48,7 @@ func healthPayload(dbSetup, setup bool) map[string]any {
 		if v == "x" {
 			return "x"
 		}
-		return atoi(major)
+		return atoi(v)
 	}
 	return map[string]any{
 		"status":   "OK",
