@@ -98,7 +98,8 @@ services:
 ```
 
 ::: warning
-Please note, that `DB_MYSQL_*` environment variables will take precedent over `DB_SQLITE_*` variables. So if you keep the MySQL variables, you will not be able to use SQLite.
+Please note, that `DB_MYSQL_*` environment variables will take precedent over `DB_SQLITE_*` variables. So if you keep the MySQL variables, you will not be able to use SQLite,
+unless you [select the engine](#selecting-the-database-engine) with `DB_ENGINE: 'sqlite'`.
 :::
 
 ### Optional: MySQL / MariaDB SSL
@@ -157,6 +158,41 @@ services:
 
 Custom Postgres schema is not supported, as such `public` will be used.
 
+:::
+
+## Selecting the database engine
+
+Instead of the engine specific variables shown above, you can set `DB_ENGINE` and use the same variable names for any database server:
+
+```yml
+    environment:
+      DB_ENGINE: 'postgres'
+      DB_HOST: 'db'
+      DB_PORT: '5432'
+      DB_USER: 'npm'
+      DB_PASSWORD: 'npmpass'
+      DB_NAME: 'npm'
+```
+
+| Variable      | Description                                                                         |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `DB_ENGINE`   | `mysql`, `mariadb`, `postgres` or `sqlite`                                          |
+| `DB_HOST`     | Database server host name. Required, except for `sqlite`                            |
+| `DB_PORT`     | Database server port. Defaults to `3306` for `mysql`/`mariadb`, `5432` for `postgres` |
+| `DB_USER`     | Database user. Required, except for `sqlite`                                        |
+| `DB_PASSWORD` | Database password. Can be read from a [secret](../advanced-config/#docker-file-secrets) with `DB_PASSWORD__FILE` |
+| `DB_NAME`     | Database name. Required, except for `sqlite`                                        |
+
+This is optional, and existing setups don't need to change:
+
+- Without `DB_ENGINE`, the variables in this table are ignored and the engine is detected from the engine specific ones,
+  in this order: `DB_MYSQL_*`, `DB_POSTGRES_*`, then SQLite.
+- With `DB_ENGINE`, only that engine is used. Any variable from this table that isn't set falls back to its engine
+  specific equivalent, for example `DB_POSTGRES_HOST` for `DB_HOST`.
+- `DB_SQLITE_FILE` and the `DB_MYSQL_SSL*` options keep their names, and also work with `DB_ENGINE`.
+
+::: warning
+Changing `DB_ENGINE` does not move your data from one database to another.
 :::
 
 ## Running on Raspberry PI / ARM devices

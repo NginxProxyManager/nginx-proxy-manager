@@ -10,7 +10,51 @@ const sqliteClientName = "better-sqlite3";
 // Not used for new setups anymore but may exist in legacy setups
 const legacySqliteClientName = "sqlite3";
 
+// Accepted values for the DB_ENGINE env var, and the prefix of their engine specific env vars
+const envEngines = {
+	mysql: "MYSQL",
+	mariadb: "MYSQL",
+	postgres: "POSTGRES",
+	sqlite: "SQLITE",
+};
+
 let instance = null;
+
+/**
+ * Reads the server connection env vars for an engine, ie: DB_MYSQL_HOST.
+ * The generic names, ie: DB_HOST, are only considered when DB_ENGINE is set,
+ * so that existing setups are not affected by them.
+ *
+ * @param   {string}  prefix  ie: 'MYSQL' or 'POSTGRES'
+ * @returns {object|null}     null when this engine should not be used
+ */
+const getEnvConnection = (prefix) => {
+	const engine = (process.env.DB_ENGINE || "").trim().toLowerCase();
+	if (engine && !Object.hasOwn(envEngines, engine)) {
+		throw new Error(`Invalid DB_ENGINE "${engine}", must be one of: ${Object.keys(envEngines).join(", ")}`);
+	}
+	if (engine && envEngines[engine] !== prefix) {
+		return null;
+	}
+
+	const getEnv = (name) => (engine && process.env[`DB_${name}`]) || process.env[`DB_${prefix}_${name}`];
+	const connection = {
+		host: getEnv("HOST"),
+		port: getEnv("PORT"),
+		user: getEnv("USER"),
+		password: getEnv("PASSWORD"),
+		name: getEnv("NAME"),
+	};
+
+	if (connection.host && connection.user && connection.name) {
+		return connection;
+	}
+	if (engine) {
+		// Don't silently fall back to an empty Sqlite database when an engine was asked for
+		throw new Error(`DB_ENGINE is "${engine}" but DB_HOST, DB_USER and DB_NAME are not all set`);
+	}
+	return null;
+};
 
 // 1. Load from config file first (not recommended anymore)
 // 2. Use config env variables next
@@ -42,9 +86,7 @@ const configure = () => {
 
 	const toBool = (v) => /^(1|true|yes|on)$/i.test((v || "").trim());
 
-	const envMysqlHost = process.env.DB_MYSQL_HOST || null;
-	const envMysqlUser = process.env.DB_MYSQL_USER || null;
-	const envMysqlName = process.env.DB_MYSQL_NAME || null;
+	const envMysql = getEnvConnection("MYSQL");
 	const envMysqlSSL = toBool(process.env.DB_MYSQL_SSL);
 	const envMysqlSSLRejectUnauthorized =
 		process.env.DB_MYSQL_SSL_REJECT_UNAUTHORIZED === undefined
@@ -54,17 +96,17 @@ const configure = () => {
 		process.env.DB_MYSQL_SSL_VERIFY_IDENTITY === undefined
 			? true
 			: toBool(process.env.DB_MYSQL_SSL_VERIFY_IDENTITY);
-	if (envMysqlHost && envMysqlUser && envMysqlName) {
+	if (envMysql) {
 		// we have enough mysql creds to go with mysql
 		logger.info("Using MySQL configuration");
 		instance = {
 			database: {
 				engine: mysqlEngine,
-				host: envMysqlHost,
-				port: process.env.DB_MYSQL_PORT || 3306,
-				user: envMysqlUser,
-				password: process.env.DB_MYSQL_PASSWORD,
-				name: envMysqlName,
+				host: envMysql.host,
+				port: envMysql.port || 3306,
+				user: envMysql.user,
+				password: envMysql.password,
+				name: envMysql.name,
 				ssl: envMysqlSSL
 					? { rejectUnauthorized: envMysqlSSLRejectUnauthorized, verifyIdentity: envMysqlSSLVerifyIdentity }
 					: false,
@@ -74,20 +116,18 @@ const configure = () => {
 		return;
 	}
 
-	const envPostgresHost = process.env.DB_POSTGRES_HOST || null;
-	const envPostgresUser = process.env.DB_POSTGRES_USER || null;
-	const envPostgresName = process.env.DB_POSTGRES_NAME || null;
-	if (envPostgresHost && envPostgresUser && envPostgresName) {
+	const envPostgres = getEnvConnection("POSTGRES");
+	if (envPostgres) {
 		// we have enough postgres creds to go with postgres
 		logger.info("Using Postgres configuration");
 		instance = {
 			database: {
 				engine: postgresEngine,
-				host: envPostgresHost,
-				port: process.env.DB_POSTGRES_PORT || 5432,
-				user: envPostgresUser,
-				password: process.env.DB_POSTGRES_PASSWORD,
-				name: envPostgresName,
+				host: envPostgres.host,
+				port: envPostgres.port || 5432,
+				user: envPostgres.user,
+				password: envPostgres.password,
+				name: envPostgres.name,
 			},
 			keys: getKeys(),
 		};
