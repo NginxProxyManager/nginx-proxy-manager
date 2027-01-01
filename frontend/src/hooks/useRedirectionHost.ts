@@ -5,6 +5,7 @@ import {
 	type RedirectionHost,
 	updateRedirectionHost,
 } from "src/api/backend";
+import { invalidateHosts } from "./invalidateHosts";
 
 const fetchRedirectionHost = (id: number | "new") => {
 	if (id === "new") {
@@ -58,13 +59,13 @@ const useSetRedirectionHost = () => {
 			return () => queryClient.setQueryData(["redirection-host", values.id], previousObject);
 		},
 		onError: (_, __, rollback: any) => rollback(),
-		onSuccess: async ({ id }: RedirectionHost) => {
-			queryClient.invalidateQueries({ queryKey: ["redirection-host", id] });
-			queryClient.invalidateQueries({ queryKey: ["redirection-hosts"] });
+		onSuccess: async () => {
 			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
 			queryClient.invalidateQueries({ queryKey: ["host-report"] });
 			queryClient.invalidateQueries({ queryKey: ["certificates"] });
 		},
+		// Also after a failure: the status of any host may have changed
+		onSettled: () => invalidateHosts(queryClient),
 	});
 };
 

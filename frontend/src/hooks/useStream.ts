@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createStream, getStream, type Stream, updateStream } from "src/api/backend";
+import { invalidateHosts } from "./invalidateHosts";
 
 const fetchStream = (id: number | "new") => {
 	if (id === "new") {
@@ -43,13 +44,13 @@ const useSetStream = () => {
 			return () => queryClient.setQueryData(["stream", values.id], previousObject);
 		},
 		onError: (_, __, rollback: any) => rollback(),
-		onSuccess: async ({ id }: Stream) => {
-			queryClient.invalidateQueries({ queryKey: ["stream", id] });
-			queryClient.invalidateQueries({ queryKey: ["streams"] });
+		onSuccess: async () => {
 			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
 			queryClient.invalidateQueries({ queryKey: ["host-report"] });
 			queryClient.invalidateQueries({ queryKey: ["certificates"] });
 		},
+		// Also after a failure: the status of any host may have changed
+		onSettled: () => invalidateHosts(queryClient),
 	});
 };
 

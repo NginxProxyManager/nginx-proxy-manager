@@ -116,7 +116,8 @@ export function SSLCertificateField({
 						<Select
 							className="react-select-container"
 							classNamePrefix="react-select"
-							defaultValue={options.find((o) => o.value === field.value) || options[0]}
+							// No fallback: a certificate just requested by a save isn't in the list yet
+							value={options.find((o) => o.value === (field.value || 0)) ?? null}
 							options={options}
 							components={{ Option }}
 							styles={{
