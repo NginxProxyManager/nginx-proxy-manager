@@ -2,10 +2,10 @@
 // http://vincit.github.io/objection.js/
 
 import crypto from "node:crypto";
-import bcrypt from "bcrypt";
 import { Model } from "objection";
 import db from "../db.js";
 import { convertBoolFieldsToInt, convertIntFieldsToBool } from "../lib/helpers.js";
+import { hashPassword, verifyPassword } from "../lib/password.js";
 import now from "./now_helper.js";
 import User from "./user.js";
 
@@ -16,11 +16,11 @@ const saltRounds = 13;
 
 // A hash of a random value, for a login that names an account with no password to check it against. Hashed
 // with the same cost as real passwords, and made at startup so the first such login takes no longer either.
-const dummyHash = bcrypt.hash(crypto.randomBytes(32).toString("hex"), saltRounds);
+const dummyHash = hashPassword(crypto.randomBytes(32).toString("hex"), saltRounds);
 
 function encryptPassword() {
 	if (this.type === "password" && this.secret) {
-		return bcrypt.hash(this.secret, saltRounds).then((hash) => {
+		return hashPassword(this.secret, saltRounds).then((hash) => {
 			this.secret = hash;
 		});
 	}
@@ -62,8 +62,11 @@ class Auth extends Model {
 	 * @param {String} password
 	 * @returns {Promise}
 	 */
-	verifyPassword(password) {
-		return bcrypt.compare(password, this.secret);
+	async verifyPassword(password) {
+		if (!this.secret) {
+			return false;
+		}
+		return verifyPassword(password, this.secret);
 	}
 
 	/**
@@ -74,7 +77,7 @@ class Auth extends Model {
 	 * @returns {Promise<false>}
 	 */
 	static async verifyDummyPassword(password) {
-		await bcrypt.compare(password, await dummyHash);
+		await verifyPassword(password, await dummyHash);
 		return false;
 	}
 

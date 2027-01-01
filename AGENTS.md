@@ -26,7 +26,7 @@ asked for are easy to spot as AI slop and will be closed.
 
 | Path | What it is |
 | --- | --- |
-| `backend/` | Node.js (ESM) Express API. Knex for DB (SQLite, MySQL/MariaDB, Postgres). |
+| `backend/` | Bun (ESM) Express API. Knex for DB (SQLite, MySQL/MariaDB, Postgres). |
 | `backend/internal/` | Business logic per entity (proxy-host, certificate, user, ...). |
 | `backend/routes/` | Express routes. |
 | `backend/schema/` | OpenAPI schema. Requests and responses are validated against it. |
@@ -54,9 +54,13 @@ asked for are easy to spot as AI slop and will be closed.
   MySQL/MariaDB and Postgres. Don't use engine-specific SQL without a fallback.
 - **Migrations are append-only.** Never edit an existing migration; add a new one
   named `YYYYMMDDHHMMSS_description.js`, and implement `down` where feasible.
+  Register it in `backend/lib/migration-source.js`, as the production binary has
+  no migrations directory to read.
 - **API changes need schema changes.** If you change a request or response shape,
-  update `backend/schema/` to match and run `yarn validate-schema` in `backend/`.
-  Call out breaking API changes explicitly.
+  update `backend/schema/` to match and run `bun run validate-schema` in `backend/`.
+  Call out breaking API changes explicitly. Schemas for route parameters go in
+  `backend/lib/validator/param-schemas.js`, as the production binary only has the
+  validators that were compiled when it was built.
 - **nginx templates** (`backend/templates/`) must produce valid config for every
   combination of options (SSL on/off, HTTP/2, HSTS, custom locations, access
   lists, streams). Existing users' hosts are regenerated on upgrade, so a bad
@@ -74,7 +78,8 @@ asked for are easy to spot as AI slop and will be closed.
 
 ## Docker image and system packages
 
-- The image is built on `nginxproxymanager/nginx-full:certbot-node`, from
+- The image is built on `nginxproxymanager/nginx-full:certbot` with Bun 1.5
+  (`oven/bun:1.5-slim`), from
   https://github.com/NginxProxyManager/docker-nginx-full.
 - Don't add `apt` packages (or other OS packages) in this project's Dockerfile.
   If something can be handled in the upstream base image, change it there first.
@@ -88,8 +93,8 @@ asked for are easy to spot as AI slop and will be closed.
 - Run lint before finishing:
 
   ```bash
-  cd backend && yarn lint
-  cd frontend && yarn lint
+  cd backend && bun run lint
+  cd frontend && bun run lint
   ```
 
 - Match the conventions of surrounding code rather than introducing new patterns
@@ -101,15 +106,15 @@ Tests must be written in the language and framework of the folder they belong to
 
 | Folder | Framework | Command |
 | --- | --- | --- |
-| `frontend/` | React + Vitest | `cd frontend && yarn test --run` (plain `yarn test` starts watch mode) |
-| `backend/` | Node.js built-in test runner (`node --test`) | `cd backend && yarn test` |
+| `frontend/` | React + Vitest | `cd frontend && bun run test -- --run` (plain `bun run test` starts watch mode) |
+| `backend/` | Bun test runner (`bun test`) | `cd backend && bun test` |
 | `test/` | Cypress | `./scripts/cypress-dev` (needs the dev stack running) |
 
 - Don't add test files in any other language or framework (e.g. Python scripts).
 - Add or update tests for bug fixes and new behaviour.
 - Other useful checks:
-  - `cd frontend && yarn build` for the type check and production build.
-  - `cd backend && yarn validate-schema` for the API schema.
+  - `cd frontend && bun run build` for the type check and production build.
+  - `cd backend && bun run validate-schema` for the API schema.
   - `./scripts/start-dev` / `./scripts/stop-dev` for the full Docker dev stack
     (UI on port 3081).
 - If you could not run a test (e.g. no Docker available), say so plainly rather

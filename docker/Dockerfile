@@ -1,10 +1,22 @@
 # This is a Dockerfile intended to be built using `docker buildx`
 # for multi-arch support. Building with `docker build` may have unexpected results.
 
-# This file assumes that the frontend has been built using ./scripts/frontend-build
+# This file assumes that the frontend has been built using ./scripts/ci/frontend-build
 
-ARG BASE_IMAGE=nginxproxymanager/nginx-full:certbot-node
+ARG BASE_IMAGE=nginxproxymanager/nginx-full:certbot
+ARG BUN_IMAGE=oven/bun:1.5-slim
 FROM nginxproxymanager/testca AS testca
+
+# Compiles the backend to a single executable. This has to run on the target platform, so don't
+# add --platform=$BUILDPLATFORM: machine code can only be compiled for the platform it's built on.
+FROM $BUN_IMAGE AS bun-builder
+
+WORKDIR /app
+COPY backend/package.json backend/bun.lock /app/
+RUN bun install --production --frozen-lockfile
+COPY backend /app
+RUN bun run build && bun run smoke-test
+
 FROM $BASE_IMAGE
 
 ARG TARGETPLATFORM
@@ -22,12 +34,12 @@ ENV SUPPRESS_NO_CONFIG_WARNING=1 \
 	NODE_ENV=production \
 	NPM_BUILD_VERSION="${BUILD_VERSION}" \
 	NPM_BUILD_COMMIT="${BUILD_COMMIT}" \
-	NPM_BUILD_DATE="${BUILD_DATE}" \
-	NODE_OPTIONS="--openssl-legacy-provider"
+	NPM_BUILD_DATE="${BUILD_DATE}"
 
+# logrotate depends on a cron package. Without anacron that would be cron, which installs systemd.
 RUN echo "fs.file-max = 65535" > /etc/sysctl.conf \
 	&& apt-get update \
-	&& apt-get install -y --no-install-recommends jq logrotate \
+	&& apt-get install -y --no-install-recommends anacron jq logrotate \
 	&& apt-get clean \
 	&& rm -rf /var/lib/apt/lists/*
 
@@ -37,7 +49,7 @@ RUN /tmp/install-s6 "${TARGETPLATFORM}" && rm -f /tmp/install-s6
 
 EXPOSE 80 81 443
 
-COPY backend       /app
+COPY --from=bun-builder /app/dist/nginx-proxy-manager /app/nginx-proxy-manager
 COPY frontend/dist /app/frontend
 COPY docker/rootfs /
 
@@ -47,8 +59,6 @@ WORKDIR /etc/ssl/certs
 RUN ln -s NginxProxyManager.crt 1d0e3f10.0 && update-ca-certificates
 
 WORKDIR /app
-RUN yarn install \
-	&& yarn cache clean
 
 # Remove frontend service not required for prod, dev nginx config as well
 RUN rm -rf /etc/s6-overlay/s6-rc.d/user/contents.d/frontend /etc/nginx/conf.d/dev.conf \

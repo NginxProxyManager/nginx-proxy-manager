@@ -6,22 +6,14 @@
  * the "role" which could be "user" or "admin". The scope in fact, could be "worker" or anything else.
  */
 
-import fs from "node:fs";
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import Ajv from "ajv/dist/2020.js";
 import _ from "lodash";
 import { access as logger } from "../logger.js";
 import authModel from "../models/auth.js";
 import proxyHostModel, { scopeToOwnerOrAllowed } from "../models/proxy_host.js";
 import TokenModel from "../models/token.js";
 import userModel from "../models/user.js";
-import permsSchema from "./access/permissions.json" with { type: "json" };
-import roleSchema from "./access/roles.json" with { type: "json" };
 import errs from "./error.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import { compileAccess } from "./validator/compile.js";
 
 export default function (tokenString) {
 	const Token = TokenModel();
@@ -161,53 +153,6 @@ export default function (tokenString) {
 		return objects;
 	};
 
-	/**
-	 * Creates a schema object on the fly with the IDs and other values required to be checked against the permissionSchema
-	 *
-	 * @param   {String} permissionLabel
-	 * @returns {Object}
-	 */
-	this.getObjectSchema = async (permissionLabel) => {
-		const baseObjectType = permissionLabel.split(":").shift();
-
-		const schema = {
-			$id: "objects",
-			description: "Actor Properties",
-			type: "object",
-			additionalProperties: false,
-			properties: {
-				user_id: {
-					anyOf: [
-						{
-							type: "number",
-							enum: [Token.get("attrs").id],
-						},
-					],
-				},
-				scope: {
-					type: "string",
-					pattern: `^${Token.get("scope")}$`,
-				},
-			},
-		};
-
-		const result = await this.loadObjects(baseObjectType);
-		if (typeof result === "object" && result !== null) {
-			schema.properties[baseObjectType] = {
-				type: "number",
-				enum: result,
-				minimum: 1,
-			};
-		} else {
-			schema.properties[baseObjectType] = {
-				type: "number",
-				minimum: 1,
-			};
-		}
-
-		return schema;
-	};
-
 	// here:
 
 	return {
@@ -247,7 +192,11 @@ export default function (tokenString) {
 
 			try {
 				await this.init();
-				const objectSchema = await this.getObjectSchema(permission);
+				const validate = compileAccess(permission);
+
+				// The ids that the token may access, or null if it isn't bound to any
+				const objectType = permission.split(":").shift();
+				const objects = await this.loadObjects(objectType);
 
 				const dataSchema = {
 					[permission]: {
@@ -265,29 +214,8 @@ export default function (tokenString) {
 					},
 				};
 
-				const permissionSchema = {
-					$async: true,
-					$id: "permissions",
-					type: "object",
-					additionalProperties: false,
-					properties: {},
-				};
-
-				const rawData = fs.readFileSync(`${__dirname}/access/${permission.replace(/:/gim, "-")}.json`, {
-					encoding: "utf8",
-				});
-				permissionSchema.properties[permission] = JSON.parse(rawData);
-
-				const ajv = new Ajv({
-					verbose: true,
-					allErrors: true,
-					breakOnError: true,
-					coerceTypes: true,
-					schemas: [roleSchema, permsSchema, objectSchema, permissionSchema],
-				});
-
-				const valid = await ajv.validate("permissions", dataSchema);
-				return valid && dataSchema[permission];
+				await validate({ ...dataSchema, objects: { [objectType]: objects ?? undefined } });
+				return dataSchema[permission];
 			} catch (err) {
 				err.permission = permission;
 				err.permission_data = data;

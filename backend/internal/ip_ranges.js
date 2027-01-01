@@ -1,8 +1,6 @@
 import fs from "node:fs";
-import https from "node:https";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ProxyAgent } from "proxy-agent";
 import errs from "../lib/error.js";
 import utils from "../lib/utils.js";
 import { ipRanges as logger } from "../logger.js";
@@ -29,26 +27,15 @@ const internalIpRanges = {
 		internalIpRanges.interval = setInterval(internalIpRanges.fetch, internalIpRanges.interval_timeout);
 	},
 
-	fetchUrl: (url) => {
-		const agent = new ProxyAgent();
-		return new Promise((resolve, reject) => {
-			logger.info(`Fetching ${url}`);
-			return https
-				.get(url, { agent }, (res) => {
-					res.setEncoding("utf8");
-					let raw_data = "";
-					res.on("data", (chunk) => {
-						raw_data += chunk;
-					});
-
-					res.on("end", () => {
-						resolve(raw_data);
-					});
-				})
-				.on("error", (err) => {
-					reject(err);
-				});
+	fetchUrl: async (url, timeout = 30000) => {
+		logger.info(`Fetching ${url}`);
+		const res = await fetch(url, {
+			signal: AbortSignal.timeout(timeout),
 		});
+		if (!res.ok) {
+			throw new Error(`HTTP ${res.status} fetching ${url}`);
+		}
+		return await res.text();
 	},
 
 	/**

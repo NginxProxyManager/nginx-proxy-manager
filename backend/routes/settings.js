@@ -3,6 +3,7 @@ import internalSetting from "../internal/setting.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import apiValidator from "../lib/validator/api.js";
 import validator from "../lib/validator/index.js";
+import paramSchemas from "../lib/validator/param-schemas.js";
 import { debug, express as logger } from "../logger.js";
 import { getValidationSchema } from "../schema/index.js";
 
@@ -56,21 +57,9 @@ router
 	 */
 	.get(async (req, res, next) => {
 		try {
-			const data = await validator(
-				{
-					required: ["setting_id"],
-					additionalProperties: false,
-					properties: {
-						setting_id: {
-							type: "string",
-							minLength: 1,
-						},
-					},
-				},
-				{
-					setting_id: req.params.setting_id,
-				},
-			);
+			const data = await validator(paramSchemas.setting, {
+				setting_id: req.params.setting_id,
+			});
 			const row = await internalSetting.get(res.locals.access, {
 				id: data.setting_id,
 			});

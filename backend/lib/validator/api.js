@@ -1,16 +1,6 @@
-import net from "node:net";
-import Ajv from "ajv/dist/2020.js";
 import errs from "../error.js";
-
-const ajv = new Ajv({
-	verbose: true,
-	allErrors: true,
-	allowUnionTypes: true,
-	strict: false,
-	coerceTypes: true,
-});
-
-ajv.addFormat("ipv6", { type: "string", validate: (value) => net.isIPv6(value) });
+import { compileBody } from "./compile.js";
+import errorsText from "./errors-text.js";
 
 /**
  * @param {Object} schema
@@ -27,7 +17,7 @@ const apiValidator = async (schema, payload /*, description*/) => {
 		throw new errs.ValidationError("Payload is undefined");
 	}
 
-	const validate = ajv.compile(schema);
+	const validate = compileBody(schema);
 
 	const valid = validate(payload);
 
@@ -42,7 +32,7 @@ const apiValidator = async (schema, payload /*, description*/) => {
 			e.message = "must match pattern";
 		}
 	}
-	const message = ajv.errorsText(validate.errors);
+	const message = errorsText(validate.errors);
 	const err = new errs.ValidationError(message);
 	err.debug = { validationErrors: validate.errors, payload };
 	throw err;

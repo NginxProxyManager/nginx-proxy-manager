@@ -5,12 +5,13 @@ import "vitest/config";
 import { execFile } from "node:child_process";
 
 const runLocaleScripts = () => {
-	execFile("yarn", ["locale-compile"], (error, stdout, _stderr) => {
+	const runner = process.versions.bun ? "bun" : "yarn";
+	execFile(runner, ["run", "locale-compile"], (error, stdout, _stderr) => {
 		if (error) {
 			throw error;
 		}
 		console.log(stdout);
-		execFile("yarn", ["locale-sort"], (error, stdout, _stderr) => {
+		execFile(runner, ["run", "locale-sort"], (error, stdout, _stderr) => {
 			if (error) {
 				throw error;
 			}
@@ -25,7 +26,9 @@ export default defineConfig({
 		{
 			name: 'run-on-start',
 			configureServer(_server) {
-				runLocaleScripts();
+				if (!process.env.VITEST) {
+					runLocaleScripts();
+				}
 			},
 		},
 		{
@@ -59,7 +62,7 @@ export default defineConfig({
 		setupFiles: ["./vitest-setup.js"],
 		// Node 25+ has a built-in global localStorage (undefined without
 		// --localstorage-file) that shadows happy-dom's; turn it off.
-		execArgv: ["--no-experimental-webstorage"],
+		execArgv: process.versions.bun ? [] : ["--no-experimental-webstorage"],
 	},
 	assetsInclude: ["**/*.md", "**/*.png", "**/*.svg"],
 });

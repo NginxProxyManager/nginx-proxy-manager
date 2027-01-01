@@ -103,12 +103,9 @@ export default function createRateLimiter(options = {}) {
 
 	return (req, res, next) => {
 		// Bypass rate limiting in CI, test environments, or when explicitly disabled
-		if (
-			isCI() ||
-			process.env.CI === "true" ||
-			process.env.NODE_ENV === "test" ||
-			process.env.DISABLE_RATE_LIMIT === "true"
-		) {
+		// Destructured because the build of the production binary replaces `process.env.NODE_ENV` with a constant
+		const { CI, DISABLE_RATE_LIMIT, NODE_ENV } = process.env;
+		if (isCI() || CI === "true" || NODE_ENV === "test" || DISABLE_RATE_LIMIT === "true") {
 			return next();
 		}
 

@@ -1,4 +1,4 @@
-#!/usr/bin/node
+#!/usr/bin/env bun
 
 import SwaggerParser from "@apidevtools/swagger-parser";
 import chalk from "chalk";

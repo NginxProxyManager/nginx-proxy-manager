@@ -1,9 +1,4 @@
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import $RefParser from "@apidevtools/json-schema-ref-parser";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import loadSchema from "./load.js";
 
 let compiledSchema = null;
 
@@ -13,9 +8,7 @@ let compiledSchema = null;
  */
 const getCompiledSchema = async () => {
 	if (compiledSchema === null) {
-		compiledSchema = await $RefParser.dereference(`${__dirname}/swagger.json`, {
-			mutateInputSchema: false,
-		});
+		compiledSchema = await loadSchema();
 	}
 	return compiledSchema;
 };
@@ -43,4 +36,15 @@ const getValidationSchema = (path, method) => {
 	return null;
 };
 
-export { getCompiledSchema, getValidationSchema };
+/**
+ * @param   {Object} schema
+ * @returns {boolean} whether this is what getValidationSchema() returns for one of the operations
+ */
+const isRequestBodySchema = (schema) =>
+	Object.values(compiledSchema?.paths || {}).some((methods) =>
+		Object.values(methods).some(
+			(operation) => operation.requestBody?.content?.["application/json"]?.schema === schema,
+		),
+	);
+
+export { getCompiledSchema, getValidationSchema, isRequestBodySchema };
