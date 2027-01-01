@@ -1,6 +1,6 @@
-import gravatar from "gravatar";
 import _ from "lodash";
 import errs from "../lib/error.js";
+import { getGravatarUrl } from "../lib/helpers.js";
 import utils from "../lib/utils.js";
 import authModel from "../models/auth.js";
 import proxyHostModel from "../models/proxy_host.js";
@@ -13,7 +13,7 @@ const omissions = () => {
 	return ["is_deleted", "permissions.id", "permissions.user_id", "permissions.created_on", "permissions.modified_on"];
 };
 
-const DEFAULT_AVATAR = gravatar.url("admin@example.com", { default: "mm" });
+const DEFAULT_AVATAR = getGravatarUrl("admin@example.com");
 
 const internalUser = {
 	/**
@@ -36,7 +36,7 @@ const internalUser = {
 		}
 
 		await access.can("users:create", data);
-		data.avatar = gravatar.url(data.email, { default: "mm" });
+		data.avatar = getGravatarUrl(data.email);
 
 		let user = await userModel.query().insertAndFetch(data).then(utils.omitRow(omissions()));
 		if (auth) {
@@ -125,7 +125,7 @@ const internalUser = {
 					);
 				}
 
-				data.avatar = gravatar.url(data.email || user.email, { default: "mm" });
+				data.avatar = getGravatarUrl(data.email || user.email);
 				return userModel.query().patchAndFetchById(user.id, data).then(utils.omitRow(omissions()));
 			})
 			.then(() => {

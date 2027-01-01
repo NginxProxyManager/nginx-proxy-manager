@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import express from "express";
 import dnsPlugins from "../../certbot/dns-plugins.json" with { type: "json" };
 import internalCertificate from "../../internal/certificate.js";
@@ -323,7 +324,21 @@ router
 			const result = await internalCertificate.download(res.locals.access, {
 				id: Number.parseInt(req.params.certificate_id, 10),
 			});
-			res.status(200).download(result.fileName);
+			res.status(200).download(result.fileName, result.downloadName, (err) => {
+				// The zip holds private keys, so don't leave it behind whether or not the download worked
+				fs.unlink(result.fileName, (unlinkErr) => {
+					if (unlinkErr && unlinkErr.code !== "ENOENT") {
+						logger.warn(`Could not delete ${result.fileName}: ${unlinkErr.message}`);
+					}
+				});
+				if (err) {
+					debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+				}
+				// There is nobody left to send an error to when the client goes away
+				if (err && !res.headersSent && err.code !== "ECONNABORTED") {
+					next(err);
+				}
+			});
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
 			next(err);

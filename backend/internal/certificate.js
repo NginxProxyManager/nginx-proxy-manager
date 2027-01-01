@@ -1,16 +1,13 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
-import https from "node:https";
-import path from "path";
-import { ZipArchive } from "archiver";
+import os from "node:os";
+import path from "node:path";
 import _ from "lodash";
-import moment from "moment";
-import { ProxyAgent } from "proxy-agent";
-import tempWrite from "temp-write";
 import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { installPlugin } from "../lib/certbot.js";
 import { useLetsencryptServer, useLetsencryptStaging } from "../lib/config.js";
 import error from "../lib/error.js";
-import { getFirstDnsSubjectAltName, getSubjectCommonName } from "../lib/helpers.js";
+import { getFirstDnsSubjectAltName, getSubjectCommonName, parseOpenSslDate, toDbDateTime } from "../lib/helpers.js";
 import utils from "../lib/utils.js";
 import { debug, ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
@@ -184,12 +181,43 @@ const omissions = () => {
 	return ["is_deleted", "owner.is_deleted", "meta.dns_provider_credentials", "meta.certificate_key"];
 };
 
+/**
+ * Writes a new file that only the owner can read. A failed write doesn't leave part of a private key behind,
+ * but a file that was already there is left alone.
+ *
+ * @param   {string} filePath
+ * @param   {string|Buffer|Uint8Array} content
+ * @returns {Promise}
+ */
+const writePrivateFile = async (filePath, content) => {
+	try {
+		await fs.promises.writeFile(filePath, content, { mode: 0o600, flag: "wx" });
+	} catch (err) {
+		if (err?.code !== "EEXIST") {
+			await fs.promises.unlink(filePath).catch(() => {});
+		}
+		throw err;
+	}
+};
+
+/**
+ * Writes content to a uniquely named temporary file with restricted permissions.
+ *
+ * @param   {string|Buffer|Uint8Array} content
+ * @returns {Promise<string>}
+ */
+const writeTempFile = async (content) => {
+	const filePath = path.join(os.tmpdir(), `npm-${crypto.randomUUID()}`);
+	await writePrivateFile(filePath, content);
+	return filePath;
+};
+
 const internalCertificate = {
 	allowedSslFiles: ["certificate", "certificate_key", "intermediate_certificate"],
 	intervalTimeout: 1000 * 60 * 60, // 1 hour
 	interval: null,
 	intervalProcessing: false,
-	renewBeforeExpirationBy: [30, "days"],
+	renewBeforeExpirationDays: 30,
 
 	initTimer: () => {
 		logger.info("Let's Encrypt Renewal Timer initialized");
@@ -207,13 +235,13 @@ const internalCertificate = {
 	processExpiringHosts: () => {
 		if (!internalCertificate.intervalProcessing) {
 			internalCertificate.intervalProcessing = true;
-			logger.info(
-				`Renewing SSL certs expiring within ${internalCertificate.renewBeforeExpirationBy[0]} ${internalCertificate.renewBeforeExpirationBy[1]} ...`,
-			);
+			logger.info(`Renewing SSL certs expiring within ${internalCertificate.renewBeforeExpirationDays} days ...`);
 
-			const expirationThreshold = moment()
-				.add(internalCertificate.renewBeforeExpirationBy[0], internalCertificate.renewBeforeExpirationBy[1])
-				.format("YYYY-MM-DD HH:mm:ss");
+			const expirationThresholdDate = new Date();
+			expirationThresholdDate.setDate(
+				expirationThresholdDate.getDate() + internalCertificate.renewBeforeExpirationDays,
+			);
+			const expirationThreshold = toDbDateTime(expirationThresholdDate);
 
 			// Fetch all the letsencrypt certs from the db that will expire within the configured threshold
 			certificateModel
@@ -360,7 +388,7 @@ const internalCertificate = {
 					const savedRow = await certificateModel
 						.query()
 						.patchAndFetchById(certificate.id, {
-							expires_on: moment(certInfo.dates.to, "X").format("YYYY-MM-DD HH:mm:ss"),
+							expires_on: toDbDateTime(certInfo.dates.to),
 						})
 						.then(utils.omitRow(omissions()));
 
@@ -518,37 +546,35 @@ const internalCertificate = {
 				.map((fn) => fs.realpathSync(path.join(zipDirectory, fn)));
 
 			const downloadName = `npm-${data.id}-${Date.now()}.zip`;
-			const opName = `/tmp/${downloadName}`;
+			// Downloads can start in the same millisecond, so the file on disk needs a name of its own
+			const opName = path.join(os.tmpdir(), `npm-${data.id}-${crypto.randomUUID()}.zip`);
 
 			await internalCertificate.zipFiles(certFiles, opName);
 			debug(logger, "zip completed : ", opName);
 			return {
 				fileName: opName,
+				downloadName,
 			};
 		}
 		throw new error.ValidationError("Only Let'sEncrypt certificates can be downloaded");
 	},
 
 	/**
-	 * @param   {String}  source
-	 * @param   {String}  out
+	 * The zip holds private keys, so only the owner can read it, and it is never written over an existing file
+	 *
+	 * @param   {String[]}  source
+	 * @param   {String}    out
 	 * @returns {Promise}
 	 */
 	zipFiles: async (source, out) => {
-		const archive = new ZipArchive({ zlib: { level: 9 } });
-		const stream = fs.createWriteStream(out);
-
-		return new Promise((resolve, reject) => {
-			source.map((fl) => {
-				const fileName = path.basename(fl);
-				debug(logger, fl, "added to certificate zip");
-				archive.file(fl, { name: fileName });
-				return true;
-			});
-			archive.on("error", (err) => reject(err)).pipe(stream);
-			stream.on("close", () => resolve());
-			archive.finalize();
-		});
+		const entries = {};
+		for (const fl of source) {
+			const fileName = path.basename(fl);
+			debug(logger, fl, "added to certificate zip");
+			entries[fileName] = await fs.promises.readFile(fl);
+		}
+		const bytes = await new Bun.Archive(entries, { format: "zip" }).bytes();
+		await writePrivateFile(out, bytes);
 	},
 
 	/**
@@ -855,7 +881,7 @@ const internalCertificate = {
 
 		const certificate = await internalCertificate.update(access, {
 			id: data.id,
-			expires_on: moment(validations.certificate.dates.to, "X").format("YYYY-MM-DD HH:mm:ss"),
+			expires_on: toDbDateTime(validations.certificate.dates.to),
 			domain_names: validations.certificate.cn ? [validations.certificate.cn] : [],
 			meta: _.clone(meta), // Prevent the update method from changing this value that we'll use later
 		});
@@ -875,8 +901,8 @@ const internalCertificate = {
 	 * @returns {Promise}
 	 */
 	checkKeyMatchesCertificate: async (certificate, privateKey) => {
-		const certPath = await tempWrite(certificate);
-		const keyPath = await tempWrite(privateKey);
+		const certPath = await writeTempFile(certificate);
+		const keyPath = await writeTempFile(privateKey);
 		try {
 			const [certPub, keyPub] = await Promise.all([
 				utils.execFile("openssl", ["x509", "-in", certPath, "-pubkey", "-noout"]),
@@ -903,7 +929,7 @@ const internalCertificate = {
 	 * @param {String}  privateKey    This is the entire key contents as a string
 	 */
 	checkPrivateKey: async (privateKey) => {
-		const filepath = await tempWrite(privateKey);
+		const filepath = await writeTempFile(privateKey);
 		const failTimeout = setTimeout(() => {
 			throw new error.ValidationError(
 				"Result Validation Error: Validation timed out. This could be due to the key being passphrase-protected.",
@@ -933,7 +959,7 @@ const internalCertificate = {
 	 * @param {Boolean} [throwExpired]  Throw when the certificate is out of date
 	 */
 	getCertificateInfo: async (certificate, throwExpired) => {
-		const filepath = await tempWrite(certificate);
+		const filepath = await writeTempFile(certificate);
 		try {
 			const certData = await internalCertificate.getCertificateInfoFromFile(filepath, throwExpired);
 			fs.unlinkSync(filepath);
@@ -1007,7 +1033,7 @@ const internalCertificate = {
 				const match = regex.exec(str.trim());
 
 				if (match && typeof match[2] !== "undefined") {
-					const date = Number.parseInt(moment(match[2], "MMM DD HH:mm:ss YYYY z").format("X"), 10);
+					const date = parseOpenSslDate(match[2]);
 
 					if (match[1].toLowerCase() === "notbefore") {
 						validFrom = date;
@@ -1022,7 +1048,7 @@ const internalCertificate = {
 				throw new error.ValidationError(`Could not determine dates from certificate: ${result}`);
 			}
 
-			if (throw_expired && validTo < Number.parseInt(moment().format("X"), 10)) {
+			if (throw_expired && validTo < Math.floor(Date.now() / 1000)) {
 				throw new error.ValidationError("Certificate has expired");
 			}
 
@@ -1216,7 +1242,7 @@ const internalCertificate = {
 			);
 
 			const updatedCertificate = await certificateModel.query().patchAndFetchById(certificate.id, {
-				expires_on: moment(certInfo.dates.to, "X").format("YYYY-MM-DD HH:mm:ss"),
+				expires_on: toDbDateTime(certInfo.dates.to),
 			});
 
 			// Add to audit log
@@ -1515,61 +1541,45 @@ const internalCertificate = {
 
 	performTestForDomain: async (domain) => {
 		logger.info(`Testing http challenge for ${domain}`);
-		const agent = new ProxyAgent();
 		const url = `http://${domain}/.well-known/acme-challenge/test-challenge`;
 		const formBody = `method=G&url=${encodeURI(url)}&bodytype=T&requestbody=&headername=User-Agent&headervalue=None&locationid=1&ch=false&cc=false`;
-		const options = {
-			method: "POST",
-			headers: {
-				"User-Agent": "Mozilla/5.0",
-				"Content-Type": "application/x-www-form-urlencoded",
-				"Content-Length": Buffer.byteLength(formBody),
-			},
-			agent,
-		};
 
-		const result = await new Promise((resolve) => {
-			const req = https.request("https://www.site24x7.com/tools/restapi-tester", options, (res) => {
-				let responseBody = "";
-
-				res.on("data", (chunk) => {
-					responseBody = responseBody + chunk;
-				});
-
-				res.on("end", () => {
-					try {
-						const parsedBody = JSON.parse(`${responseBody}`);
-						if (res.statusCode !== 200) {
-							logger.warn(
-								`Failed to test HTTP challenge for domain ${domain} because HTTP status code ${res.statusCode} was returned: ${parsedBody.message}`,
-							);
-							resolve(undefined);
-						} else {
-							resolve(parsedBody);
-						}
-					} catch (err) {
-						if (res.statusCode !== 200) {
-							logger.warn(
-								`Failed to test HTTP challenge for domain ${domain} because HTTP status code ${res.statusCode} was returned`,
-							);
-						} else {
-							logger.warn(
-								`Failed to test HTTP challenge for domain ${domain} because response failed to be parsed: ${err.message}`,
-							);
-						}
-						resolve(undefined);
-					}
-				});
+		let result;
+		try {
+			const res = await fetch("https://www.site24x7.com/tools/restapi-tester", {
+				method: "POST",
+				headers: {
+					"User-Agent": "Mozilla/5.0",
+					"Content-Type": "application/x-www-form-urlencoded",
+				},
+				body: formBody,
+				// It can take over 30 seconds to answer. The API request itself gives up after a minute.
+				signal: AbortSignal.timeout(60000),
 			});
-
-			// Make sure to write the request body.
-			req.write(formBody);
-			req.end();
-			req.on("error", (e) => {
-				logger.warn(`Failed to test HTTP challenge for domain ${domain}`, e);
-				resolve(undefined);
-			});
-		});
+			const responseBody = await res.text();
+			try {
+				const parsedBody = JSON.parse(responseBody);
+				if (res.status !== 200) {
+					logger.warn(
+						`Failed to test HTTP challenge for domain ${domain} because HTTP status code ${res.status} was returned: ${parsedBody.message}`,
+					);
+				} else {
+					result = parsedBody;
+				}
+			} catch (err) {
+				if (res.status !== 200) {
+					logger.warn(
+						`Failed to test HTTP challenge for domain ${domain} because HTTP status code ${res.status} was returned`,
+					);
+				} else {
+					logger.warn(
+						`Failed to test HTTP challenge for domain ${domain} because response failed to be parsed: ${err.message}`,
+					);
+				}
+			}
+		} catch (e) {
+			logger.warn(`Failed to test HTTP challenge for domain ${domain}`, e);
+		}
 
 		if (!result) {
 			// Some error occurred while trying to get the data
