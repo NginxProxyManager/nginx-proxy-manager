@@ -1,6 +1,8 @@
 import express from "express";
 import internal2FA from "../internal/2fa.js";
+import internalToken from "../internal/token.js";
 import internalUser from "../internal/user.js";
+import internalWebauthn from "../internal/webauthn.js";
 import Access from "../lib/access.js";
 import { isCI } from "../lib/config.js";
 import errs from "../lib/error.js";
@@ -88,9 +90,35 @@ router
 				}
 			}
 
-			const payload = await apiValidator(getValidationSchema("/users", "post"), body);
+			const { passkey, ...payload } = await apiValidator(getValidationSchema("/users", "post"), body);
+
+			// Verified before the user is created: a passkey that fails must not leave behind an admin
+			// that nobody can sign in as, with setup already complete.
+			let verifiedPasskey = null;
+			if (passkey) {
+				if (setup) {
+					throw new errs.ValidationError("A passkey can only be supplied when creating the first user");
+				}
+				verifiedPasskey = await internalWebauthn.verifySetup(
+					passkey.challenge_token,
+					JSON.parse(passkey.credential),
+					req,
+				);
+			}
+
 			const user = await internalUser.create(res.locals.access, payload);
-			res.status(201).send(user);
+
+			if (verifiedPasskey) {
+				await internalWebauthn.store(user.id, verifiedPasskey, passkey.friendly_name);
+			}
+
+			if (!setup) {
+				// In setup mode, include a token so the frontend can authenticate immediately
+				const tokenResult = await internalToken.getTokenFromUser(user);
+				res.status(201).send({ ...user, token: tokenResult.token, expires: tokenResult.expires });
+			} else {
+				res.status(201).send(user);
+			}
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
 			next(err);
@@ -122,6 +150,36 @@ router
 		}
 
 		next(new errs.ItemNotFoundError());
+	});
+
+/**
+ * Passkey options for the first user
+ *
+ * /api/users/setup/passkey/options
+ */
+router
+	.route("/setup/passkey/options")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+
+	/**
+	 * POST /api/users/setup/passkey/options
+	 *
+	 * Generate passkey registration options for the first user. Only available in setup mode.
+	 */
+	.post(async (req, res, next) => {
+		try {
+			if (await isSetup()) {
+				throw new errs.PermissionError();
+			}
+			const data = await apiValidator(getValidationSchema("/users/setup/passkey/options", "post"), req.body);
+			const result = await internalWebauthn.generateSetupOptions(data, req);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
 	});
 
 /**
@@ -232,6 +290,24 @@ router
 			const payload = await apiValidator(getValidationSchema("/users/{userID}/auth", "put"), req.body);
 			payload.id = req.params.user_id;
 			const result = await internalUser.setPassword(res.locals.access, payload);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	})
+
+	/**
+	 * DELETE /api/users/123/auth
+	 *
+	 * Remove password for a user (requires passkey as alternative auth)
+	 */
+	.delete(async (req, res, next) => {
+		try {
+			const result = await internalUser.removePassword(res.locals.access, {
+				id: req.params.user_id,
+				current: req.body?.current,
+			});
 			res.status(200).send(result);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
@@ -415,6 +491,150 @@ router
 			);
 			const result = await internal2FA.regenerateBackupCodes(res.locals.access, req.params.user_id, code);
 			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	});
+
+/**
+ * User passkeys
+ *
+ * /api/users/123/passkeys
+ */
+router
+	.route("/:user_id/passkeys")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+	.all(jwtdecode())
+	.all(userIdFromMe)
+
+	/**
+	 * GET /api/users/123/passkeys
+	 *
+	 * List user's registered passkeys
+	 */
+	.get(async (req, res, next) => {
+		try {
+			const result = await internalWebauthn.list(res.locals.access, req.params.user_id);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	});
+
+/**
+ * User passkey registration options
+ *
+ * /api/users/123/passkeys/register/options
+ */
+router
+	.route("/:user_id/passkeys/register/options")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+	.all(jwtdecode())
+	.all(userIdFromMe)
+
+	/**
+	 * POST /api/users/123/passkeys/register/options
+	 *
+	 * Generate passkey registration options
+	 */
+	.post(async (req, res, next) => {
+		try {
+			const result = await internalWebauthn.generateRegOptions(res.locals.access, req.params.user_id, req);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	});
+
+/**
+ * User passkey registration verify
+ *
+ * /api/users/123/passkeys/register/verify
+ */
+router
+	.route("/:user_id/passkeys/register/verify")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+	.all(jwtdecode())
+	.all(userIdFromMe)
+
+	/**
+	 * POST /api/users/123/passkeys/register/verify
+	 *
+	 * Verify passkey registration
+	 */
+	.post(async (req, res, next) => {
+		try {
+			const credential = JSON.parse(req.body.credential);
+			const result = await internalWebauthn.verifyRegistration(
+				res.locals.access,
+				req.params.user_id,
+				req.body.challenge_token,
+				credential,
+				req.body.friendly_name || "",
+				req,
+			);
+			res.status(201).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	});
+
+/**
+ * Specific user passkey
+ *
+ * /api/users/123/passkeys/456
+ */
+router
+	.route("/:user_id/passkeys/:passkey_id")
+	.options((_, res) => {
+		res.sendStatus(204);
+	})
+	.all(jwtdecode())
+	.all(userIdFromMe)
+
+	/**
+	 * PUT /api/users/123/passkeys/456
+	 *
+	 * Rename a passkey
+	 */
+	.put(async (req, res, next) => {
+		try {
+			const result = await internalWebauthn.rename(
+				res.locals.access,
+				req.params.user_id,
+				Number.parseInt(req.params.passkey_id, 10),
+				req.body.friendly_name,
+			);
+			res.status(200).send(result);
+		} catch (err) {
+			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
+			next(err);
+		}
+	})
+
+	/**
+	 * DELETE /api/users/123/passkeys/456
+	 *
+	 * Delete a passkey
+	 */
+	.delete(async (req, res, next) => {
+		try {
+			await internalWebauthn.remove(
+				res.locals.access,
+				req.params.user_id,
+				Number.parseInt(req.params.passkey_id, 10),
+			);
+			res.status(200).send(true);
 		} catch (err) {
 			debug(logger, `${req.method.toUpperCase()} ${req.path}: ${err}`);
 			next(err);

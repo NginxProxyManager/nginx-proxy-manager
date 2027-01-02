@@ -500,6 +500,12 @@
 	"login.2fa-verify": {
 		"defaultMessage": "Verificar"
 	},
+	"login.or": {
+		"defaultMessage": "ou"
+	},
+	"login.passkey-sign-in": {
+		"defaultMessage": "Entrar com Chave de Acesso"
+	},
 	"login.title": {
 		"defaultMessage": "Acesse sua conta"
 	},
@@ -632,6 +638,39 @@
 	"options": {
 		"defaultMessage": "Opções"
 	},
+	"passkey.backed-up": {
+		"defaultMessage": "Com Backup"
+	},
+	"passkey.delete": {
+		"defaultMessage": "Excluir"
+	},
+	"passkey.delete-confirm": {
+		"defaultMessage": "Tem certeza de que deseja excluir esta chave de acesso? Você não poderá mais usá-la para entrar."
+	},
+	"passkey.device-type.multi": {
+		"defaultMessage": "Vários Dispositivos"
+	},
+	"passkey.device-type.single": {
+		"defaultMessage": "Dispositivo Único"
+	},
+	"passkey.friendly-name": {
+		"defaultMessage": "Nome da Chave de Acesso"
+	},
+	"passkey.no-passkeys": {
+		"defaultMessage": "Nenhuma chave de acesso registrada"
+	},
+	"passkey.no-passkeys-description": {
+		"defaultMessage": "Registre uma chave de acesso para entrar sem senha."
+	},
+	"passkey.register": {
+		"defaultMessage": "Registrar Nova Chave de Acesso"
+	},
+	"passkey.rename": {
+		"defaultMessage": "Renomear"
+	},
+	"passkey.title": {
+		"defaultMessage": "Chaves de Acesso"
+	},
 	"password": {
 		"defaultMessage": "Senha"
 	},
@@ -758,6 +797,21 @@
 	"settings.default-site.redirect": {
 		"defaultMessage": "Redirecionar"
 	},
+	"setup.choose-auth-method": {
+		"defaultMessage": "Escolha como proteger sua conta."
+	},
+	"setup.create-with-passkey": {
+		"defaultMessage": "Configurar com Chave de Acesso"
+	},
+	"setup.create-with-password": {
+		"defaultMessage": "Configurar com Senha"
+	},
+	"setup.next": {
+		"defaultMessage": "Avançar"
+	},
+	"setup.passkey-not-created": {
+		"defaultMessage": "Sua chave de acesso não foi criada. Tente novamente ou configure com uma senha."
+	},
 	"setup.preamble": {
 		"defaultMessage": "Para começar, crie sua conta de administrador."
 	},
@@ -829,6 +883,12 @@
 	},
 	"user.nickname": {
 		"defaultMessage": "Apelido"
+	},
+	"user.passkeys": {
+		"defaultMessage": "Chaves de Acesso"
+	},
+	"user.remove-password": {
+		"defaultMessage": "Remover Senha"
 	},
 	"user.set-password": {
 		"defaultMessage": "Definir Senha"

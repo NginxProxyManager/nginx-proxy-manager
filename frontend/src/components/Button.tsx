@@ -1,5 +1,5 @@
 import cn from "classnames";
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 
 interface Props {
 	children: ReactNode;
@@ -25,11 +25,13 @@ interface Props {
 		| "teal"
 		| "cyan";
 	onClick?: () => void;
+	onMouseDown?: MouseEventHandler<HTMLButtonElement>;
 }
 function Button({
 	children,
 	className,
 	onClick,
+	onMouseDown,
 	type,
 	actionType,
 	variant,
@@ -55,7 +57,13 @@ function Button({
 	);
 
 	return (
-		<button type={type || "button"} className={cns} onClick={myOnClick} disabled={disabled}>
+		<button
+			type={type || "button"}
+			className={cns}
+			onClick={myOnClick}
+			onMouseDown={onMouseDown}
+			disabled={disabled}
+		>
 			{children}
 		</button>
 	);
