@@ -140,9 +140,12 @@ const internalStream = {
 					thisData,
 				);
 
+				// streams aren't routed by domain name so don't store domain names in the DB
+				const data_no_domains = _.omit(thisData, ["domain_names"]);
+
 				return streamModel
 					.query()
-					.patchAndFetchById(row.id, thisData)
+					.patchAndFetchById(row.id, data_no_domains)
 					.then(utils.omitRow(omissions()))
 					.then((saved_row) => {
 						// Add to audit log
