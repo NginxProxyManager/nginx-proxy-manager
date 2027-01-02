@@ -44,7 +44,8 @@ const useSetProxyHost = () => {
 	return useMutation({
 		mutationFn: (values: ProxyHost) => (values.id ? updateProxyHost(values) : createProxyHost(values)),
 		onMutate: (values: ProxyHost) => {
-			if (!values.id) {
+			// A certificate request is not persisted host data; wait for the assigned id.
+			if (!values.id || typeof values.certificateId !== "number") {
 				return;
 			}
 			const previousObject = queryClient.getQueryData(["proxy-host", values.id]);
@@ -54,8 +55,11 @@ const useSetProxyHost = () => {
 			}));
 			return () => queryClient.setQueryData(["proxy-host", values.id], previousObject);
 		},
-		onError: (_, __, rollback: any) => rollback(),
-		onSuccess: async ({ id }: ProxyHost) => {
+		onError: (_, __, rollback: any) => rollback?.(),
+		onSuccess: async (host: ProxyHost) => {
+			const { id } = host;
+			// The editor can reopen before the invalidated query finishes fetching.
+			queryClient.setQueryData(["proxy-host", id], host);
 			queryClient.invalidateQueries({ queryKey: ["proxy-host", id] });
 			queryClient.invalidateQueries({ queryKey: ["proxy-hosts"] });
 			queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
