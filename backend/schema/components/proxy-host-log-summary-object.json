@@ -1,0 +1,98 @@
+{
+	"type": "object",
+	"description": "Statistics summary for a proxy host's access log",
+	"required": [
+		"host_id",
+		"period",
+		"status_codes",
+		"top_paths",
+		"top_clients",
+		"access_log_size_bytes",
+		"error_log_size_bytes"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"host_id": {
+			"type": "integer",
+			"description": "The ID of the Proxy Host",
+			"example": 1
+		},
+		"period": {
+			"type": "string",
+			"description": "The period covered by the summary",
+			"example": "last_1000_lines"
+		},
+		"status_codes": {
+			"type": "object",
+			"description": "Count of requests per HTTP status code",
+			"additionalProperties": {
+				"type": "integer"
+			},
+			"example": {
+				"200": 850,
+				"304": 120,
+				"404": 30
+			}
+		},
+		"top_paths": {
+			"type": "array",
+			"description": "Top 10 most requested paths",
+			"example": [
+				{
+					"path": "/api/endpoint",
+					"count": 42
+				}
+			],
+			"items": {
+				"type": "object",
+				"required": ["path", "count"],
+				"additionalProperties": false,
+				"properties": {
+					"path": {
+						"type": "string",
+						"example": "/api/endpoint"
+					},
+					"count": {
+						"type": "integer",
+						"example": 42
+					}
+				}
+			}
+		},
+		"top_clients": {
+			"type": "array",
+			"description": "Top 10 clients by request count",
+			"example": [
+				{
+					"client": "192.168.1.10",
+					"count": 150
+				}
+			],
+			"items": {
+				"type": "object",
+				"required": ["client", "count"],
+				"additionalProperties": false,
+				"properties": {
+					"client": {
+						"type": "string",
+						"example": "192.168.1.10"
+					},
+					"count": {
+						"type": "integer",
+						"example": 150
+					}
+				}
+			}
+		},
+		"access_log_size_bytes": {
+			"type": "integer",
+			"description": "Size in bytes of the access log file",
+			"example": 102400
+		},
+		"error_log_size_bytes": {
+			"type": "integer",
+			"description": "Size in bytes of the error log file",
+			"example": 2048
+		}
+	}
+}

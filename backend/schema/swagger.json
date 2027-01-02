@@ -189,6 +189,11 @@
 				"$ref": "./paths/nginx/proxy-hosts/hostID/disable/post.json"
 			}
 		},
+		"/nginx/proxy-hosts/{hostID}/logs/summary": {
+			"get": {
+				"$ref": "./paths/nginx/proxy-hosts/hostID/logs/summary/get.json"
+			}
+		},
 		"/nginx/redirection-hosts": {
 			"get": {
 				"$ref": "./paths/nginx/redirection-hosts/get.json"
