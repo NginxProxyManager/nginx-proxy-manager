@@ -65,7 +65,7 @@ describe("mounted HTTP certificate modal", () => {
 			showHTTPCertificateModal();
 		});
 		const select = await screen.findByLabelText("Key Type");
-		expect(select).toHaveValue("ecdsa256");
+		expect(select).toHaveValue("ecdsa384");
 		expect(Array.from((select as HTMLSelectElement).options, (option) => option.value)).toEqual([
 			"rsa2048",
 			"rsa3072",
@@ -73,7 +73,7 @@ describe("mounted HTTP certificate modal", () => {
 			"ecdsa256",
 			"ecdsa384",
 		]);
-		fireEvent.change(select, { target: { value: "ecdsa384" } });
+		fireEvent.change(select, { target: { value: "rsa4096" } });
 		const input = screen.getByRole("combobox", { expanded: false });
 		fireEvent.change(input, { target: { value: "test.example" } });
 		fireEvent.keyDown(input, { key: "Enter", code: "Enter", keyCode: 13 });
@@ -81,7 +81,7 @@ describe("mounted HTTP certificate modal", () => {
 		await waitFor(() => expect(fetchMock).toHaveBeenCalled());
 		expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
 			domain_names: ["test.example"],
-			meta: { key_type: "ecdsa384" },
+			meta: { key_type: "rsa4096" },
 		});
 	});
 });

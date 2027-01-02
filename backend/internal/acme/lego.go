@@ -166,16 +166,17 @@ func newClient(user *accountUser, directory string) (*lego.Client, error) {
 	return lego.NewClient(cfg)
 }
 
-// certKeyTypes only holds sizes that Let's Encrypt will sign.
+// certKeyTypes only holds sizes that Let's Encrypt will sign. Names without a
+// size use the sizes Let's Encrypt recommends.
 var certKeyTypes = map[string]certcrypto.KeyType{
-	"rsa":      certcrypto.RSA2048,
+	"rsa":      certcrypto.RSA3072,
 	"rsa2048":  certcrypto.RSA2048,
 	"rsa3072":  certcrypto.RSA3072,
 	"rsa4096":  certcrypto.RSA4096,
-	"ecdsa":    certcrypto.EC256,
+	"ecdsa":    certcrypto.EC384,
 	"ecdsa256": certcrypto.EC256,
 	"ecdsa384": certcrypto.EC384,
-	"ec":       certcrypto.EC256,
+	"ec":       certcrypto.EC384,
 	"p256":     certcrypto.EC256,
 	"p384":     certcrypto.EC384,
 }
@@ -190,7 +191,7 @@ func certKeyType(keyType string) certcrypto.KeyType {
 	if kt, ok := certKeyTypes[normalizeKeyType(keyType)]; ok {
 		return kt
 	}
-	return certcrypto.RSA2048
+	return certcrypto.EC384
 }
 
 func normalizeKeyType(keyType string) string {

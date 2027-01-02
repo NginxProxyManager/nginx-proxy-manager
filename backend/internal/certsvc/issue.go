@@ -47,11 +47,15 @@ func issue(ctx context.Context, row *model.Certificate, email string, renewal bo
 	if dns {
 		dnsName = provider
 	}
+	keyType := metaString(row.Meta, "key_type")
+	if renewal {
+		keyType = renewalKeyType(row.ID, keyType)
+	}
 	slog.Info("requesting certificate", "id", row.ID, "domains", stringsJoin(domains), "dns", dnsName)
 	material, err := acme.Client.Obtain(ctx, acme.ObtainRequest{
 		Email:        email,
 		Domains:      domains,
-		KeyType:      metaString(row.Meta, "key_type"),
+		KeyType:      keyType,
 		DNSProvider:  dnsName,
 		Credentials:  creds,
 		Propagation:  prop,

@@ -74,9 +74,9 @@
 				},
 				"key_type": {
 					"type": "string",
-					"description": "`rsa` is the same as `rsa2048` and `ecdsa` is the same as `ecdsa256`",
+					"description": "For new certificates `rsa` is the same as `rsa3072` and `ecdsa` is the same as `ecdsa384`. Renewing a certificate with either of these, or with no key type, keeps the type and size of its current key.",
 					"enum": ["rsa", "rsa2048", "rsa3072", "rsa4096", "ecdsa", "ecdsa256", "ecdsa384"],
-					"default": "rsa"
+					"default": "ecdsa384"
 				}
 			},
 			"example": {

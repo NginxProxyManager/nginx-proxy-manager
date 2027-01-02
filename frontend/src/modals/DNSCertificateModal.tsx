@@ -47,7 +47,7 @@ const DNSCertificateModal = EasyModal.create(({ visible, remove }: InnerModalPro
 					provider: "letsencrypt",
 					meta: {
 						dnsChallenge: true,
-						keyType: "ecdsa256",
+						keyType: "ecdsa384",
 					},
 				} as any
 			}
