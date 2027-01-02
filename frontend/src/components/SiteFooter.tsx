@@ -1,17 +1,10 @@
 import { useCheckVersion, useHealth } from "src/hooks";
 import { T } from "src/locale";
+import { formatVersion, getReleaseUrl } from "src/modules/Version";
 
 export function SiteFooter() {
 	const health = useHealth();
 	const { data: versionData } = useCheckVersion();
-
-	const getVersion = () => {
-		if (!health.data) {
-			return "";
-		}
-		const v = health.data.version;
-		return `v${v.major}.${v.minor}.${v.revision}`;
-	};
 
 	return (
 		<footer className="footer d-print-none py-3">
@@ -47,13 +40,13 @@ export function SiteFooter() {
 							</li>
 							<li className="list-inline-item">
 								<a
-									href={`https://github.com/NginxProxyManager/nginx-proxy-manager/releases/tag/${getVersion()}`}
+									href={getReleaseUrl(health.data?.version)}
 									className="link-secondary"
 									target="_blank"
 									rel="noopener"
 								>
 									{" "}
-									{getVersion()}{" "}
+									{formatVersion(health.data?.version)}{" "}
 								</a>
 							</li>
 							{versionData?.updateAvailable && versionData?.latest && (

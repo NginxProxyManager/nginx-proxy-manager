@@ -6,6 +6,7 @@ import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
 import { validateEmail, validateString } from "src/modules/Validations";
+import { formatVersion } from "src/modules/Version";
 import styles from "./index.module.css";
 
 function TwoFactorForm() {
@@ -170,14 +171,6 @@ export default function Login() {
 	const { twoFactorChallenge } = useAuthState();
 	const health = useHealth();
 
-	const getVersion = () => {
-		if (!health.data) {
-			return "";
-		}
-		const v = health.data.version;
-		return `v${v.major}.${v.minor}.${v.revision}`;
-	};
-
 	return (
 		<Page className="page page-center">
 			<div className="container container-tight py-4">
@@ -195,7 +188,7 @@ export default function Login() {
 				<div className="card card-md">
 					<div className="card-body">{twoFactorChallenge ? <TwoFactorForm /> : <LoginForm />}</div>
 				</div>
-				<div className="text-center text-secondary mt-3">{getVersion()}</div>
+				<div className="text-center text-secondary mt-3">{formatVersion(health.data?.version)}</div>
 			</div>
 		</Page>
 	);

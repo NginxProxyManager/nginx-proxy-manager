@@ -1,5 +1,6 @@
 import https from "node:https";
 import { ProxyAgent } from "proxy-agent";
+import { parseVersion } from "../lib/version.js";
 import { debug, remoteVersion as logger } from "../logger.js";
 import pjson from "../package.json" with { type: "json" };
 
@@ -29,8 +30,8 @@ const internalRemoteVersion = {
 		}
 
 		const latestVersion = internalRemoteVersion.last_result.tag_name;
-		const version = pjson.version.split("-").shift().split(".");
-		const currentVersion = `v${version[0]}.${version[1]}.${version[2]}`;
+		const { major, minor, revision } = parseVersion(pjson.version);
+		const currentVersion = `v${major}.${minor}.${revision}`;
 		return {
 			current: currentVersion,
 			latest: latestVersion,
@@ -71,6 +72,9 @@ const internalRemoteVersion = {
 		const latestParts = cleanLatest.split(".").map(Number);
 
 		for (let i = 0; i < Math.max(currentParts.length, latestParts.length); i++) {
+			// Development builds use "x" as a placeholder, there's nothing to compare from here on
+			if (Number.isNaN(currentParts[i])) return false;
+
 			const curr = currentParts[i] || 0;
 			const lat = latestParts[i] || 0;
 
