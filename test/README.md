@@ -9,6 +9,7 @@ configuration generator, including a custom location. A synthetic HTTPS upstream
 checks that the forwarded Host matches Origin and Referer, and echoes the request
 method, path and body. Coverage includes HTTP and HTTPS, explicit default and
 nonstandard ports, mixed-case names, IPv6 authorities, and HTTP/1.0 without Host.
+It also checks that an asset response that sets a cookie is never served from the cache.
 All test traffic and published Docker ports use loopback; the container and its
 anonymous volumes are removed on completion.
 
