@@ -86,8 +86,14 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "기본 인증 필요 없음"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "메모"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 또는 192.168.1.0/24 또는 2001:0db8::/32"
+	},
+	"access-list.rule-source.placeholder-note": {
+		"defaultMessage": "예: \"집\" 또는 \"사무실\""
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "조건 중 하나라도 충족"

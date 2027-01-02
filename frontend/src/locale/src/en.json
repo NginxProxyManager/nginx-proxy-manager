@@ -86,8 +86,14 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "No basic auth required"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "Note"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 or 192.168.1.0/24 or 2001:0db8::/32"
+	},
+	"access-list.rule-source.placeholder-note": {
+		"defaultMessage": "E.g. \"Home\" or \"Office\""
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "Satisfy Any"

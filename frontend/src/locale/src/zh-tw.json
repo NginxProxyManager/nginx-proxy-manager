@@ -86,8 +86,14 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "不需要基本驗證"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "備註"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 或 192.168.1.0/24 或 2001:0db8::/32"
+	},
+	"access-list.rule-source.placeholder-note": {
+		"defaultMessage": "例如：「家裡」或「辦公室」"
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "符合任一條件即可"

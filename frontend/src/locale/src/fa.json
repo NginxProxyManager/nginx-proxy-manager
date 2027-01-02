@@ -80,8 +80,14 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "بدون نیاز به احراز هویت پایه (Basic Auth)"
 	},
+	"access-list.rule-note": {
+		"defaultMessage": "یادداشت"
+	},
 	"access-list.rule-source.placeholder": {
 		"defaultMessage": "192.168.1.100 یا 192.168.1.0/24 یا 2001:0db8::/32"
+	},
+	"access-list.rule-source.placeholder-note": {
+		"defaultMessage": "مثلاً «خانه» یا «دفتر»"
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "کافی بودن یکی از شرایط"
