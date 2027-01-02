@@ -38,7 +38,7 @@ process_folder () {
 	done
 
 	# ensure the files are still owned by the npm user
-	chown -R "$PUID:$PGID" "$1"
+	chown_npm "$1"
 }
 
 process_folder /etc/nginx/conf.d
