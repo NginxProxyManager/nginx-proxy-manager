@@ -386,6 +386,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Имена пользователей для авторизации должны быть уникальными"
 	},
+	"error.integer": {
+		"defaultMessage": "Должно быть целым числом"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Неверный адрес эл. почты или пароль"
 	},

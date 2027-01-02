@@ -10,6 +10,7 @@ docker pull "${TESTING_IMAGE}"
 echo -e "${BLUE}❯ ${CYAN}Testing backend ...${RESET}"
 docker run --rm \
 	-v "$(pwd)/backend:/app" \
+	-v "$(pwd)/docker/rootfs:/docker/rootfs:ro" \
 	-w /app \
 	"${TESTING_IMAGE}" \
 	sh -c 'yarn install && yarn lint . && yarn test && rm -rf node_modules'

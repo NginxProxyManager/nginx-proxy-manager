@@ -311,6 +311,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "Ní mór d’ainmneacha úsáideora údaraithe a bheith uathúil"
 	},
+	"error.integer": {
+		"defaultMessage": "Ní mór gur slánuimhir é"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "Ríomhphost nó pasfhocal neamhbhailí"
 	},

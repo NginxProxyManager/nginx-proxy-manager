@@ -389,6 +389,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "نام‌های کاربری بخش احراز هویت باید یکتا باشند."
 	},
+	"error.integer": {
+		"defaultMessage": "باید یک عدد صحیح باشد"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "ایمیل یا رمز عبور نامعتبر است"
 	},

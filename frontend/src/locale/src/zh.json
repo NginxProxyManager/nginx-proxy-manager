@@ -314,6 +314,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "授权用户名必须唯一"
 	},
+	"error.integer": {
+		"defaultMessage": "必须为整数"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "无效的邮箱或密码"
 	},

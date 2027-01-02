@@ -401,6 +401,9 @@
 	"error.access.duplicate-usernames": {
 		"defaultMessage": "驗證帳號的使用者名稱不可重複"
 	},
+	"error.integer": {
+		"defaultMessage": "必須為整數"
+	},
 	"error.invalid-auth": {
 		"defaultMessage": "電子郵件地址或密碼無效"
 	},
