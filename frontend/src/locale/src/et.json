@@ -140,6 +140,12 @@
 	"action.renew": {
 		"defaultMessage": "Uuenda"
 	},
+	"action.retry": {
+		"defaultMessage": "Proovi uuesti"
+	},
+	"action.stats": {
+		"defaultMessage": "Statistika"
+	},
 	"action.view-details": {
 		"defaultMessage": "Vaata üksikasju"
 	},
@@ -451,6 +457,9 @@
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protokollid"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Liiklusstatistika"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Websocketi tugi"
@@ -769,6 +778,36 @@
 	},
 	"ssl-certificate": {
 		"defaultMessage": "SSL-sertifikaat"
+	},
+	"stats.all-hosts": {
+		"defaultMessage": "Kõik hostid"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Hostita päringud"
+	},
+	"stats.off": {
+		"defaultMessage": "See aruanne on välja lülitatud. Sisselülitamisel loeb GoAccess selle koostamiseks kõigi nende hostide ligipääsulogisid."
+	},
+	"stats.open": {
+		"defaultMessage": "Ava uuel vahekaardil"
+	},
+	"stats.rebuild": {
+		"defaultMessage": "Koosta uuesti"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "See kustutab selle aruande statistika ja koostab selle uuesti alles hoitud juurdepääsulogidest, ka roteeritud logidest, kui \"Kaasa roteeritud logid\" on märgitud. Kõik neist logidest vanem läheb kaotsi."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Aruannet koostatakse uuesti…"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Kaasa roteeritud logid"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Loetakse aruande koostamisel. Et lisada need aruandesse, millel on juba statistika, koosta see uuesti."
+	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Roteeritud logid lähevad aruannetesse, mis koostatakse nüüdsest. Et lisada need aruandesse, millel on juba statistika, kasuta sellel nuppu \"Koosta uuesti\"."
 	},
 	"stream": {
 		"defaultMessage": "Voog"

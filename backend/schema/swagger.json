@@ -85,6 +85,27 @@
 				"$ref": "./paths/audit-log/id/get.json"
 			}
 		},
+		"/stats": {
+			"get": {
+				"$ref": "./paths/stats/get.json"
+			},
+			"put": {
+				"$ref": "./paths/stats/put.json"
+			},
+			"post": {
+				"$ref": "./paths/stats/post.json"
+			}
+		},
+		"/stats/{report}": {
+			"get": {
+				"$ref": "./paths/stats/report/get.json"
+			}
+		},
+		"/stats/{report}/rebuild": {
+			"post": {
+				"$ref": "./paths/stats/report/rebuild/post.json"
+			}
+		},
 		"/logs/sources": {
 			"get": {
 				"$ref": "./paths/logs/sources/get.json"

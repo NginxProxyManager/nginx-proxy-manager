@@ -1,0 +1,50 @@
+{
+	"operationId": "getStats",
+	"summary": "Get the reports of the Stats page",
+	"description": "The reports over several logs that are switched on, and the proxy hosts that have a report of their own. A report is opened at `/stats/<name or host id>/` with a ticket from `POST /stats`.",
+	"tags": [
+		"reports"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"reports": [
+									"proxy",
+									"fallback"
+								],
+								"rotated": false,
+								"empty": [
+									"fallback"
+								],
+								"hosts": [
+									{
+										"id": 1,
+										"domain_names": [
+											"example.com"
+										],
+										"empty": false
+									}
+								]
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../components/stats-object.json"
+					}
+				}
+			}
+		}
+	}
+}

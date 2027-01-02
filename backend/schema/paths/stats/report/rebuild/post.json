@@ -1,0 +1,79 @@
+{
+	"operationId": "rebuildStats",
+	"summary": "Build a stats report again from the logs",
+	"description": "Deletes the statistics of the report and has GoAccess read its access logs again, the rotated ones too when they are switched on. Statistics older than the oldest log kept are lost. The report has to be switched on. The GoAccess container takes the request within seconds, and the report shows that the stats are being prepared until it is built.",
+	"tags": [
+		"reports"
+	],
+	"security": [
+		{
+			"bearerAuth": [
+				"admin"
+			]
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "report",
+			"description": "The ID of a Proxy Host, or the name of a report over several logs",
+			"schema": {
+				"oneOf": [
+					{
+						"type": "integer",
+						"minimum": 1
+					},
+					{
+						"type": "string",
+						"enum": [
+							"proxy",
+							"redirection",
+							"dead",
+							"default",
+							"fallback"
+						]
+					}
+				]
+			},
+			"required": true,
+			"example": "proxy"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "200 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": true
+						}
+					},
+					"schema": {
+						"type": "boolean"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "400 response",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"error": {
+									"code": 400,
+									"message": "This report is switched off"
+								}
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/error.json"
+					}
+				}
+			}
+		}
+	}
+}

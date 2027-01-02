@@ -140,6 +140,12 @@
 	"action.renew": {
 		"defaultMessage": "Renew"
 	},
+	"action.retry": {
+		"defaultMessage": "Retry"
+	},
+	"action.stats": {
+		"defaultMessage": "Stats"
+	},
 	"action.view-details": {
 		"defaultMessage": "View Details"
 	},
@@ -451,6 +457,9 @@
 	},
 	"host.flags.protocols": {
 		"defaultMessage": "Protocols"
+	},
+	"host.flags.stats": {
+		"defaultMessage": "Traffic Stats"
 	},
 	"host.flags.websockets-upgrade": {
 		"defaultMessage": "Websockets Support"
@@ -769,6 +778,36 @@
 	},
 	"ssl-certificate": {
 		"defaultMessage": "SSL Certificate"
+	},
+	"stats.all-hosts": {
+		"defaultMessage": "All Hosts"
+	},
+	"stats.fallback": {
+		"defaultMessage": "Unmatched Requests"
+	},
+	"stats.off": {
+		"defaultMessage": "This report is switched off. Once it is switched on, GoAccess reads the access logs of all these hosts to build it."
+	},
+	"stats.open": {
+		"defaultMessage": "Open in new tab"
+	},
+	"stats.rebuild": {
+		"defaultMessage": "Rebuild"
+	},
+	"stats.rebuild.confirm": {
+		"defaultMessage": "This deletes the statistics of this report and builds it again from the access logs that are kept, the rotated ones too when \"Include rotated logs\" is checked. Anything older than those logs is lost."
+	},
+	"stats.rebuilding": {
+		"defaultMessage": "Rebuilding the report…"
+	},
+	"stats.rotated": {
+		"defaultMessage": "Include rotated logs"
+	},
+	"stats.rotated.help": {
+		"defaultMessage": "Read when a report is built. To read them into a report that already has statistics, rebuild it."
+	},
+	"stats.rotated.notice": {
+		"defaultMessage": "Rotated logs go into the reports built from now on. To read them into a report that already has statistics, use Rebuild on it."
 	},
 	"stream": {
 		"defaultMessage": "Stream"
